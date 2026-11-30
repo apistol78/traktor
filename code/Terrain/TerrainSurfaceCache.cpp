@@ -34,6 +34,7 @@ const render::Handle c_handleTerrain_Heightfield(L"Terrain_Heightfield");
 const render::Handle c_handleTerrain_Normals(L"Terrain_Normals");
 const render::Handle c_handleTerrain_ColorMap(L"Terrain_ColorMap");
 const render::Handle c_handleTerrain_SplatMap(L"Terrain_SplatMap");
+const render::Handle c_handleTerrain_SplatMap1(L"Terrain_SplatMap1");
 const render::Handle c_handleTerrain_WorldOrigin(L"Terrain_WorldOrigin");
 const render::Handle c_handleTerrain_WorldExtent(L"Terrain_WorldExtent");
 const render::Handle c_handleTerrain_PatchOrigin(L"Terrain_PatchOrigin");
@@ -120,6 +121,7 @@ bool TerrainSurfaceCache::setupBaseColor(
 			render::ITexture* normalMap = overview.normalMap;
 			render::ITexture* colorMap = overview.colorMap;
 			render::ITexture* splatMap = overview.splatMap;
+			render::ITexture* splatMap1 = overview.splatMap1;
 
 			render::Shader::Permutation perm(c_handleTerrain_SurfaceBase);
 			shader->setCombination(c_handleTerrain_ColorEnable, colorMap != nullptr, perm);
@@ -134,6 +136,7 @@ bool TerrainSurfaceCache::setupBaseColor(
 			programParams->setTextureParameter(c_handleTerrain_Normals, normalMap);
 			programParams->setTextureParameter(c_handleTerrain_ColorMap, colorMap);
 			programParams->setTextureParameter(c_handleTerrain_SplatMap, splatMap);
+			programParams->setTextureParameter(c_handleTerrain_SplatMap1, splatMap1);
 			programParams->setVectorParameter(c_handleTerrain_WorldOrigin, worldOrigin);
 			programParams->setVectorParameter(c_handleTerrain_WorldExtent, worldExtent);
 			programParams->setVectorParameter(c_handleTerrain_PatchOrigin, worldOrigin);

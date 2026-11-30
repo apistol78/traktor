@@ -32,7 +32,11 @@ void copySample(const hf::Heightfield* source, hf::Heightfield* target, int32_t 
 			target->setGridAttribute(x, z, a, source->getGridAttributeDensity(x, z, a));
 
 	if (source->getSplats() || target->getSplats())
-		target->setGridSplat(x, z, source->getGridSplat(x, z));
+	{
+		float weights[hf::Heightfield::MaxMaterials];
+		source->getGridMaterials(x, z, weights);
+		target->setGridMaterials(x, z, weights);
+	}
 
 	if (source->getColors() || target->getColors())
 		target->setGridColor(x, z, source->getGridColor(x, z));
@@ -75,7 +79,7 @@ bool TerrainEditData::create(const db::Instance* heightfieldInstance, const hf::
 			m_delta = editLayer->isDelta() && i > 0;
 		}
 	}
-	if (m_editLayer < 0)
+	if (m_editLayer < 0 && editLayerId >= 0)
 	{
 		log::error << L"Unable to edit terrain; no edit layer " << editLayerId << L" in heightfield." << Endl;
 		return false;
@@ -235,7 +239,7 @@ void TerrainEditData::worldToGrid(float worldX, float worldZ, float& outGridX, f
 	outGridZ = m_size * (worldZ + m_worldExtent.z() * 0.5f) / m_worldExtent.z() - 0.5f;
 }
 
-bool TerrainEditData::getSplat(int32_t x, int32_t z, Color4f& outSplat, bool merged)
+bool TerrainEditData::getMaterials(int32_t x, int32_t z, float* outWeights, bool merged)
 {
 	if (x < 0 || x >= m_size || z < 0 || z >= m_size)
 		return false;
@@ -244,11 +248,11 @@ bool TerrainEditData::getSplat(int32_t x, int32_t z, Color4f& outSplat, bool mer
 	if (!tile)
 		return false;
 
-	outSplat = (merged ? tile->merged : tile->level)->getGridSplat(x, z);
+	(merged ? tile->merged : tile->level)->getGridMaterials(x, z, outWeights);
 	return true;
 }
 
-bool TerrainEditData::setSplat(int32_t x, int32_t z, const Color4f& splat)
+bool TerrainEditData::setMaterials(int32_t x, int32_t z, const float* weights)
 {
 	if (x < 0 || x >= m_size || z < 0 || z >= m_size)
 		return false;
@@ -257,9 +261,9 @@ bool TerrainEditData::setSplat(int32_t x, int32_t z, const Color4f& splat)
 	if (!tile)
 		return false;
 
-	tile->merged->setGridSplat(x, z, splat);
-	tile->level->setGridSplat(x, z, splat);
-	tile->edit->setGridSplat(x, z, splat);
+	tile->merged->setGridMaterials(x, z, weights);
+	tile->level->setGridMaterials(x, z, weights);
+	tile->edit->setGridMaterials(x, z, weights);
 	return true;
 }
 
@@ -327,7 +331,18 @@ TerrainEditData::Tile* TerrainEditData::getTile(int32_t& inoutX, int32_t& inoutZ
 	inoutZ -= tileZ * m_tileSize;
 
 	Tile& tile = m_tiles[tileX + tileZ * m_tileCount];
-	if (!tile.merged)
+	if (!tile.merged && m_editLayer < 0)
+	{
+		// Without edit layer only all layers merged are read.
+		Ref< hf::Heightfield > merged = m_storage->readMergedTile(m_worldExtent, tileX, tileZ);
+		if (!merged || merged->getSize() != m_tileSize)
+		{
+			log::error << L"Unable to read terrain; tile " << tileX << L", " << tileZ << L" missing or size mismatch." << Endl;
+			return nullptr;
+		}
+		tile.merged = tile.level = merged;
+	}
+	else if (!tile.merged)
 	{
 		Ref< hf::Heightfield > edit = m_storage->readLayerTile(m_editLayer, m_worldExtent, tileX, tileZ, &tile.mask);
 		Ref< hf::Heightfield > level = (m_editLayer > 0) ? m_storage->readMergedTile(m_worldExtent, tileX, tileZ, m_editLayer + 1) : edit;
@@ -350,7 +365,7 @@ TerrainEditData::Tile* TerrainEditData::getTile(int32_t& inoutX, int32_t& inoutZ
 TerrainEditData::Tile* TerrainEditData::editTile(int32_t& inoutX, int32_t& inoutZ)
 {
 	Tile* tile = getTile(inoutX, inoutZ);
-	if (!tile)
+	if (!tile || !tile->edit)
 		return nullptr;
 
 	// Edit layer take over sample entirely, thus it's first seeded with level sample.

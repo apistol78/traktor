@@ -37,6 +37,8 @@ bool Terrain::bindResources(resource::IResourceManager* resourceManager, const T
 		return false;
 	if (!resourceManager->bind(tile.splatMap, outResources.splatMap))
 		return false;
+	if (tile.splatMap1 && !resourceManager->bind(tile.splatMap1, outResources.splatMap1))
+		return false;
 	if (tile.colorMap && !resourceManager->bind(tile.colorMap, outResources.colorMap))
 		return false;
 	return true;

@@ -6,26 +6,14 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
-#include <numeric>
 #include "Core/Math/Const.h"
 #include "Core/Math/MathUtils.h"
+#include "Heightfield/Heightfield.h"
 #include "Terrain/Editor/MaterialBrush.h"
 #include "Terrain/Editor/IFallOff.h"
 
 namespace traktor::terrain
 {
-	namespace
-	{
-
-const int32_t c_others[4][3] =
-{
-	{ 1, 2, 3 },
-	{ 0, 2, 3 },
-	{ 0, 1, 3 },
-	{ 0, 1, 2 }
-};
-
-	}
 
 T_IMPLEMENT_RTTI_CLASS(L"traktor.terrain.MaterialBrush", MaterialBrush, IBrush)
 
@@ -43,15 +31,14 @@ uint32_t MaterialBrush::begin(float x, float y, const State& state)
 	m_radius = state.radius;
 	m_fallOff = state.falloff;
 	m_strength = abs(state.strength) / 50.0f;
-	m_material = state.material;
+	m_material = clamp(state.material, 0, hf::Heightfield::MaxMaterials - 1);
 	m_inverse = (bool)(state.strength < 0.0f);
 	return MdMaterial;
 }
 
 void MaterialBrush::apply(float x, float y)
 {
-	float T_MATH_ALIGN16 weights[4];
-	Color4f targetColor;
+	float weights[hf::Heightfield::MaxMaterials];
 
 	for (int32_t iy = -m_radius; iy <= m_radius; ++iy)
 	{
@@ -78,30 +65,24 @@ void MaterialBrush::apply(float x, float y)
 			if (abs(a) <= FUZZY_EPSILON)
 				continue;
 
-			m_data->getSplat(x + ix, y + iy, targetColor);
-
-			targetColor.storeAligned(weights);
+			if (!m_data->getMaterials(x + ix, y + iy, weights))
+				continue;
 
 			const float w = clamp(weights[m_material] + a, 0.0f, 1.0f);
-
 			weights[m_material] = w;
 
-			float s[3], st = 0.0f;
-			for (int32_t i = 0; i < 3; ++i)
-			{
-				float& other = weights[c_others[m_material][i]];
-				st += (s[i] = other);
-			}
+			// Other materials are scaled down to make room for painted material.
+			float st = 0.0f;
+			for (int32_t i = 0; i < hf::Heightfield::MaxMaterials; ++i)
+				st += (i != m_material) ? weights[i] : 0.0f;
 			if (st > FUZZY_EPSILON)
 			{
-				for (int32_t i = 0; i < 3; ++i)
-				{
-					float& other = weights[c_others[m_material][i]];
-					other = clamp(other, 0.0f, (s[i] / st) * (1.0f - w));
-				}
+				for (int32_t i = 0; i < hf::Heightfield::MaxMaterials; ++i)
+					if (i != m_material)
+						weights[i] = clamp(weights[i], 0.0f, (weights[i] / st) * (1.0f - w));
 			}
 
-			m_data->setSplat(x + ix, y + iy, Color4f(weights));
+			m_data->setMaterials(x + ix, y + iy, weights);
 		}
 	}
 }

@@ -78,7 +78,7 @@
 			<comment/>
 			<position>
 				<first>-832</first>
-				<second>-3985</second>
+				<second>-4185</second>
 			</position>
 			<minFilter>Linear</minFilter>
 			<mipFilter>Linear</mipFilter>
@@ -209,7 +209,7 @@
 			<comment/>
 			<position>
 				<first>-366</first>
-				<second>-3968</second>
+				<second>-4168</second>
 			</position>
 			<name>L_Height</name>
 		</item>
@@ -218,7 +218,7 @@
 			<comment/>
 			<position>
 				<first>-574</first>
-				<second>-3968</second>
+				<second>-4168</second>
 			</position>
 			<swizzle>x</swizzle>
 		</item>
@@ -414,7 +414,7 @@
 			<comment/>
 			<position>
 				<first>-832</first>
-				<second>-3823</second>
+				<second>-4023</second>
 			</position>
 			<minFilter>Linear</minFilter>
 			<mipFilter>Linear</mipFilter>
@@ -432,7 +432,7 @@
 			<comment/>
 			<position>
 				<first>-1039</first>
-				<second>-3929</second>
+				<second>-4129</second>
 			</position>
 			<name>TexCoordWorld</name>
 		</item>
@@ -441,7 +441,7 @@
 			<comment/>
 			<position>
 				<first>-1039</first>
-				<second>-3767</second>
+				<second>-3967</second>
 			</position>
 			<name>TexCoordWorld</name>
 		</item>
@@ -450,7 +450,7 @@
 			<comment/>
 			<position>
 				<first>-366</first>
-				<second>-3806</second>
+				<second>-4006</second>
 			</position>
 			<name>L_Color</name>
 		</item>
@@ -459,7 +459,7 @@
 			<comment/>
 			<position>
 				<first>-574</first>
-				<second>-3806</second>
+				<second>-4006</second>
 			</position>
 			<swizzle>xyz</swizzle>
 		</item>
@@ -520,7 +520,7 @@ $Output = vec4(mix(t, b, f), 0.0f);
 			<comment/>
 			<position>
 				<first>-1039</first>
-				<second>-3622</second>
+				<second>-3822</second>
 			</position>
 			<name>TexCoordWorld</name>
 		</item>
@@ -529,7 +529,7 @@ $Output = vec4(mix(t, b, f), 0.0f);
 			<comment/>
 			<position>
 				<first>-574</first>
-				<second>-3686</second>
+				<second>-3886</second>
 			</position>
 			<swizzle>x</swizzle>
 		</item>
@@ -538,7 +538,7 @@ $Output = vec4(mix(t, b, f), 0.0f);
 			<comment/>
 			<position>
 				<first>-118</first>
-				<second>-3661</second>
+				<second>-3861</second>
 			</position>
 			<name>L_Cut</name>
 		</item>
@@ -547,7 +547,7 @@ $Output = vec4(mix(t, b, f), 0.0f);
 			<comment/>
 			<position>
 				<first>-832</first>
-				<second>-3678</second>
+				<second>-3878</second>
 			</position>
 			<minFilter>Linear</minFilter>
 			<mipFilter>Linear</mipFilter>
@@ -666,7 +666,7 @@ $Output = gl_DrawID;
 			<comment/>
 			<position>
 				<first>-366</first>
-				<second>-3693</second>
+				<second>-3893</second>
 			</position>
 			<parameterName>Terrain_CutEnable</parameterName>
 		</item>
@@ -675,7 +675,7 @@ $Output = gl_DrawID;
 			<comment/>
 			<position>
 				<first>-574</first>
-				<second>-3622</second>
+				<second>-3822</second>
 			</position>
 			<value>1</value>
 		</item>
@@ -807,7 +807,7 @@ $Output = gl_DrawID;
 			<comment/>
 			<position>
 				<first>-1055</first>
-				<second>-3993</second>
+				<second>-4193</second>
 			</position>
 			<parameterDeclaration>{6C26718B-7605-AD47-ADB0-8746547DC081}</parameterDeclaration>
 		</item>
@@ -870,7 +870,7 @@ $Output = gl_DrawID;
 			<comment/>
 			<position>
 				<first>-1039</first>
-				<second>-3831</second>
+				<second>-4031</second>
 			</position>
 			<parameterDeclaration>{42105ACD-917E-044D-9ED6-5626553B62D1}</parameterDeclaration>
 		</item>
@@ -879,7 +879,7 @@ $Output = gl_DrawID;
 			<comment/>
 			<position>
 				<first>-1039</first>
-				<second>-3686</second>
+				<second>-3886</second>
 			</position>
 			<parameterDeclaration>{40D987A0-29D2-EA43-91B8-2E8A3879C05F}</parameterDeclaration>
 		</item>
@@ -2253,8 +2253,8 @@ $Output = gl_DrawID;
 			<id>{9820F214-D16D-5040-96DB-5A14F2412B63}</id>
 			<comment/>
 			<position>
-				<first>1678</first>
-				<second>-3250</second>
+				<first>1667</first>
+				<second>-3328</second>
 			</position>
 			<fragmentGuid>{19206B25-D068-C94D-8EF7-9F386F5BC0C1}</fragmentGuid>
 			<inputPins>
@@ -2275,8 +2275,8 @@ $Output = gl_DrawID;
 			<id>{379B0227-BB26-DA4F-B01C-FBDA4FB5B4B4}</id>
 			<comment/>
 			<position>
-				<first>1678</first>
-				<second>-3345</second>
+				<first>1667</first>
+				<second>-3423</second>
 			</position>
 			<fragmentGuid>{A55F7BD9-A838-D446-9AF1-32EA508DFED2}</fragmentGuid>
 			<inputPins>
@@ -2297,8 +2297,8 @@ $Output = gl_DrawID;
 			<id>{7B938254-7505-F24B-928D-70C244C61578}</id>
 			<comment/>
 			<position>
-				<first>1678</first>
-				<second>-3440</second>
+				<first>1667</first>
+				<second>-3518</second>
 			</position>
 			<fragmentGuid>{78B08A6E-6A92-3944-B9B8-F70A5FC9AAE7}</fragmentGuid>
 			<inputPins>
@@ -2319,8 +2319,8 @@ $Output = gl_DrawID;
 			<id>{A10E4464-2131-8D43-97A4-0D0D59EBD279}</id>
 			<comment/>
 			<position>
-				<first>1678</first>
-				<second>-3535</second>
+				<first>1667</first>
+				<second>-3613</second>
 			</position>
 			<fragmentGuid>{FD36CE03-7585-2F4E-9382-F1D72477B3F1}</fragmentGuid>
 			<inputPins>
@@ -2341,60 +2341,65 @@ $Output = gl_DrawID;
 			<id>{D311B3AA-D5E2-0448-9717-87B00777E90B}</id>
 			<comment/>
 			<position>
-				<first>2189</first>
+				<first>2242</first>
 				<second>-3464</second>
 			</position>
-			<fragmentGuid>{7ACA97BC-C4BB-A143-8C5B-ECF12C82076E}</fragmentGuid>
+			<fragmentGuid>{3F6B9E2A-8C41-4D57-A9E3-1B7D5C0F2E68}</fragmentGuid>
 			<inputPins>
 				<item>
-					<id>{F4810339-A0DB-BC41-9397-C8409CFD9D46}</id>
+					<id>{D85BF1AD-DF7C-4212-B2F3-1EC55D5406E5}</id>
 					<name>Blend</name>
 					<optional>false</optional>
 				</item>
 				<item>
-					<id>{8A42BEAC-31AD-A647-8BAB-10AD1E63E64C}</id>
+					<id>{B7CCF97F-D368-4BE5-86A5-B62CB769D4AE}</id>
+					<name>Blend1</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{B73251CF-2BAA-41D5-9C32-8590DD90C6ED}</id>
 					<name>Surface1</name>
 					<optional>false</optional>
 				</item>
 				<item>
-					<id>{89C17AE4-B274-9849-BDD5-EA3F755355DF}</id>
+					<id>{1B487522-A5EA-4247-88EE-644B34C0E0EB}</id>
 					<name>Surface2</name>
 					<optional>false</optional>
 				</item>
 				<item>
-					<id>{13CD6F48-568B-AD4C-8EC3-BE285A70B7E7}</id>
+					<id>{31209A35-9F2D-42DC-BF29-DB76806CE68B}</id>
 					<name>Surface3</name>
 					<optional>false</optional>
 				</item>
 				<item>
-					<id>{ABCE0817-06A6-1447-B448-B983CB9FA398}</id>
+					<id>{7AA1CC79-8857-4D65-8732-55E3CF819135}</id>
 					<name>Surface4</name>
 					<optional>false</optional>
 				</item>
 				<item>
-					<id>{645B766D-7581-0D4A-A32F-C40F7B1FE358}</id>
-					<name>TexCoord1</name>
-					<optional>true</optional>
+					<id>{6D1ED67D-848D-4D88-9A0F-5C2B570597D9}</id>
+					<name>Surface5</name>
+					<optional>false</optional>
 				</item>
 				<item>
-					<id>{A4007FF1-0E72-9145-BF67-9B6F4EEB9CD9}</id>
-					<name>TexCoord2</name>
-					<optional>true</optional>
+					<id>{A3A3B8C2-2B99-4B31-B04C-38E6A69FBB0C}</id>
+					<name>Surface6</name>
+					<optional>false</optional>
 				</item>
 				<item>
-					<id>{FC382350-064B-5F48-8522-586FBB920F29}</id>
-					<name>TexCoord3</name>
-					<optional>true</optional>
+					<id>{FFEB3A41-2293-4E51-8CA7-8DA50B7C13C4}</id>
+					<name>Surface7</name>
+					<optional>false</optional>
 				</item>
 				<item>
-					<id>{FA5D5DA8-5126-B448-9C92-D35142F5355B}</id>
-					<name>TexCoord4</name>
-					<optional>true</optional>
+					<id>{6D8B8681-551B-4D4E-8EFE-5EFFE0DEFFF0}</id>
+					<name>Surface8</name>
+					<optional>false</optional>
 				</item>
 			</inputPins>
 			<outputPins>
 				<item>
-					<id>{FC66A5C0-11C8-DF4B-99BA-A58850AACC7D}</id>
+					<id>{A2382E4B-0A69-4551-894B-F3EAD580EC2D}</id>
 					<name>SurfaceAttributes</name>
 				</item>
 			</outputPins>
@@ -2404,7 +2409,7 @@ $Output = gl_DrawID;
 			<comment/>
 			<position>
 				<first>-832</first>
-				<second>-3520</second>
+				<second>-3720</second>
 			</position>
 			<minFilter>Linear</minFilter>
 			<mipFilter>Linear</mipFilter>
@@ -2422,16 +2427,16 @@ $Output = gl_DrawID;
 			<comment/>
 			<position>
 				<first>-521</first>
-				<second>-3502</second>
+				<second>-3702</second>
 			</position>
-			<name>V_Weights</name>
+			<name>V_Weights1</name>
 		</item>
 		<item type="traktor.render.Parameter" version="traktor.render.Node:1">
 			<id>{49342123-D8A7-E54C-B0D4-6984A2F4C2A7}</id>
 			<comment/>
 			<position>
 				<first>-1039</first>
-				<second>-3517</second>
+				<second>-3717</second>
 			</position>
 			<parameterDeclaration>{B198FBCA-7C0D-704A-81D3-3177384F552E}</parameterDeclaration>
 		</item>
@@ -2440,7 +2445,7 @@ $Output = gl_DrawID;
 			<comment/>
 			<position>
 				<first>-1039</first>
-				<second>-3452</second>
+				<second>-3652</second>
 			</position>
 			<name>TexCoordWorld</name>
 		</item>
@@ -2448,10 +2453,10 @@ $Output = gl_DrawID;
 			<id>{6B6386E7-7DE7-4E4E-8B3B-52976485F211}</id>
 			<comment/>
 			<position>
-				<first>1981</first>
-				<second>-3600</second>
+				<first>2002</first>
+				<second>-3637</second>
 			</position>
-			<name>V_Weights</name>
+			<name>V_Weights1</name>
 		</item>
 		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
 			<id>{56646996-FB5E-EF48-9930-80E62EAA842B}</id>
@@ -2613,6 +2618,148 @@ else
 				<first>-61</first>
 				<second>-2558</second>
 			</position>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{DFB2C1C7-624E-4820-8595-2C2132099A44}</id>
+			<comment/>
+			<position>
+				<first>1667</first>
+				<second>-3233</second>
+			</position>
+			<fragmentGuid>{2B7E4C19-8D3A-4F52-B6E1-0C9A5D7F3E21}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{AB70C5EA-68D6-414D-B48D-1D3DAD4F20E1}</id>
+					<name>VertexAttributes</name>
+					<optional>false</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{0DC60350-7682-44C1-89E0-498B8F58C258}</id>
+					<name>SurfaceAttributes</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{67BA7E8D-098F-49BD-90E7-8208CC485269}</id>
+			<comment/>
+			<position>
+				<first>1667</first>
+				<second>-3138</second>
+			</position>
+			<fragmentGuid>{6C1F8A3D-4E2B-4977-A05C-B3D8E6F12A90}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{A0A0FCD9-93F7-4886-A964-E77DD62D6CAB}</id>
+					<name>VertexAttributes</name>
+					<optional>false</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{6D6B2EC9-E341-46B7-94BC-B421666FD886}</id>
+					<name>SurfaceAttributes</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{60E53900-06C6-4472-B9B4-E091EC3C3CEB}</id>
+			<comment/>
+			<position>
+				<first>1667</first>
+				<second>-3043</second>
+			</position>
+			<fragmentGuid>{9D4A2E6B-1F7C-4B83-8E5D-2A6C0F9B7D13}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{AA13D389-C43E-4762-AF77-7367FCF84242}</id>
+					<name>VertexAttributes</name>
+					<optional>false</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{AE7177A5-3878-44B9-97DD-95EA758826E6}</id>
+					<name>SurfaceAttributes</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{C3302CEF-26EF-4737-9906-18D69C9CAF5B}</id>
+			<comment/>
+			<position>
+				<first>1667</first>
+				<second>-2948</second>
+			</position>
+			<fragmentGuid>{E3B95C07-7A1D-4C6E-9F28-5B4D8A0C6E72}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{5179CFF1-9E80-4D4A-9F4A-EEE6B3ABA233}</id>
+					<name>VertexAttributes</name>
+					<optional>false</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{40AAFB47-2DE7-4FA1-BE0A-72CDD47D2A92}</id>
+					<name>SurfaceAttributes</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.Parameter" version="traktor.render.Node:1">
+			<id>{438E383E-257E-415A-91D1-7C4E15114058}</id>
+			<comment/>
+			<position>
+				<first>-1039</first>
+				<second>-3517</second>
+			</position>
+			<parameterDeclaration>{8E2D4F6A-3B91-4C7E-A5D2-6F0E9B3C1A47}</parameterDeclaration>
+		</item>
+		<item type="traktor.render.Sampler" version="6,traktor.render.Node:1">
+			<id>{2F5DCDC3-4C87-448D-A39C-1BA860E714B3}</id>
+			<comment/>
+			<position>
+				<first>-832</first>
+				<second>-3520</second>
+			</position>
+			<minFilter>Linear</minFilter>
+			<mipFilter>Linear</mipFilter>
+			<magFilter>Linear</magFilter>
+			<addressU>Wrap</addressU>
+			<addressV>Wrap</addressV>
+			<addressW>Wrap</addressW>
+			<compare>None</compare>
+			<mipBias>0</mipBias>
+			<ignoreMips>false</ignoreMips>
+			<useAnisotropic>false</useAnisotropic>
+		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{0CE599B8-59F9-9B46-9EA7-74926CA4AB8D}</id>
+			<comment/>
+			<position>
+				<first>-1039</first>
+				<second>-3455</second>
+			</position>
+			<name>TexCoordWorld</name>
+		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{61585A0D-C51A-5142-A519-2CC62646AB05}</id>
+			<comment/>
+			<position>
+				<first>-516</first>
+				<second>-3501</second>
+			</position>
+			<name>V_Weights2</name>
+		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{E7FB3DC2-DD76-CE49-BF93-81ADD5E0F97D}</id>
+			<comment/>
+			<position>
+				<first>2004</first>
+				<second>-3595</second>
+			</position>
+			<name>V_Weights2</name>
 		</item>
 	</nodes>
 	<edges>
@@ -4653,7 +4800,7 @@ else
 			</source>
 			<destination>
 				<node ref="/object/nodes/item[201]"/>
-				<id>{8A42BEAC-31AD-A647-8BAB-10AD1E63E64C}</id>
+				<id>{B73251CF-2BAA-41D5-9C32-8590DD90C6ED}</id>
 			</destination>
 		</item>
 		<item type="traktor.render.Edge" version="1">
@@ -4663,7 +4810,7 @@ else
 			</source>
 			<destination>
 				<node ref="/object/nodes/item[201]"/>
-				<id>{89C17AE4-B274-9849-BDD5-EA3F755355DF}</id>
+				<id>{1B487522-A5EA-4247-88EE-644B34C0E0EB}</id>
 			</destination>
 		</item>
 		<item type="traktor.render.Edge" version="1">
@@ -4673,7 +4820,7 @@ else
 			</source>
 			<destination>
 				<node ref="/object/nodes/item[201]"/>
-				<id>{13CD6F48-568B-AD4C-8EC3-BE285A70B7E7}</id>
+				<id>{31209A35-9F2D-42DC-BF29-DB76806CE68B}</id>
 			</destination>
 		</item>
 		<item type="traktor.render.Edge" version="1">
@@ -4683,7 +4830,7 @@ else
 			</source>
 			<destination>
 				<node ref="/object/nodes/item[201]"/>
-				<id>{ABCE0817-06A6-1447-B448-B983CB9FA398}</id>
+				<id>{7AA1CC79-8857-4D65-8732-55E3CF819135}</id>
 			</destination>
 		</item>
 		<item type="traktor.render.Edge" version="1">
@@ -4723,13 +4870,13 @@ else
 			</source>
 			<destination>
 				<node ref="/object/nodes/item[201]"/>
-				<id>{F4810339-A0DB-BC41-9397-C8409CFD9D46}</id>
+				<id>{D85BF1AD-DF7C-4212-B2F3-1EC55D5406E5}</id>
 			</destination>
 		</item>
 		<item type="traktor.render.Edge" version="1">
 			<source>
 				<node ref="/object/nodes/item[201]"/>
-				<id>{FC66A5C0-11C8-DF4B-99BA-A58850AACC7D}</id>
+				<id>{A2382E4B-0A69-4551-894B-F3EAD580EC2D}</id>
 			</source>
 			<destination>
 				<node ref="/object/nodes/item[96]"/>
@@ -4866,6 +5013,126 @@ else
 				<id>{11585EBC-914D-4E6D-A10D-D01694FF9840}</id>
 			</destination>
 		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[77]"/>
+				<id>{D70A6302-2AB0-4A0E-B05C-065BE965BF31}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[220]"/>
+				<id>{AB70C5EA-68D6-414D-B48D-1D3DAD4F20E1}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[220]"/>
+				<id>{0DC60350-7682-44C1-89E0-498B8F58C258}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[201]"/>
+				<id>{6D1ED67D-848D-4D88-9A0F-5C2B570597D9}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[77]"/>
+				<id>{D70A6302-2AB0-4A0E-B05C-065BE965BF31}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[221]"/>
+				<id>{A0A0FCD9-93F7-4886-A964-E77DD62D6CAB}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[221]"/>
+				<id>{6D6B2EC9-E341-46B7-94BC-B421666FD886}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[201]"/>
+				<id>{A3A3B8C2-2B99-4B31-B04C-38E6A69FBB0C}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[77]"/>
+				<id>{D70A6302-2AB0-4A0E-B05C-065BE965BF31}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[222]"/>
+				<id>{AA13D389-C43E-4762-AF77-7367FCF84242}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[222]"/>
+				<id>{AE7177A5-3878-44B9-97DD-95EA758826E6}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[201]"/>
+				<id>{FFEB3A41-2293-4E51-8CA7-8DA50B7C13C4}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[77]"/>
+				<id>{D70A6302-2AB0-4A0E-B05C-065BE965BF31}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[223]"/>
+				<id>{5179CFF1-9E80-4D4A-9F4A-EEE6B3ABA233}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[223]"/>
+				<id>{40AAFB47-2DE7-4FA1-BE0A-72CDD47D2A92}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[201]"/>
+				<id>{6D8B8681-551B-4D4E-8EFE-5EFFE0DEFFF0}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[224]"/>
+				<id>{D101AE9F-E124-4371-8603-15D187427DDA}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[225]"/>
+				<id>{32EB5230-1F0D-40B8-93F6-9C8E5469454E}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[226]"/>
+				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[225]"/>
+				<id>{6D5C5EFE-A35C-4748-B81E-B8EBACE433BC}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[225]"/>
+				<id>{AF6C971B-D67A-42EE-A12B-97D36927C89F}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[227]"/>
+				<id>{11585EBC-914D-4E6D-A10D-D01694FF9840}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[228]"/>
+				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[201]"/>
+				<id>{B7CCF97F-D368-4BE5-86A5-B62CB769D4AE}</id>
+			</destination>
+		</item>
 	</edges>
 	<groups>
 		<item type="traktor.render.Group">
@@ -4909,11 +5176,11 @@ else
 			<comment/>
 			<position>
 				<first>-1133</first>
-				<second>-4089</second>
+				<second>-4289</second>
 			</position>
 			<size>
-				<first>1231</first>
-				<second>785</second>
+				<first>1234</first>
+				<second>960</second>
 			</size>
 		</item>
 		<item type="traktor.render.Group">

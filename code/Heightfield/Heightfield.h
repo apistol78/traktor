@@ -36,7 +36,10 @@ public:
 	enum
 	{
 		//! Number of individual attribute layers.
-		MaxAttributes = 16
+		MaxAttributes = 16,
+
+		//! Number of materials which splats can weight; at most four per grid sample.
+		MaxMaterials = 8
 	};
 
 	//! Optional layers of four 8-bit channels per grid sample.
@@ -44,7 +47,8 @@ public:
 	{
 		LySplat = 1,	//!< Material weights.
 		LyColor = 2,	//!< Color.
-		LyAll = LySplat | LyColor
+		LyIndex = 4,	//!< Material of each splat weight.
+		LyAll = LySplat | LyColor | LyIndex
 	};
 
 	explicit Heightfield(
@@ -73,8 +77,12 @@ public:
 	 */
 	void setGridAttribute(int32_t gridX, int32_t gridZ, uint8_t attribute, uint8_t density);
 
-	//! Set material weights of a grid sample; the layer is allocated on first use.
-	void setGridSplat(int32_t gridX, int32_t gridZ, const Color4f& splat);
+	/*! Set weights, MaxMaterials, of all materials in a grid sample.
+	 *
+	 * Four largest weights are kept, scaled to keep total weight of sample.
+	 * Splat layer is allocated on first use, index layer once a sample need other than the first four materials.
+	 */
+	void setGridMaterials(int32_t gridX, int32_t gridZ, const float* weights);
 
 	//! Set color of a grid sample; the layer is allocated on first use.
 	void setGridColor(int32_t gridX, int32_t gridZ, const Color4f& color);
@@ -97,8 +105,8 @@ public:
 	//! Bilinear filtered density of a single attribute at a world position, 0 to 1.
 	float getWorldAttributeDensity(float worldX, float worldZ, uint8_t attribute) const;
 
-	//! Material weights of a grid sample; only first material if the layer doesn't exist.
-	Color4f getGridSplat(int32_t gridX, int32_t gridZ) const;
+	//! Weights, MaxMaterials, of all materials in a grid sample; only first material if splat layer doesn't exist.
+	void getGridMaterials(int32_t gridX, int32_t gridZ, float* outWeights) const;
 
 	//! Color of a grid sample; neutral grey if the layer doesn't exist.
 	Color4f getGridColor(int32_t gridX, int32_t gridZ) const;
@@ -150,6 +158,12 @@ public:
 	//! Raw splat layer; null when the layer has never been written.
 	const uint8_t* getSplats() const { return m_splats.c_ptr(); }
 
+	//! Allocate index layer, material of each splat weight, cleared to first four materials unless it already exist.
+	uint8_t* createIndices();
+
+	//! Raw index layer; null when splat weights are of the first four materials.
+	const uint8_t* getIndices() const { return m_indices.c_ptr(); }
+
 	//! Allocate color layer, 8-bit RGBA per sample, cleared to neutral grey unless it already exist.
 	uint8_t* createColors();
 
@@ -176,6 +190,7 @@ private:
 	AutoArrayPtr< uint8_t > m_attributes[MaxAttributes];
 	AutoArrayPtr< uint8_t > m_splats;
 	AutoArrayPtr< uint8_t > m_colors;
+	AutoArrayPtr< uint8_t > m_indices;
 	AutoArrayPtr< Aabb3 > m_cellBounds;
 };
 

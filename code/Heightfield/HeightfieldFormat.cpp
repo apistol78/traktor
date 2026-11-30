@@ -89,6 +89,9 @@ Ref< Heightfield > HeightfieldFormat::read(IStream* stream, const Vector4& world
 	if ((layers & Heightfield::LyColor) != 0)
 		Reader(stream).read(heightfield->createColors(), (int64_t)size * size * 4, sizeof(uint8_t));
 
+	if ((layers & Heightfield::LyIndex) != 0)
+		Reader(stream).read(heightfield->createIndices(), (int64_t)size * size * 4, sizeof(uint8_t));
+
 	heightfield->updateCellBounds();
 
 	stream->close();
@@ -120,6 +123,8 @@ bool HeightfieldFormat::write(IStream* stream, const Heightfield* heightfield) c
 		layers |= Heightfield::LySplat;
 	if (heightfield->getColors())
 		layers |= Heightfield::LyColor;
+	if (heightfield->getIndices())
+		layers |= Heightfield::LyIndex;
 
 	Writer(stream) << int32_t(c_version);
 	Writer(stream) << int32_t(heightfield->getSize());
@@ -164,6 +169,9 @@ bool HeightfieldFormat::write(IStream* stream, const Heightfield* heightfield) c
 
 	if ((layers & Heightfield::LyColor) != 0)
 		Writer(stream).write(heightfield->getColors(), (int64_t)heightfield->getSize() * heightfield->getSize() * 4, sizeof(uint8_t));
+
+	if ((layers & Heightfield::LyIndex) != 0)
+		Writer(stream).write(heightfield->getIndices(), (int64_t)heightfield->getSize() * heightfield->getSize() * 4, sizeof(uint8_t));
 
 	return true;
 }

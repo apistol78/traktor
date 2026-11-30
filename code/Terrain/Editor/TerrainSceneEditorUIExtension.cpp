@@ -6,6 +6,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
+#include "Core/Math/MathUtils.h"
 #include "Core/Misc/String.h"
 #include "Drawing/Image.h"
 #include "Heightfield/Heightfield.h"
@@ -284,9 +285,13 @@ void TerrainSceneEditorUIExtension::handleDatabaseEvent(db::Database* database, 
 {
 }
 
-void TerrainSceneEditorUIExtension::setSurfaceShaderName(int32_t channel, const std::wstring& name)
+void TerrainSceneEditorUIExtension::setMaterialNames(const AlignedVector< std::wstring >& names)
 {
-	m_toolMaterial->setItem(channel, str(L"%d. ", channel) + name);
+	const int32_t selected = m_toolMaterial->getSelected();
+	m_toolMaterial->removeAll();
+	for (int32_t i = 0; i < (int32_t)names.size(); ++i)
+		m_toolMaterial->add(str(L"%d. ", i) + names[i]);
+	m_toolMaterial->select(clamp(selected, 0, (int32_t)names.size() - 1));
 }
 
 void TerrainSceneEditorUIExtension::setEditLayers(const AlignedVector< std::wstring >& names, int32_t selected)

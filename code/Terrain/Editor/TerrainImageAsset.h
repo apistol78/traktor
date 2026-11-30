@@ -33,7 +33,7 @@ class T_DLLCLASS TerrainImageAsset : public ISerializable
 
 public:
 	Guid m_heightfield;				//!< Heightfield asset instance containing layer.
-	std::wstring m_name;			//!< Name of layer, "Splat" or "Color".
+	std::wstring m_name;			//!< Name of image, "Splat" or "Splat1" (weights of materials 0-3 or 4-7) or "Color".
 	int32_t m_tileX = -1;			//!< Tile, including +X/+Z seam; -1 for overview.
 	int32_t m_tileZ = -1;
 	int32_t m_overviewSize = 0;		//!< Size of overview of whole image.

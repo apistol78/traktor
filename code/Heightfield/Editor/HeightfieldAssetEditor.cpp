@@ -7,6 +7,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 #include "Core/Containers/AlignedVector.h"
+#include "Core/Date/DateTime.h"
+#include "Core/Io/File.h"
 #include "Core/Io/FileSystem.h"
 #include "Core/Io/IStream.h"
 #include "Core/Log/Log.h"
@@ -14,11 +16,13 @@
 #include "Core/Math/MathUtils.h"
 #include "Core/Misc/SafeDestroy.h"
 #include "Core/Misc/String.h"
+#include "Core/Serialization/DeepHash.h"
 #include "Core/Settings/PropertyGroup.h"
 #include "Core/Settings/PropertyString.h"
 #include "Core/Thread/Job.h"
 #include "Core/Thread/JobManager.h"
 #include "Database/Instance.h"
+#include "Drawing/Filters/SwizzleFilter.h"
 #include "Drawing/Image.h"
 #include "Drawing/PixelFormat.h"
 #include "Editor/IDocument.h"
@@ -30,11 +34,14 @@
 #include "Heightfield/Editor/HeightfieldAsset.h"
 #include "Heightfield/Editor/HeightfieldAssetEditor.h"
 #include "Heightfield/Editor/HeightfieldAssetLayer.h"
+#include "Heightfield/Editor/MountainLayer.h"
+#include "Heightfield/Editor/ShapeLayer.h"
 #include "Heightfield/Editor/TileStorage.h"
 #include "I18N/Format.h"
 #include "I18N/Text.h"
 #include "Ui/Bitmap.h"
 #include "Ui/Container.h"
+#include "Ui/Events/TimerEvent.h"
 #include "Ui/FileDialog.h"
 #include "Ui/GridView/GridColumn.h"
 #include "Ui/GridView/GridRow.h"
@@ -62,15 +69,6 @@ namespace traktor::hf
 	namespace
 	{
 
-enum Channel
-{
-	ChHeights,
-	ChCuts,
-	ChSplats,
-	ChColors,
-	ChMask
-};
-
 const wchar_t* c_rawBitsHeights[] = { L"16-bit", L"16", L"8-bit", L"8", L"32-bit", L"32", nullptr };
 const wchar_t* c_rawBits[] = { L"8-bit", L"8", L"16-bit", L"16", L"32-bit", L"32", nullptr };
 const wchar_t* c_rawByteOrders[] = { L"Little endian", L"Big endian", nullptr };
@@ -85,7 +83,6 @@ const int32_t c_heightRangeSteps = 1000; //!< Steps of height range slider over 
 const int32_t c_maxTileCount = 64;
 const int32_t c_maxTileSize = 8192;
 const float c_extentEpsilon = 0.01f;
-const Color4f c_clearSplat(1.0f, 0.0f, 0.0f, 0.0f);
 const Color4f c_clearColor(128.0f / 255.0f, 128.0f / 255.0f, 128.0f / 255.0f, 0.0f);
 
 //! Low heights are blue, high heights are red.
@@ -181,6 +178,13 @@ void copyRegion(const Heightfield* source, const AlignedVector< uint16_t >& sour
 		for (int32_t z = 0; z < height; ++z)
 			std::memcpy(targetColors + (tx + (tz + z) * targetSize) * 4, sourceColors + (sx + (sz + z) * sourceSize) * 4, width * 4);
 	}
+
+	if (const uint8_t* sourceIndices = source->getIndices())
+	{
+		uint8_t* targetIndices = target->createIndices();
+		for (int32_t z = 0; z < height; ++z)
+			std::memcpy(targetIndices + (tx + (tz + z) * targetSize) * 4, sourceIndices + (sx + (sz + z) * sourceSize) * 4, width * 4);
+	}
 }
 
 //! Two old samples, as tile and local coordinates, which are filtered into a new sample along one axis.
@@ -259,9 +263,13 @@ Ref< Heightfield > resampleTile(const RefArray< const Heightfield >& oldTiles, c
 
 			if (haveSplats)
 			{
-				const Color4f s0 = lerp(old[0]->getGridSplat(lx[0], lz[0]), old[1]->getGridSplat(lx[1], lz[1]), Scalar(c.f));
-				const Color4f s1 = lerp(old[2]->getGridSplat(lx[2], lz[2]), old[3]->getGridSplat(lx[3], lz[3]), Scalar(c.f));
-				tile->setGridSplat(x, z, lerp(s0, s1, Scalar(r.f)));
+				float s[4][Heightfield::MaxMaterials];
+				for (int32_t i = 0; i < 4; ++i)
+					old[i]->getGridMaterials(lx[i], lz[i], s[i]);
+				float weights[Heightfield::MaxMaterials];
+				for (int32_t i = 0; i < Heightfield::MaxMaterials; ++i)
+					weights[i] = lerp(lerp(s[0][i], s[1][i], c.f), lerp(s[2][i], s[3][i], c.f), r.f);
+				tile->setGridMaterials(x, z, weights);
 			}
 
 			if (haveColors)
@@ -343,7 +351,8 @@ bool HeightfieldAssetEditor::create(ui::Container* parent)
 	m_toolChannel = new ui::ToolBarDropDown(ui::Command(L"HeightfieldAssetEditor.Channel"), 100_ut, L"Channel");
 	m_toolChannel->add(L"Heights");
 	m_toolChannel->add(L"Cuts");
-	m_toolChannel->add(L"Splats");
+	for (int32_t i = 0; i < Heightfield::MaxMaterials; ++i)
+		m_toolChannel->add(L"Material " + toString(i));
 	m_toolChannel->add(L"Colors");
 	m_toolChannel->add(L"Mask");
 	m_toolChannel->select(ChHeights);
@@ -409,13 +418,21 @@ bool HeightfieldAssetEditor::create(ui::Container* parent)
 	m_propertiesView->addEventHandler< ui::ContentChangeEvent >(this, &HeightfieldAssetEditor::eventPropertiesChanged);
 	m_site->createAdditionalPanel(m_propertiesView, 400_ut, false);
 
+	// Files of shape layers are polled so shapes are imported again when files change.
+	m_container->addEventHandler< ui::TimerEvent >(this, &HeightfieldAssetEditor::eventTimer);
+	m_container->startTimer(1000);
+
 	updateFields();
 	updatePreviewImage();
+	importModifiedShapes();
 	return true;
 }
 
 void HeightfieldAssetEditor::destroy()
 {
+	if (m_container)
+		m_container->stopTimer();
+
 	if (m_propertiesView)
 		m_site->destroyAdditionalPanel(m_propertiesView);
 
@@ -626,7 +643,7 @@ bool HeightfieldAssetEditor::importRaw(int32_t tileX0, int32_t tileZ0, int32_t t
 	const bool alignBottom = (fields[4].selectedIndex == 1);
 	const bool resize = (fields[5].selectedIndex == 1);
 
-	const int32_t components = (channel == ChSplats || channel == ChColors) ? 4 : 1;
+	const int32_t components = (channel == ChColors) ? 4 : 1;
 	const int32_t sampleBytes = components * format.bytes;
 	const int32_t size = (tileX1 - tileX0 + 1) * m_tileSize;
 	const int32_t rawSize = (int32_t)std::sqrt((double)(fileSize / sampleBytes));
@@ -731,8 +748,13 @@ bool HeightfieldAssetEditor::importRaw(int32_t tileX0, int32_t tileZ0, int32_t t
 
 				if (channel == ChHeights)
 					tile->setGridHeight(x, z, values[0] * heightScale + heightOffset);
-				else if (channel == ChSplats)
-					tile->setGridSplat(x, z, Color4f(values[0], values[1], values[2], values[3]));
+				else if (channel >= ChMaterials && channel < ChColors)
+				{
+					float weights[Heightfield::MaxMaterials];
+					tile->getGridMaterials(x, z, weights);
+					weights[channel - ChMaterials] = values[0];
+					tile->setGridMaterials(x, z, weights);
+				}
 				else if (channel == ChColors)
 					tile->setGridColor(x, z, Color4f(values[0], values[1], values[2], values[3]));
 				else
@@ -757,7 +779,7 @@ bool HeightfieldAssetEditor::clear(int32_t tileX0, int32_t tileZ0, int32_t tileX
 	return modifyTiles(tileX0, tileZ0, tileX1, tileZ1, [&](Heightfield* tile, uint16_t* mask, int32_t tileX, int32_t tileZ) {
 		const bool haveChannel =
 			(channel == ChHeights || channel == ChCuts || channel == ChMask) ||
-			(channel == ChSplats && tile->getSplats() != nullptr) ||
+			(channel >= ChMaterials && channel < ChColors && tile->getSplats() != nullptr) ||
 			(channel == ChColors && tile->getColors() != nullptr);
 		if (!haveChannel)
 			return true;
@@ -776,8 +798,13 @@ bool HeightfieldAssetEditor::clear(int32_t tileX0, int32_t tileZ0, int32_t tileX
 					tile->setGridHeight(x, z, 0.5f);
 				else if (channel == ChCuts)
 					tile->setGridCut(x, z, true);
-				else if (channel == ChSplats)
-					tile->setGridSplat(x, z, c_clearSplat);
+				else if (channel >= ChMaterials && channel < ChColors)
+				{
+					float weights[Heightfield::MaxMaterials];
+					tile->getGridMaterials(x, z, weights);
+					weights[channel - ChMaterials] = 0.0f;
+					tile->setGridMaterials(x, z, weights);
+				}
 				else if (channel == ChColors)
 					tile->setGridColor(x, z, c_clearColor);
 		}
@@ -1074,6 +1101,56 @@ bool HeightfieldAssetEditor::resampleTiles(int32_t tileSize)
 	return true;
 }
 
+void HeightfieldAssetEditor::importModifiedShapes()
+{
+	const std::wstring assetPath = m_editor->getSettings()->getProperty< std::wstring >(L"Pipeline.AssetPath", L"");
+	DateTime saved;
+	const uint64_t savedTime = m_instance->getLastModifyDate(saved) ? saved.getSecondsSinceEpoch() : 0;
+	bool modified = false;
+
+	for (auto layer : m_asset->getLayers())
+	{
+		ShapeLayer* shapeLayer = dynamic_type_cast< ShapeLayer* >(layer);
+		MountainLayer* mountainLayer = dynamic_type_cast< MountainLayer* >(layer);
+		if (!shapeLayer && !mountainLayer)
+			continue;
+
+		const Path fileName = shapeLayer ? shapeLayer->getFileName() : mountainLayer->getFootprint();
+		ShapeFile file;
+		if (!fileName.empty())
+		{
+			file.path = FileSystem::getInstance().getAbsolutePath(Path(assetPath) + fileName).getPathName();
+			if (Ref< File > info = FileSystem::getInstance().get(file.path))
+			{
+				file.lastWriteTime = info->getLastWriteTime();
+				file.size = info->getSize();
+			}
+		}
+
+		// Shapes saved with asset are current, unless file was written after asset was saved.
+		const auto it = m_shapeFiles.find(layer->getId());
+		const bool current = (it != m_shapeFiles.end()) ? (it->second.path == file.path && it->second.lastWriteTime == file.lastWriteTime && it->second.size == file.size) : (file.lastWriteTime <= savedTime);
+		m_shapeFiles[layer->getId()] = file;
+		if (current)
+			continue;
+
+		// Document is only modified if imported shapes differ from shapes of layer.
+		const uint32_t hash = DeepHash(layer).get();
+		if (shapeLayer)
+			shapeLayer->importShapes(assetPath);
+		else
+			mountainLayer->importFootprint(assetPath);
+		modified |= (DeepHash(layer).get() != hash);
+	}
+
+	// Layer is selected again so properties show imported shapes, as properties are applied back onto layers.
+	if (modified)
+	{
+		m_document->setModified();
+		selectLayer(m_layer);
+	}
+}
+
 void HeightfieldAssetEditor::selectLayer(int32_t layer)
 {
 	m_layer = (layer >= 0 && layer < (int32_t)m_asset->getLayers().size()) ? layer : -1;
@@ -1143,8 +1220,9 @@ bool HeightfieldAssetEditor::readPreview()
 	Preview& preview = m_previews[(m_layer >= 0) ? m_asset->getLayers()[m_layer]->getId() : -1];
 	if (preview.stamps.size() != (size_t)count * count || preview.images[0]->getWidth() != previewTileSize * count)
 	{
-		for (auto& image : preview.images)
-			image = new drawing::Image(drawing::PixelFormat::getR8G8B8(), previewTileSize * count, previewTileSize * count);
+		// Weight of each material is a single channel.
+		for (int32_t i = 0; i < ChCount; ++i)
+			preview.images[i] = new drawing::Image((i >= ChMaterials && i < ChColors) ? drawing::PixelFormat::getR8() : drawing::PixelFormat::getR8G8B8(), previewTileSize * count, previewTileSize * count);
 		preview.heights.resize(0);
 		preview.heights.resize((size_t)previewTileSize * count * previewTileSize * count, 0.0f);
 		preview.stamps.resize(0);
@@ -1197,9 +1275,10 @@ bool HeightfieldAssetEditor::readTilePreview()
 
 	m_tilePreviewStep = calculatePreviewStep(m_tileSize, 1);
 
+	// Weight of each material is a single channel.
 	const int32_t size = m_tileSize / m_tilePreviewStep;
-	for (auto& tilePreviewImage : m_tilePreviewImages)
-		tilePreviewImage = new drawing::Image(drawing::PixelFormat::getR8G8B8(), size, size);
+	for (int32_t i = 0; i < ChCount; ++i)
+		m_tilePreviewImages[i] = new drawing::Image((i >= ChMaterials && i < ChColors) ? drawing::PixelFormat::getR8() : drawing::PixelFormat::getR8G8B8(), size, size);
 	m_tilePreviewHeights.resize((size_t)size * size);
 
 	updatePreview(tile, mask.c_ptr(), m_tilePreviewStep, 0, 0, m_tilePreviewImages, m_tilePreviewHeights);
@@ -1213,14 +1292,16 @@ void HeightfieldAssetEditor::updatePreview(const Heightfield* heightfield, const
 	const int32_t n = step * step;
 	const int32_t width = images[ChHeights]->getWidth();
 
+	// Previews are seen from above, top row is +Z.
 	for (int32_t z = 0; z < size; ++z)
 	{
+		const int32_t row = images[ChHeights]->getHeight() - 1 - (z0 + z);
 		for (int32_t x = 0; x < size; ++x)
 		{
 			float height = 0.0f;
 			int32_t cuts = 0;
 			int64_t weights = 0;
-			Color4f splat(0.0f, 0.0f, 0.0f, 0.0f);
+			float materials[Heightfield::MaxMaterials] = { 0.0f };
 			Color4f color(0.0f, 0.0f, 0.0f, 0.0f);
 
 			for (int32_t iz = z * step; iz < (z + 1) * step; ++iz)
@@ -1230,20 +1311,26 @@ void HeightfieldAssetEditor::updatePreview(const Heightfield* heightfield, const
 					height += heightfield->getGridHeightNearestUnsafe(ix, iz);
 					cuts += heightfield->getGridCut(ix, iz) ? 1 : 0;
 					weights += mask[ix + iz * heightfield->getSize()];
-					splat += heightfield->getGridSplat(ix, iz);
+
+					float sample[Heightfield::MaxMaterials];
+					heightfield->getGridMaterials(ix, iz, sample);
+					for (int32_t i = 0; i < Heightfield::MaxMaterials; ++i)
+						materials[i] += sample[i];
+
 					color += heightfield->getGridColor(ix, iz);
 				}
 			}
 
 			// Cut is majority of samples.
 			const float solid = (cuts * 2 >= n) ? 1.0f : 0.0f;
-			outHeights[(x0 + x) + (size_t)(z0 + z) * width] = height / n;
-			images[ChCuts]->setPixel(x0 + x, z0 + z, Color4f(solid, solid, solid, 1.0f));
-			images[ChSplats]->setPixel(x0 + x, z0 + z, (splat / Scalar((float)n)).rgb1());
-			images[ChColors]->setPixel(x0 + x, z0 + z, (color / Scalar((float)n)).rgb1());
+			outHeights[(x0 + x) + (size_t)row * width] = height / n;
+			images[ChCuts]->setPixel(x0 + x, row, Color4f(solid, solid, solid, 1.0f));
+			for (int32_t i = 0; i < Heightfield::MaxMaterials; ++i)
+				images[ChMaterials + i]->setPixel(x0 + x, row, Color4f(materials[i] / n, 0.0f, 0.0f, 1.0f));
+			images[ChColors]->setPixel(x0 + x, row, (color / Scalar((float)n)).rgb1());
 
 			const float weight = weights / (65535.0f * n);
-			images[ChMask]->setPixel(x0 + x, z0 + z, Color4f(weight, weight, weight, 1.0f));
+			images[ChMask]->setPixel(x0 + x, row, Color4f(weight, weight, weight, 1.0f));
 		}
 	}
 }
@@ -1270,8 +1357,22 @@ void HeightfieldAssetEditor::updateHeightImage(const AlignedVector< float >& hei
 void HeightfieldAssetEditor::updatePreviewImage()
 {
 	const int32_t channel = std::max(m_toolChannel->getSelected(), 0);
-	m_previewBitmap = new ui::Bitmap(m_previewImages[channel]);
-	m_tilePreviewBitmap = new ui::Bitmap(m_tilePreviewImages[channel]);
+	Ref< drawing::Image > images[] = { m_previewImages[channel], m_tilePreviewImages[channel] };
+
+	// Weight of material is shown as grey.
+	if (channel >= ChMaterials && channel < ChColors)
+	{
+		const drawing::SwizzleFilter grey(L"RRR1");
+		for (auto& image : images)
+		{
+			image = image->clone();
+			image->convert(drawing::PixelFormat::getR8G8B8());
+			image->apply(&grey);
+		}
+	}
+
+	m_previewBitmap = new ui::Bitmap(images[0]);
+	m_tilePreviewBitmap = new ui::Bitmap(images[1]);
 	m_previewControl->update();
 	m_tilePreviewControl->update();
 }
@@ -1383,12 +1484,12 @@ void HeightfieldAssetEditor::eventPreviewPaint(ui::PaintEvent* event)
 		canvas.drawLine(rc.left, y, rc.right, y);
 	}
 
-	// Selected tile; outlined twice as to be visible on both bright and dark layers.
+	// Selected tile; outlined twice as to be visible on both bright and dark layers, top row of tiles is +Z.
 	const ui::Rect rcTile(
 		rc.left + rc.getWidth() * m_selectedTileX / count,
-		rc.top + rc.getHeight() * m_selectedTileZ / count,
+		rc.top + rc.getHeight() * (count - 1 - m_selectedTileZ) / count,
 		rc.left + rc.getWidth() * (m_selectedTileX + 1) / count,
-		rc.top + rc.getHeight() * (m_selectedTileZ + 1) / count
+		rc.top + rc.getHeight() * (count - m_selectedTileZ) / count
 	);
 	canvas.setForeground(ss->getColor(m_previewControl, L"background-color"));
 	canvas.drawRect(rcTile.inflate(1, 1));
@@ -1407,7 +1508,7 @@ void HeightfieldAssetEditor::eventPreviewButtonDown(ui::MouseButtonDownEvent* ev
 
 	const int32_t count = std::max(m_asset->getTileCount(), 1);
 	m_selectedTileX = clamp((position.x - rc.left) * count / rc.getWidth(), 0, count - 1);
-	m_selectedTileZ = clamp((position.y - rc.top) * count / rc.getHeight(), 0, count - 1);
+	m_selectedTileZ = count - 1 - clamp((position.y - rc.top) * count / rc.getHeight(), 0, count - 1);
 
 	readTilePreview();
 	updatePreviewImage();
@@ -1419,6 +1520,11 @@ void HeightfieldAssetEditor::eventTilePreviewPaint(ui::PaintEvent* event)
 {
 	paintPreview(event->getCanvas(), m_tilePreviewControl, m_tilePreviewBitmap);
 	event->consume();
+}
+
+void HeightfieldAssetEditor::eventTimer(ui::TimerEvent* event)
+{
+	importModifiedShapes();
 }
 
 }

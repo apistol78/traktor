@@ -52,7 +52,8 @@ public:
 		resource::Id< render::ITexture > heightMap;
 		resource::Id< render::ITexture > normalMap;
 		resource::Id< render::ITexture > cutMap;
-		resource::Id< render::ITexture > splatMap;
+		resource::Id< render::ITexture > splatMap;	//!< Weights of materials 0-3.
+		resource::Id< render::ITexture > splatMap1;	//!< Weights of materials 4-7.
 		resource::Id< render::ITexture > colorMap;
 
 		void serialize(ISerializer& s);

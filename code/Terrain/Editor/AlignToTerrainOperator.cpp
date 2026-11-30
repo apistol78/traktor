@@ -441,9 +441,9 @@ bool AlignToTerrainOperator::transform(
 	if (!heightfieldAsset)
 		return true;
 
-	// Tiles of terrain data are read when first sampled; data is never edited, thus base layer is given as edit layer.
+	// Tiles of terrain data are read when first sampled; data is never edited, thus without edit layer.
 	Ref< TerrainEditData > terrainData = new TerrainEditData();
-	if (!terrainData->create(heightfieldInstance, heightfieldAsset, heightfieldAsset->getLayers().front()->getId(), m_heightfieldCachePath))
+	if (!terrainData->create(heightfieldInstance, heightfieldAsset, -1, m_heightfieldCachePath))
 		return true;
 
 	// Loaded tiles of instantiated terrain are used if available, avoid reading them from database.

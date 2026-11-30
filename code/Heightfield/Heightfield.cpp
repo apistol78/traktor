@@ -26,6 +26,7 @@ constexpr int32_t c_skip = 1;
 
 const uint8_t c_defaultSplat[] = { 255, 0, 0, 0 };
 const uint8_t c_defaultColor[] = { 128, 128, 128, 0 };
+const uint8_t c_defaultIndices[] = { 0, 1, 2, 3 };
 
 //! Allocate layer of four 8-bit channels per sample, cleared to value, unless it already exist.
 uint8_t* createLayer(AutoArrayPtr< uint8_t >& layer, int32_t size, const uint8_t* value)
@@ -135,11 +136,50 @@ void Heightfield::setGridAttribute(int32_t gridX, int32_t gridZ, uint8_t attribu
 	attributes[offset] = density;
 }
 
-void Heightfield::setGridSplat(int32_t gridX, int32_t gridZ, const Color4f& splat)
+void Heightfield::setGridMaterials(int32_t gridX, int32_t gridZ, const float* weights)
 {
 	if (gridX < 0 || gridX >= m_size || gridZ < 0 || gridZ >= m_size)
 		return;
-	encodeSample(splat, createSplats() + ((size_t)gridX + (size_t)gridZ * m_size) * 4);
+
+	// Select four largest weights.
+	bool keep[MaxMaterials] = { false };
+	int32_t unused = 4;
+	float total = 0.0f;
+	float kept = 0.0f;
+	for (int32_t i = 0; i < MaxMaterials; ++i)
+		total += std::max(weights[i], 0.0f);
+	for (; unused > 0; --unused)
+	{
+		int32_t largest = -1;
+		for (int32_t i = 0; i < MaxMaterials; ++i)
+			if (!keep[i] && weights[i] > 0.0f && (largest < 0 || weights[i] > weights[largest]))
+				largest = i;
+		if (largest < 0)
+			break;
+		keep[largest] = true;
+		kept += weights[largest];
+	}
+
+	// Channels are kept materials and lowest unused materials in ascending order, thus first four materials need no indices.
+	const float scale = (kept > 0.0f) ? total / kept : 0.0f;
+	uint8_t indices[4];
+	float splat[4];
+	int32_t channel = 0;
+	for (int32_t i = 0; i < MaxMaterials && channel < 4; ++i)
+	{
+		if (!keep[i] && unused <= 0)
+			continue;
+		if (!keep[i])
+			--unused;
+		indices[channel] = (uint8_t)i;
+		splat[channel] = keep[i] ? weights[i] * scale : 0.0f;
+		++channel;
+	}
+
+	const size_t offset = ((size_t)gridX + (size_t)gridZ * m_size) * 4;
+	encodeSample(Color4f(splat[0], splat[1], splat[2], splat[3]), createSplats() + offset);
+	if (m_indices.c_ptr() != nullptr || std::memcmp(indices, c_defaultIndices, 4) != 0)
+		std::memcpy(createIndices() + offset, indices, 4);
 }
 
 void Heightfield::setGridColor(int32_t gridX, int32_t gridZ, const Color4f& color)
@@ -325,13 +365,19 @@ float Heightfield::getWorldAttributeDensity(float worldX, float worldZ, uint8_t 
 	) / 255.0f;
 }
 
-Color4f Heightfield::getGridSplat(int32_t gridX, int32_t gridZ) const
+void Heightfield::getGridMaterials(int32_t gridX, int32_t gridZ, float* outWeights) const
 {
-	if (m_splats.c_ptr() == nullptr)
-		return decodeSample(c_defaultSplat);
 	gridX = clamp(gridX, 0, m_size - 1);
 	gridZ = clamp(gridZ, 0, m_size - 1);
-	return decodeSample(m_splats.c_ptr() + ((size_t)gridX + (size_t)gridZ * m_size) * 4);
+
+	const size_t offset = ((size_t)gridX + (size_t)gridZ * m_size) * 4;
+	const uint8_t* splat = m_splats.c_ptr() ? m_splats.c_ptr() + offset : c_defaultSplat;
+	const uint8_t* indices = m_indices.c_ptr() ? m_indices.c_ptr() + offset : c_defaultIndices;
+
+	std::fill_n(outWeights, (int32_t)MaxMaterials, 0.0f);
+	for (int32_t i = 0; i < 4; ++i)
+		if (indices[i] < MaxMaterials)
+			outWeights[indices[i]] += splat[i] / 255.0f;
 }
 
 Color4f Heightfield::getGridColor(int32_t gridX, int32_t gridZ) const
@@ -381,6 +427,11 @@ bool Heightfield::haveAttribute(uint8_t attribute) const
 uint8_t* Heightfield::createSplats()
 {
 	return createLayer(m_splats, m_size, c_defaultSplat);
+}
+
+uint8_t* Heightfield::createIndices()
+{
+	return createLayer(m_indices, m_size, c_defaultIndices);
 }
 
 uint8_t* Heightfield::createColors()

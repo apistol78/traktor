@@ -24,7 +24,7 @@ namespace traktor::hf
 /*! Layer which rewrite splats of layer below from its heights and slopes, where its mask cover.
  * \ingroup Heightfield
  *
- * Each rule weights a splat channel by how well height and slope fit its ranges; weights of
+ * Each rule weights a material by how well height and slope fit its ranges; weights of
  * all rules are normalized into splats, samples which no rule cover keep their splats.
  * Mask is stored in heightfield instance and cover entire heightfield unless stored.
  */
@@ -33,10 +33,10 @@ class T_DLLCLASS SplatLayer : public HeightfieldAssetLayer
 	T_RTTI_CLASS;
 
 public:
-	//! Splat channel weighted by ranges of height and slope, fading out outside of ranges.
+	//! Material weighted by ranges of height and slope, fading out outside of ranges.
 	struct Rule
 	{
-		int32_t channel = 0;
+		int32_t material = 0;
 		float minHeight = -10000.0f;	//!< Metres.
 		float maxHeight = 10000.0f;		//!< Metres.
 		float heightBlend = 10.0f;		//!< Metres outside of height range over which weight fade out.

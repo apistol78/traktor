@@ -19,7 +19,7 @@
 namespace traktor::terrain
 {
 
-T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.terrain.TerrainResource", 10, TerrainResource, ISerializable)
+T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.terrain.TerrainResource", 11, TerrainResource, ISerializable)
 
 void TerrainResource::serialize(ISerializer& s)
 {
@@ -41,6 +41,8 @@ void TerrainResource::Tile::serialize(ISerializer& s)
 	s >> resource::Member< render::ITexture >(L"normalMap", normalMap);
 	s >> resource::Member< render::ITexture >(L"cutMap", cutMap);
 	s >> resource::Member< render::ITexture >(L"splatMap", splatMap);
+	if (s.getVersion< TerrainResource >() >= 11)
+		s >> resource::Member< render::ITexture >(L"splatMap1", splatMap1);
 	s >> resource::Member< render::ITexture >(L"colorMap", colorMap);
 }
 

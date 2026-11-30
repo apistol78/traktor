@@ -62,6 +62,7 @@ public:
 		resource::Proxy< render::ITexture > normalMap;
 		resource::Proxy< render::ITexture > cutMap;
 		resource::Proxy< render::ITexture > splatMap;
+		resource::Proxy< render::ITexture > splatMap1;
 		resource::Proxy< render::ITexture > colorMap;
 	};
 

@@ -26,7 +26,7 @@ namespace traktor::hf
 namespace
 {
 
-const int32_t c_cacheVersion = 1;
+const int32_t c_cacheVersion = 3; //!< Bump when evaluation of layers change.
 
 HeightfieldCache* createInstance()
 {

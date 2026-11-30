@@ -260,7 +260,7 @@ private:
 	void updateStreaming(const Vector4& eyePosition);
 
 	//! Replace maps of tile with edited maps; tile is pinned and kept loaded.
-	void editTile(int32_t tileIndex, render::ITexture* heightMap, render::ITexture* normalMap, render::ITexture* splatMap, render::ITexture* colorMap, render::ITexture* cutMap);
+	void editTile(int32_t tileIndex, render::ITexture* heightMap, render::ITexture* normalMap, render::ITexture* splatMap, render::ITexture* splatMap1, render::ITexture* colorMap, render::ITexture* cutMap);
 
 	//! Update patches of tile intersecting grid region, x0, z0, x1, z1 inclusive in grid of entire terrain, from tile's heightfield.
 	void updateTilePatches(int32_t tileIndex, const int32_t* gridRegion);

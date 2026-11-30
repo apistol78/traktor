@@ -9,6 +9,7 @@
 #include "Heightfield/Editor/EditLayer.h"
 
 #include "Core/Log/Log.h"
+#include "Core/Math/Float.h"
 #include "Core/Math/MathUtils.h"
 #include "Core/Serialization/ISerializer.h"
 #include "Core/Serialization/Member.h"
@@ -86,8 +87,24 @@ bool EditLayer::apply(const TileStorage* storage, int32_t layer, const Vector4& 
 		if (const uint8_t* attributes = tile->getAttributes(a))
 			blendValues(inoutTile->createAttributes(a), attributes, mask.c_ptr(), samples, 1);
 
-	if (const uint8_t* splats = tile->getSplats())
-		blendValues(inoutTile->createSplats(), splats, mask.c_ptr(), samples, 4);
+	// Splats are blended per material as channels may weight different materials.
+	if (tile->getSplats())
+	{
+		float below[Heightfield::MaxMaterials];
+		float weights[Heightfield::MaxMaterials];
+		for (int32_t i = 0; i < samples; ++i)
+		{
+			if (mask[i] == 0)
+				continue;
+
+			const float m = mask[i] / 65535.0f;
+			inoutTile->getGridMaterials(i % size, i / size, below);
+			tile->getGridMaterials(i % size, i / size, weights);
+			for (int32_t j = 0; j < Heightfield::MaxMaterials; ++j)
+				weights[j] = lerp(below[j], weights[j], m);
+			inoutTile->setGridMaterials(i % size, i / size, weights);
+		}
+	}
 
 	if (const uint8_t* colors = tile->getColors())
 		blendValues(inoutTile->createColors(), colors, mask.c_ptr(), samples, 4);

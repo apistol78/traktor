@@ -120,8 +120,10 @@ bool CropHeightfieldWizardTool::launch(ui::Widget* parent, editor::IEditor* edit
 
 		const uint8_t* splats = heightfield->getSplats();
 		const uint8_t* colors = heightfield->getColors();
+		const uint8_t* indices = heightfield->getIndices();
 		uint8_t* croppedSplats = splats ? cropped->createSplats() : nullptr;
 		uint8_t* croppedColors = colors ? cropped->createColors() : nullptr;
+		uint8_t* croppedIndices = indices ? cropped->createIndices() : nullptr;
 
 		for (int32_t iy = 0; iy < size; ++iy)
 		{
@@ -143,6 +145,8 @@ bool CropHeightfieldWizardTool::launch(ui::Widget* parent, editor::IEditor* edit
 					std::memcpy(croppedSplats + dst * 4, splats + src * 4, 4);
 				if (croppedColors)
 					std::memcpy(croppedColors + dst * 4, colors + src * 4, 4);
+				if (croppedIndices)
+					std::memcpy(croppedIndices + dst * 4, indices + src * 4, 4);
 				croppedMask[dst] = mask[src];
 			}
 		}

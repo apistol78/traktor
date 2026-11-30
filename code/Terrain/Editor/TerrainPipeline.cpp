@@ -11,6 +11,7 @@
 #include "Core/Io/IStream.h"
 #include "Core/Log/Log.h"
 #include "Core/Math/Float.h"
+#include "Core/Math/MathUtils.h"
 #include "Core/Misc/SafeDestroy.h"
 #include "Core/Misc/String.h"
 #include "Core/Serialization/DeepClone.h"
@@ -48,22 +49,31 @@ namespace
 {
 
 const Guid c_guidSplatMapSeed(L"{3BDF1640-E844-404b-85F2-277C022B8E23}");
+const Guid c_guidSplatMap1Seed(L"{5E0A4B71-2C8D-4F36-9A1E-7D3B6C8F2A54}");
 
 const Guid c_guidTerrainShaderSeed(L"{6643B92A-6676-41b9-9427-3569B2EA481B}");
 const Guid c_guidSurfaceShaderSeed(L"{8481FC82-A8E8-49b8-906F-9F8F6365B1F5}");
 const Guid c_guidTerrainShaderTemplate(L"{A6C4532A-0540-4D42-93FC-964C7BFDD1FD}");
 const Guid c_guidSurfaceShaderTemplate(L"{BAD675B3-9799-7D49-A045-BDA471DD5A3E}");
 
-const Guid c_materialInterface0(L"{FD36CE03-7585-2F4E-9382-F1D72477B3F1}");
-const Guid c_materialInterface1(L"{78B08A6E-6A92-3944-B9B8-F70A5FC9AAE7}");
-const Guid c_materialInterface2(L"{A55F7BD9-A838-D446-9AF1-32EA508DFED2}");
-const Guid c_materialInterface3(L"{19206B25-D068-C94D-8EF7-9F386F5BC0C1}");
+const Guid c_materialInterfaces[] = {
+	Guid(L"{FD36CE03-7585-2F4E-9382-F1D72477B3F1}"),
+	Guid(L"{78B08A6E-6A92-3944-B9B8-F70A5FC9AAE7}"),
+	Guid(L"{A55F7BD9-A838-D446-9AF1-32EA508DFED2}"),
+	Guid(L"{19206B25-D068-C94D-8EF7-9F386F5BC0C1}"),
+	Guid(L"{2B7E4C19-8D3A-4F52-B6E1-0C9A5D7F3E21}"),
+	Guid(L"{6C1F8A3D-4E2B-4977-A05C-B3D8E6F12A90}"),
+	Guid(L"{9D4A2E6B-1F7C-4B83-8E5D-2A6C0F9B7D13}"),
+	Guid(L"{E3B95C07-7A1D-4C6E-9F28-5B4D8A0C6E72}")
+};
+static_assert(sizeof_array(c_materialInterfaces) == hf::Heightfield::MaxMaterials);
 
 const Guid c_guidTileHeightfieldSeed(L"{DB111426-6ECE-4C29-BE4B-732A81D6246A}");
 const Guid c_guidTileHeightMapSeed(L"{3427B3E2-E59F-4C2E-B715-D99469F778E2}");
 const Guid c_guidTileNormalMapSeed(L"{073DC7E4-5FBE-498B-8CA2-6343F1C18B58}");
 const Guid c_guidTileCutMapSeed(L"{9AD3F604-0541-414A-A0E9-E2AA767BD452}");
 const Guid c_guidTileSplatMapSeed(L"{071FD99B-6D7E-4601-8DD2-C6C501B36572}");
+const Guid c_guidTileSplatMap1Seed(L"{A8C3E5F1-9B2D-4E67-8C14-6F0B3D7A9E28}");
 const Guid c_guidTileColorMapSeed(L"{B9AB3117-689B-4282-92AB-42BF38E2C1E5}");
 
 class FragmentReaderAdapter : public render::FragmentLinker::FragmentReaderNoCache
@@ -77,16 +87,13 @@ public:
 
 	virtual Ref< const render::ShaderGraph > read(const Guid& fragmentGuid) const
 	{
-		if (fragmentGuid == c_materialInterface0)
-			return m_surfaceShaderImpls[0];
-		else if (fragmentGuid == c_materialInterface1)
-			return m_surfaceShaderImpls[1];
-		else if (fragmentGuid == c_materialInterface2)
-			return m_surfaceShaderImpls[2];
-		else if (fragmentGuid == c_materialInterface3)
-			return m_surfaceShaderImpls[3];
-		else
-			return m_pipelineBuilder->getObjectReadOnly< render::ShaderGraph >(fragmentGuid);
+		// Interfaces without surface shader keep their default implementation.
+		for (int32_t i = 0; i < sizeof_array(c_materialInterfaces); ++i)
+		{
+			if (fragmentGuid == c_materialInterfaces[i] && m_surfaceShaderImpls[i])
+				return m_surfaceShaderImpls[i];
+		}
+		return m_pipelineBuilder->getObjectReadOnly< render::ShaderGraph >(fragmentGuid);
 	}
 
 private:
@@ -113,6 +120,21 @@ Guid tileGuid(const Guid& seed, const Guid& outputGuid, int32_t tileX, int32_t t
 	d[2] ^= (uint8_t)tileZ;
 	d[3] ^= (uint8_t)(tileZ >> 8);
 	return Guid(d);
+}
+
+//! Build single texel texture used by tiles without image.
+bool buildDefaultImage(editor::IPipelineBuilder* pipelineBuilder, const std::wstring& outputPath, const Guid& outputGuid, const Color4f& value)
+{
+	Ref< drawing::Image > image = new drawing::Image(drawing::PixelFormat::getR8G8B8A8(), 1, 1);
+	image->setPixel(0, 0, value);
+
+	Ref< render::TextureOutput > output = new render::TextureOutput();
+	output->m_keepZeroAlpha = false;
+	output->m_ignoreAlpha = false;
+	output->m_hasAlpha = true;
+	output->m_assumeLinearGamma = true;
+	output->m_enableCompression = false;
+	return pipelineBuilder->buildAdHocOutput(output, outputPath, outputGuid, image);
 }
 
 Ref< render::TextureOutput > createImageOutput()
@@ -173,6 +195,7 @@ void addTileDependencies(
 	const db::Instance* heightfieldInstance,
 	const hf::HeightfieldAsset* heightfieldAsset,
 	bool haveSplat,
+	bool haveSplat1,
 	bool haveColor,
 	const std::wstring& outputPath,
 	const Guid& outputGuid,
@@ -218,10 +241,10 @@ void addTileDependencies(
 		pipelineDepends->addDependency(textureAsset, path + outputNames[i], tileGuid(outputSeeds[i], outputGuid, tileX, tileZ), flags);
 	}
 
-	const wchar_t* images[] = { L"Splat", L"Color" };
-	const bool haveImages[] = { haveSplat, haveColor };
-	const Guid imageSeeds[] = { c_guidTileSplatMapSeed, c_guidTileColorMapSeed };
-	const wchar_t* imageNames[] = { L"/Splat", L"/Colors" };
+	const wchar_t* images[] = { L"Splat", L"Splat1", L"Color" };
+	const bool haveImages[] = { haveSplat, haveSplat1, haveColor };
+	const Guid imageSeeds[] = { c_guidTileSplatMapSeed, c_guidTileSplatMap1Seed, c_guidTileColorMapSeed };
+	const wchar_t* imageNames[] = { L"/Splat", L"/Splat1", L"/Colors" };
 
 	for (int32_t i = 0; i < sizeof_array(images); ++i)
 	{
@@ -239,8 +262,8 @@ void addTileDependencies(
 	}
 }
 
-//! Resources of a tile, or overview if tile is -1, -1; tiles without splat image use default splat map.
-TerrainResource::Tile createTile(const Guid& outputGuid, int32_t tileX, int32_t tileZ, bool haveSplat, bool haveColor, const Guid& defaultSplatMapGuid)
+//! Resources of a tile, or overview if tile is -1, -1; tiles without splat images use default splat maps.
+TerrainResource::Tile createTile(const Guid& outputGuid, int32_t tileX, int32_t tileZ, bool haveSplat, bool haveSplat1, bool haveColor, const Guid& defaultSplatMapGuid, const Guid& defaultSplatMap1Guid)
 {
 	TerrainResource::Tile tile;
 	tile.heightfield = resource::Id< hf::Heightfield >(tileGuid(c_guidTileHeightfieldSeed, outputGuid, tileX, tileZ));
@@ -248,6 +271,7 @@ TerrainResource::Tile createTile(const Guid& outputGuid, int32_t tileX, int32_t 
 	tile.normalMap = resource::Id< render::ITexture >(tileGuid(c_guidTileNormalMapSeed, outputGuid, tileX, tileZ));
 	tile.cutMap = resource::Id< render::ITexture >(tileGuid(c_guidTileCutMapSeed, outputGuid, tileX, tileZ));
 	tile.splatMap = resource::Id< render::ITexture >(haveSplat ? tileGuid(c_guidTileSplatMapSeed, outputGuid, tileX, tileZ) : defaultSplatMapGuid);
+	tile.splatMap1 = resource::Id< render::ITexture >(haveSplat1 ? tileGuid(c_guidTileSplatMap1Seed, outputGuid, tileX, tileZ) : defaultSplatMap1Guid);
 	if (haveColor)
 		tile.colorMap = resource::Id< render::ITexture >(tileGuid(c_guidTileColorMapSeed, outputGuid, tileX, tileZ));
 	return tile;
@@ -255,7 +279,7 @@ TerrainResource::Tile createTile(const Guid& outputGuid, int32_t tileX, int32_t 
 
 }
 
-T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.terrain.TerrainPipeline", 20, TerrainPipeline, editor::DefaultPipeline)
+T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.terrain.TerrainPipeline", 21, TerrainPipeline, editor::DefaultPipeline)
 
 bool TerrainPipeline::create(const editor::IPipelineSettings* settings, db::Database* database)
 {
@@ -285,18 +309,14 @@ bool TerrainPipeline::buildDependencies(
 	const TerrainAsset* terrainAsset = checked_type_cast< const TerrainAsset*, false >(sourceAsset);
 
 	pipelineDepends->addDependency(terrainAsset->getHeightfield(), editor::PdfUse);
-	pipelineDepends->addDependency(terrainAsset->getSurfaceShader(0), editor::PdfUse);
-	pipelineDepends->addDependency(terrainAsset->getSurfaceShader(1), editor::PdfUse);
-	pipelineDepends->addDependency(terrainAsset->getSurfaceShader(2), editor::PdfUse);
-	pipelineDepends->addDependency(terrainAsset->getSurfaceShader(3), editor::PdfUse);
+	for (const auto& surfaceShader : terrainAsset->getSurfaceShaders())
+		pipelineDepends->addDependency(surfaceShader, editor::PdfUse);
 
 	pipelineDepends->addDependency(c_guidTerrainShaderTemplate, editor::PdfUse);
 	pipelineDepends->addDependency(c_guidSurfaceShaderTemplate, editor::PdfUse);
 
-	pipelineDepends->addDependency(c_materialInterface0, editor::PdfUse);
-	pipelineDepends->addDependency(c_materialInterface1, editor::PdfUse);
-	pipelineDepends->addDependency(c_materialInterface2, editor::PdfUse);
-	pipelineDepends->addDependency(c_materialInterface3, editor::PdfUse);
+	for (const Guid& materialInterface : c_materialInterfaces)
+		pipelineDepends->addDependency(materialInterface, editor::PdfUse);
 
 	// Resources for each tile, untiled terrains are a single tile, and a low resolution overview of entire terrain.
 	Ref< const hf::HeightfieldAsset > heightfieldAsset = pipelineDepends->getObjectReadOnly< hf::HeightfieldAsset >(terrainAsset->getHeightfield());
@@ -314,13 +334,14 @@ bool TerrainPipeline::buildDependencies(
 
 		const uint32_t layers = hf::TileStorage(heightfieldInstance, heightfieldAsset).readChannels();
 		const bool haveSplat = (layers & hf::Heightfield::LySplat) != 0;
+		const bool haveSplat1 = haveSplat && terrainAsset->getSurfaceShaders().size() > 4;
 		const bool haveColor = (layers & hf::Heightfield::LyColor) != 0;
 
 		for (int32_t tz = 0; tz < tileCount; ++tz)
 			for (int32_t tx = 0; tx < tileCount; ++tx)
-				addTileDependencies(pipelineDepends, heightfieldInstance, heightfieldAsset, haveSplat, haveColor, outputPath, outputGuid, tx, tz, 0);
+				addTileDependencies(pipelineDepends, heightfieldInstance, heightfieldAsset, haveSplat, haveSplat1, haveColor, outputPath, outputGuid, tx, tz, 0);
 
-		addTileDependencies(pipelineDepends, heightfieldInstance, heightfieldAsset, haveSplat, haveColor, outputPath, outputGuid, -1, -1, hf::TileStorage::calculateOverviewSize(size, heightfieldAsset->getWorldExtent().x()));
+		addTileDependencies(pipelineDepends, heightfieldInstance, heightfieldAsset, haveSplat, haveSplat1, haveColor, outputPath, outputGuid, -1, -1, hf::TileStorage::calculateOverviewSize(size, heightfieldAsset->getWorldExtent().x()));
 	}
 
 	pipelineDepends->addDependency< render::ShaderGraph >();
@@ -362,7 +383,24 @@ bool TerrainPipeline::buildOutput(
 
 		const int32_t size = heightfield->getSize();
 		Ref< drawing::Image > image = new drawing::Image(drawing::PixelFormat::getA8B8G8R8(), size, size);
-		std::memcpy(image->getData(), data, (size_t)size * size * 4);
+		if (color)
+			std::memcpy(image->getData(), data, (size_t)size * size * 4);
+		else
+		{
+			// Each splat image hold weights of four materials.
+			const int32_t first = (imageAsset->m_name == L"Splat1") ? 4 : 0;
+			uint8_t* pixels = (uint8_t*)image->getData();
+			float weights[hf::Heightfield::MaxMaterials];
+			for (int32_t z = 0; z < size; ++z)
+			{
+				for (int32_t x = 0; x < size; ++x)
+				{
+					heightfield->getGridMaterials(x, z, weights);
+					for (int32_t i = 0; i < 4; ++i)
+						pixels[((size_t)x + (size_t)z * size) * 4 + i] = (uint8_t)(clamp(weights[first + i], 0.0f, 1.0f) * 255.0f + 0.5f);
+				}
+			}
+		}
 
 		// Mipmapped tile maps are power-of-2 with first and last texel centered on first and seam pixel.
 		if (imageAsset->m_tileX >= 0)
@@ -399,43 +437,41 @@ bool TerrainPipeline::buildOutput(
 			return false;
 		}
 
+		const auto& surfaceShaders = terrainAsset->getSurfaceShaders();
+		if (surfaceShaders.empty() || surfaceShaders.size() > hf::Heightfield::MaxMaterials)
+		{
+			log::error << L"Terrain pipeline failed; terrain must have 1 to " << (int32_t)hf::Heightfield::MaxMaterials << L" surface shaders." << Endl;
+			return false;
+		}
+
 		// Generate uids.
 		const Guid splatMapGuid = combineGuids(c_guidSplatMapSeed, outputGuid);
+		const Guid splatMap1Guid = combineGuids(c_guidSplatMap1Seed, outputGuid);
 		const Guid terrainShaderGuid = combineGuids(c_guidTerrainShaderSeed, outputGuid);
 		const Guid surfaceShaderGuid = combineGuids(c_guidSurfaceShaderSeed, outputGuid);
 
-		// Splat and color layers are built as tiles; terrains without splat use a simple default.
+		// Splat and color layers are built as tiles; terrains without splat, or with four materials or less, use simple defaults.
 		const uint32_t layers = tileStorage.readChannels();
 		const bool haveSplat = (layers & hf::Heightfield::LySplat) != 0;
+		const bool haveSplat1 = haveSplat && surfaceShaders.size() > 4;
 		const bool haveColor = (layers & hf::Heightfield::LyColor) != 0;
-		if (!haveSplat)
+		if (!haveSplat && !buildDefaultImage(pipelineBuilder, outputPath + L"/Splat", splatMapGuid, Color4f(1.0f, 0.0f, 0.0f, 0.0f)))
+			return false;
+		if (!haveSplat1 && !buildDefaultImage(pipelineBuilder, outputPath + L"/Splat1", splatMap1Guid, Color4f(0.0f, 0.0f, 0.0f, 0.0f)))
+			return false;
+
+		// Read surface shaders; material interfaces without surface shader keep their default.
+		Ref< const render::ShaderGraph > surfaceShaderImpls[hf::Heightfield::MaxMaterials];
+		for (int32_t i = 0; i < (int32_t)surfaceShaders.size(); ++i)
 		{
-			Ref< drawing::Image > splatImage = new drawing::Image(drawing::PixelFormat::getR8G8B8A8(), 1, 1);
-			splatImage->setPixel(0, 0, Color4f(1.0f, 0.0f, 0.0f, 0.0f));
-
-			Ref< render::TextureOutput > splatTexture = new render::TextureOutput();
-			splatTexture->m_keepZeroAlpha = false;
-			splatTexture->m_ignoreAlpha = false;
-			splatTexture->m_hasAlpha = true;
-			splatTexture->m_assumeLinearGamma = true;
-			splatTexture->m_enableCompression = false;
-			pipelineBuilder->buildAdHocOutput(splatTexture, outputPath + L"/Splat", splatMapGuid, splatImage);
-		}
-
-		// Read surface shader and prepare with proper input and output ports.
-		Ref< const render::ShaderGraph > assetSurfaceShaders[4];
-		Ref< const render::ShaderGraph > surfaceShaderImpls[4];
-
-		for (int32_t i = 0; i < sizeof_array(assetSurfaceShaders); ++i)
-		{
-			assetSurfaceShaders[i] = pipelineBuilder->getObjectReadOnly< render::ShaderGraph >(terrainAsset->getSurfaceShader(i));
-			if (!assetSurfaceShaders[i])
+			Ref< const render::ShaderGraph > assetSurfaceShader = pipelineBuilder->getObjectReadOnly< render::ShaderGraph >(surfaceShaders[i]);
+			if (!assetSurfaceShader)
 			{
-				log::error << L"Terrain pipeline failed; unable to get terrain template shader." << Endl;
+				log::error << L"Terrain pipeline failed; unable to get surface shader " << i << L"." << Endl;
 				return false;
 			}
 
-			surfaceShaderImpls[i] = DeepClone(assetSurfaceShaders[i]).create< render::ShaderGraph >();
+			surfaceShaderImpls[i] = DeepClone(assetSurfaceShader).create< render::ShaderGraph >();
 		}
 
 		// Read shader templates.
@@ -504,8 +540,8 @@ bool TerrainPipeline::buildOutput(
 		terrainResource->m_tileSize = size / tileCount;
 		for (int32_t tz = 0; tz < tileCount; ++tz)
 			for (int32_t tx = 0; tx < tileCount; ++tx)
-				terrainResource->m_tiles.push_back(createTile(outputGuid, tx, tz, haveSplat, haveColor, splatMapGuid));
-		terrainResource->m_overview = createTile(outputGuid, -1, -1, haveSplat, haveColor, splatMapGuid);
+				terrainResource->m_tiles.push_back(createTile(outputGuid, tx, tz, haveSplat, haveSplat1, haveColor, splatMapGuid, splatMap1Guid));
+		terrainResource->m_overview = createTile(outputGuid, -1, -1, haveSplat, haveSplat1, haveColor, splatMapGuid, splatMap1Guid);
 
 		Ref< db::Instance > outputInstance = pipelineBuilder->createOutputInstance(outputPath, outputGuid);
 		if (!outputInstance)

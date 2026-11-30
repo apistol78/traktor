@@ -57,7 +57,7 @@ class T_DLLCLASS TerrainEditData : public Object
 	T_RTTI_CLASS;
 
 public:
-	/*! \param editLayerId Identifier of edit layer which is edited.
+	/*! \param editLayerId Identifier of edit layer which is edited, or -1 to only read all layers merged.
 	 * \param cachePath Directory where outputs of heightfield layers are cached.
 	 */
 	bool create(const db::Instance* heightfieldInstance, const hf::HeightfieldAsset* heightfieldAsset, int32_t editLayerId, const std::wstring& cachePath);
@@ -92,9 +92,10 @@ public:
 
 	void worldToGrid(float worldX, float worldZ, float& outGridX, float& outGridZ) const;
 
-	bool getSplat(int32_t x, int32_t z, Color4f& outSplat, bool merged = false);
+	//! Weights, hf::Heightfield::MaxMaterials, of all materials in a sample.
+	bool getMaterials(int32_t x, int32_t z, float* outWeights, bool merged = false);
 
-	bool setSplat(int32_t x, int32_t z, const Color4f& splat);
+	bool setMaterials(int32_t x, int32_t z, const float* weights);
 
 	bool getColor(int32_t x, int32_t z, Color4f& outColor, bool merged = false);
 

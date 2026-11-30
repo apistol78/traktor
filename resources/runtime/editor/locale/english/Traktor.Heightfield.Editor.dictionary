@@ -19,7 +19,7 @@
 		</item>
 		<item>
 			<first>HEIGHTFIELD_ASSET_IMPORT_RAW_MESSAGE</first>
-			<second>Raw must be square; cuts have one component, splats and colors four (RGBA).</second>
+			<second>Raw must be square; cuts, material weights and masks have one component, colors four (RGBA).</second>
 		</item>
 		<item>
 			<first>HEIGHTFIELD_ASSET_IMPORT_RAW_TITLE</first>

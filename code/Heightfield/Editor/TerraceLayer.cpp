@@ -8,6 +8,7 @@
  */
 #include "Heightfield/Editor/TerraceLayer.h"
 
+#include "Core/Math/Float.h"
 #include "Core/Math/MathUtils.h"
 #include "Core/Serialization/AttributeRange.h"
 #include "Core/Serialization/AttributeUnit.h"

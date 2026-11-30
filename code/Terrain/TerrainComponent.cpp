@@ -45,6 +45,7 @@ const render::Handle c_handleTerrain_SurfaceAlbedo(L"Terrain_SurfaceAlbedo");
 const render::Handle c_handleTerrain_Heightfield(L"Terrain_Heightfield");
 const render::Handle c_handleTerrain_ColorMap(L"Terrain_ColorMap");
 const render::Handle c_handleTerrain_SplatMap(L"Terrain_SplatMap");
+const render::Handle c_handleTerrain_SplatMap1(L"Terrain_SplatMap1");
 const render::Handle c_handleTerrain_CutMap(L"Terrain_CutMap");
 const render::Handle c_handleTerrain_Normals(L"Terrain_Normals");
 const render::Handle c_handleTerrain_Eye(L"Terrain_Eye");
@@ -749,7 +750,7 @@ void TerrainComponent::updateStreaming(const Vector4& eyePosition)
 		m_resourceManager->unloadUnusedResident();
 }
 
-void TerrainComponent::editTile(int32_t tileIndex, render::ITexture* heightMap, render::ITexture* normalMap, render::ITexture* splatMap, render::ITexture* colorMap, render::ITexture* cutMap)
+void TerrainComponent::editTile(int32_t tileIndex, render::ITexture* heightMap, render::ITexture* normalMap, render::ITexture* splatMap, render::ITexture* splatMap1, render::ITexture* colorMap, render::ITexture* cutMap)
 {
 	// Tile being loaded would overwrite edited maps.
 	if (m_loadJob && m_loadingTile == tileIndex)
@@ -772,6 +773,7 @@ void TerrainComponent::editTile(int32_t tileIndex, render::ITexture* heightMap, 
 	tile.resources.heightMap = resource::Proxy< render::ITexture >(heightMap);
 	tile.resources.normalMap = resource::Proxy< render::ITexture >(normalMap);
 	tile.resources.splatMap = resource::Proxy< render::ITexture >(splatMap);
+	tile.resources.splatMap1 = resource::Proxy< render::ITexture >(splatMap1);
 	tile.resources.colorMap = resource::Proxy< render::ITexture >(colorMap);
 	tile.resources.cutMap = resource::Proxy< render::ITexture >(cutMap);
 	tile.pinned = true;
@@ -1078,6 +1080,7 @@ void TerrainComponent::buildTile(const Tile& tile, int32_t viewIndex, const worl
 	rb->programParams->setTextureParameter(c_handleTerrain_ColorMap, colorMap ? colorMap : m_defaultColorMap.ptr());
 	rb->programParams->setTextureParameter(c_handleTerrain_Normals, tile.resources.normalMap);
 	rb->programParams->setTextureParameter(c_handleTerrain_SplatMap, tile.resources.splatMap);
+	rb->programParams->setTextureParameter(c_handleTerrain_SplatMap1, tile.resources.splatMap1);
 	rb->programParams->setTextureParameter(c_handleTerrain_CutMap, cutMap ? cutMap : m_defaultCutMap.ptr());
 	rb->programParams->setVectorParameter(c_handleTerrain_Eye, worldRenderView.getEyePosition());
 	rb->programParams->setVectorParameter(c_handleTerrain_WorldOrigin, tile.worldOrigin);

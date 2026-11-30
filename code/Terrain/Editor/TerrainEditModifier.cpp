@@ -156,6 +156,7 @@ enum class TileMap
 	Heights,
 	Normals,
 	Splat,
+	Splat1,
 	Color,
 	Cuts
 };
@@ -201,13 +202,21 @@ void fillTileMap(render::ITexture* tileMap, TileMap map, TerrainEditData* data, 
 				ptr[2] = uint8_t(normal.y() * 255);
 				ptr[3] = 0;
 			}
-			else if (map == TileMap::Splat || map == TileMap::Color)
+			else if (map == TileMap::Splat || map == TileMap::Splat1)
+			{
+				// Each splat map hold weights of four materials.
+				float weights[hf::Heightfield::MaxMaterials] = { 0.0f };
+				data->getMaterials(gx, gz, weights, true);
+
+				const float* rgba = weights + ((map == TileMap::Splat1) ? 4 : 0);
+				uint8_t* ptr = row + x * 4;
+				for (int32_t i = 0; i < 4; ++i)
+					ptr[i] = uint8_t(clamp(rgba[i], 0.0f, 1.0f) * 255.0f + 0.5f);
+			}
+			else if (map == TileMap::Color)
 			{
 				Color4f color(0.0f, 0.0f, 0.0f, 0.0f);
-				if (map == TileMap::Splat)
-					data->getSplat(gx, gz, color, true);
-				else
-					data->getColor(gx, gz, color, true);
+				data->getColor(gx, gz, color, true);
 
 				float rgba[4];
 				color.saturated().storeUnaligned(rgba);
@@ -316,13 +325,13 @@ bool TerrainEditModifier::activate()
 		return false;
 	}
 
-	for (int32_t i = 0; i < 4; ++i)
+	AlignedVector< std::wstring > materialNames;
+	for (const auto& surfaceShader : terrainAsset->getSurfaceShaders())
 	{
-		const resource::Id< render::Shader >& surfaceShader = terrainAsset->getSurfaceShader(i);
 		const Ref< const db::Instance > surfaceShaderInstance = sourceDatabase->getInstance(surfaceShader);
-		if (surfaceShaderInstance)
-			m_context->getUIExtensionOf< TerrainSceneEditorUIExtension >()->setSurfaceShaderName(i, surfaceShaderInstance->getName());
+		materialNames.push_back(surfaceShaderInstance ? surfaceShaderInstance->getName() : L"");
 	}
+	m_context->getUIExtensionOf< TerrainSceneEditorUIExtension >()->setMaterialNames(materialNames);
 
 	// Create default brush; try set same brush type as before.
 	if (m_brush)
@@ -728,9 +737,10 @@ void TerrainEditModifier::updateTiles(const int32_t* region, uint32_t brushMode)
 				maps.heightMap = createTileMap(m_context->getRenderSystem(), mapSize, render::TfR32F);
 				maps.normalMap = createTileMap(m_context->getRenderSystem(), mapSize, render::TfR8G8B8A8);
 				maps.splatMap = createTileMap(m_context->getRenderSystem(), mapSize, render::TfR8G8B8A8);
+				maps.splatMap1 = createTileMap(m_context->getRenderSystem(), mapSize, render::TfR8G8B8A8);
 				maps.colorMap = createTileMap(m_context->getRenderSystem(), mapSize, render::TfR8G8B8A8);
 				maps.cutMap = createTileMap(m_context->getRenderSystem(), mapSize, render::TfR8);
-				if (!maps.heightMap || !maps.normalMap || !maps.splatMap || !maps.colorMap || !maps.cutMap)
+				if (!maps.heightMap || !maps.normalMap || !maps.splatMap || !maps.splatMap1 || !maps.colorMap || !maps.cutMap)
 				{
 					maps = TileMaps();
 					continue;
@@ -750,7 +760,10 @@ void TerrainEditModifier::updateTiles(const int32_t* region, uint32_t brushMode)
 				fillTileMap(maps.normalMap, TileMap::Normals, m_data, x0, z0, tileRegion);
 			}
 			if (create || (brushMode & IBrush::MdMaterial) != 0)
+			{
 				fillTileMap(maps.splatMap, TileMap::Splat, m_data, x0, z0, tileRegion);
+				fillTileMap(maps.splatMap1, TileMap::Splat1, m_data, x0, z0, tileRegion);
+			}
 			if (create || (brushMode & IBrush::MdColor) != 0)
 				fillTileMap(maps.colorMap, TileMap::Color, m_data, x0, z0, tileRegion);
 			if (create || (brushMode & IBrush::MdCut) != 0)
@@ -758,7 +771,7 @@ void TerrainEditModifier::updateTiles(const int32_t* region, uint32_t brushMode)
 
 			// Tile maps are assigned again if tiles has been recreated, such as when terrain is reloaded.
 			if (m_terrainComponent->m_tiles[tileIndex].resources.heightMap.getResource() != maps.heightMap)
-				m_terrainComponent->editTile(tileIndex, maps.heightMap, maps.normalMap, maps.splatMap, maps.colorMap, maps.cutMap);
+				m_terrainComponent->editTile(tileIndex, maps.heightMap, maps.normalMap, maps.splatMap, maps.splatMap1, maps.colorMap, maps.cutMap);
 
 			// Tile's heightfield is used for picking, patch bounds and terrain layers.
 			hf::Heightfield* heightfield = m_terrainComponent->m_tiles[tileIndex].resources.heightfield;

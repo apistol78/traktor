@@ -8,8 +8,8 @@
  */
 #include "Heightfield/Editor/SplatLayer.h"
 
-#include "Core/Math/Color4f.h"
 #include "Core/Math/Const.h"
+#include "Core/Math/Float.h"
 #include "Core/Math/MathUtils.h"
 #include "Core/Serialization/AttributeRange.h"
 #include "Core/Serialization/AttributeUnit.h"
@@ -47,11 +47,14 @@ float worldHeight(const Heightfield* heightfield, int32_t x, int32_t z)
 
 }
 
-T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.hf.SplatLayer", 0, SplatLayer, HeightfieldAssetLayer)
+T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.hf.SplatLayer", 1, SplatLayer, HeightfieldAssetLayer)
 
 void SplatLayer::Rule::serialize(ISerializer& s)
 {
-	s >> Member< int32_t >(L"channel", channel, AttributeRange(0.0f, 3.0f));
+	if (s.getVersion< SplatLayer >() >= 1)
+		s >> Member< int32_t >(L"material", material, AttributeRange(0.0f, (float)(Heightfield::MaxMaterials - 1)));
+	else
+		s >> Member< int32_t >(L"channel", material, AttributeRange(0.0f, 3.0f));
 	s >> Member< float >(L"minHeight", minHeight, AttributeUnit(UnitType::Metres));
 	s >> Member< float >(L"maxHeight", maxHeight, AttributeUnit(UnitType::Metres));
 	s >> Member< float >(L"heightBlend", heightBlend, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
@@ -97,21 +100,24 @@ bool SplatLayer::apply(const TileStorage* storage, int32_t layer, const Vector4&
 			const float slope = rad2deg(std::atan(std::sqrt(gx * gx + gz * gz)));
 			const float height = worldHeight(inoutTile, x, z);
 
-			float weights[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+			float weights[Heightfield::MaxMaterials] = { 0.0f };
 			float total = 0.0f;
 			for (const Rule& rule : m_rules)
 			{
 				const float w = rangeWeight(height, rule.minHeight, rule.maxHeight, rule.heightBlend) * rangeWeight(slope, rule.minSlope, rule.maxSlope, rule.slopeBlend);
-				weights[clamp(rule.channel, 0, 3)] += w;
+				weights[clamp(rule.material, 0, Heightfield::MaxMaterials - 1)] += w;
 				total += w;
 			}
 			if (total <= 0.0f)
 				continue;
 
 			// Partly covered samples are blended with their splat, as are partly masked.
-			const Color4f splat = Color4f(weights[0], weights[1], weights[2], weights[3]) / Scalar(total);
 			const float blend = std::min(total, 1.0f) * m / 65535.0f;
-			inoutTile->setGridSplat(x, z, lerp(inoutTile->getGridSplat(x, z), splat, Scalar(blend)));
+			float below[Heightfield::MaxMaterials];
+			inoutTile->getGridMaterials(x, z, below);
+			for (int32_t i = 0; i < Heightfield::MaxMaterials; ++i)
+				weights[i] = lerp(below[i], weights[i] / total, blend);
+			inoutTile->setGridMaterials(x, z, weights);
 		}
 	}
 

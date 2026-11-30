@@ -52,7 +52,8 @@ public:
 
 	virtual void handleDatabaseEvent(db::Database* database, const Guid& eventId) override final;
 
-	void setSurfaceShaderName(int32_t channel, const std::wstring& name);
+	//! Set names of materials which are selectable; selection is kept if possible.
+	void setMaterialNames(const AlignedVector< std::wstring >& names);
 
 	//! Set names of edit layers which are selectable, and which is selected.
 	void setEditLayers(const AlignedVector< std::wstring >& names, int32_t selected);

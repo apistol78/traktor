@@ -69,6 +69,7 @@ class TerrainEditModifier : public scene::IModifier
 		Ref< render::ITexture > heightMap;
 		Ref< render::ITexture > normalMap;
 		Ref< render::ITexture > splatMap;
+		Ref< render::ITexture > splatMap1;
 		Ref< render::ITexture > colorMap;
 		Ref< render::ITexture > cutMap;
 	};

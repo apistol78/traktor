@@ -8,6 +8,7 @@
  */
 #pragma once
 
+#include "Core/Containers/AlignedVector.h"
 #include "Core/Serialization/ISerializable.h"
 #include "Resource/Id.h"
 
@@ -41,6 +42,7 @@ namespace traktor::terrain
  *
  * This contain source information about a terrain.
  * Heights, splat and color are layers of the referenced heightfield asset.
+ * Surface shaders are the materials weighted by splats, at most Heightfield::MaxMaterials.
  */
 class T_DLLCLASS TerrainAsset : public ISerializable
 {
@@ -55,13 +57,13 @@ public:
 
 	const resource::Id< hf::Heightfield >& getHeightfield() const { return m_heightfield; }
 
-	const resource::Id< render::Shader >& getSurfaceShader(int32_t index) const { return m_surfaceShaders[index]; }
+	const AlignedVector< resource::Id< render::Shader > >& getSurfaceShaders() const { return m_surfaceShaders; }
 
 private:
 	uint32_t m_detailSkip = 1;
 	uint32_t m_patchDim = 129;
 	resource::Id< hf::Heightfield > m_heightfield;
-	resource::Id< render::Shader > m_surfaceShaders[4];
+	AlignedVector< resource::Id< render::Shader > > m_surfaceShaders;
 };
 
 }

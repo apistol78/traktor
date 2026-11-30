@@ -49,7 +49,7 @@ const int32_t c_overviewMinSize = 2048;					 //!< Overview isn't downsampled bel
 const int32_t c_overviewMaxSize = 4096;					 //!< Overview is downsampled until within this size, regardless of sample distance.
 const int32_t c_rowsPerTask = 64;						 //!< Output rows per task; multiple of 8 so packed cut bits of tasks never share a byte.
 const int64_t c_maxCachedBytes = 4096ll * 1024 * 1024;	 //!< Bytes of decoded tiles kept by region reads.
-const uint32_t c_channels[] = { Heightfield::LySplat, Heightfield::LyColor };
+const uint32_t c_channels[] = { Heightfield::LySplat, Heightfield::LyColor, Heightfield::LyIndex };
 
 //! Data streams of a tile; one stream for each attribute follow mask.
 enum Stream
@@ -58,11 +58,12 @@ enum Stream
 	StCuts,
 	StSplats,
 	StColors,
+	StIndices,
 	StMask,
 	StAttributes
 };
 
-const wchar_t* c_streamNames[] = { L"Heights", L"Cuts", L"Splats", L"Colors", L"Mask" };
+const wchar_t* c_streamNames[] = { L"Heights", L"Cuts", L"Splats", L"Colors", L"Indices", L"Mask" };
 
 struct CachedTile
 {
@@ -141,17 +142,32 @@ uint64_t createStamp()
 
 uint8_t* createChannel(Heightfield* heightfield, uint32_t channel)
 {
-	return (channel == Heightfield::LySplat) ? heightfield->createSplats() : heightfield->createColors();
+	if (channel == Heightfield::LySplat)
+		return heightfield->createSplats();
+	else if (channel == Heightfield::LyColor)
+		return heightfield->createColors();
+	else
+		return heightfield->createIndices();
 }
 
 const uint8_t* getChannel(const Heightfield* heightfield, uint32_t channel)
 {
-	return (channel == Heightfield::LySplat) ? heightfield->getSplats() : heightfield->getColors();
+	if (channel == Heightfield::LySplat)
+		return heightfield->getSplats();
+	else if (channel == Heightfield::LyColor)
+		return heightfield->getColors();
+	else
+		return heightfield->getIndices();
 }
 
 int32_t getChannelStream(uint32_t channel)
 {
-	return (channel == Heightfield::LySplat) ? StSplats : StColors;
+	if (channel == Heightfield::LySplat)
+		return StSplats;
+	else if (channel == Heightfield::LyColor)
+		return StColors;
+	else
+		return StIndices;
 }
 
 //! Optional channels, Heightfield::Layers, of tile.
@@ -178,7 +194,7 @@ uint32_t tileAttributes(const Heightfield* tile)
 int64_t tileBytes(const Heightfield* tile)
 {
 	const int64_t samples = (int64_t)tile->getSize() * tile->getSize();
-	return samples * (sizeof(height_t) + (tile->getSplats() ? 4 : 0) + (tile->getColors() ? 4 : 0));
+	return samples * (sizeof(height_t) + (tile->getSplats() ? 4 : 0) + (tile->getColors() ? 4 : 0) + (tile->getIndices() ? 4 : 0));
 }
 
 Vector4 getTileExtent(const Vector4& worldExtent, int32_t count)
@@ -236,6 +252,11 @@ bool writeStream(IStream* stream, const Heightfield* tile, const uint16_t* mask,
 	case StColors:
 		bytes = samples * 4;
 		written = writer.write(tile->getColors(), bytes);
+		break;
+
+	case StIndices:
+		bytes = samples * 4;
+		written = writer.write(tile->getIndices(), bytes);
 		break;
 
 	case StMask:
@@ -967,27 +988,35 @@ Ref< Heightfield > TileStorage::readHeightfieldRegion(int32_t layer, const Vecto
 	// Optional channels are only read if stored; tiles without channel contribute the channel's default.
 	const uint32_t optionalChannels = (channels != 0) ? (channels & readChannels()) : 0;
 	Ref< Heightfield > defaults = new Heightfield(1, worldExtent, Vector4::zero());
+	defaults->createIndices();
 
-	// Box filtered regions are accumulated before being normalized.
+	// Indices accompany splats and are output once any tile has them, since layers may produce them.
+	const bool readSplats = (optionalChannels & Heightfield::LySplat) != 0;
+	uint8_t* outputIndices = nullptr;
+
+	// Box filtered regions are accumulated before being normalized; splats are accumulated per material.
 	AlignedVector< uint32_t > heightSums;
 	AlignedVector< uint32_t > cutSums;
 	AlignedVector< uint32_t > attributeSums[Heightfield::MaxAttributes];
 	AlignedVector< uint32_t > channelSums[sizeof_array(c_channels)];
+	AlignedVector< uint32_t > materialSums;
 	uint8_t* attributes[Heightfield::MaxAttributes] = { nullptr };
 	uint8_t* outputChannels[sizeof_array(c_channels)] = { nullptr };
 	if (step > 1)
 	{
 		heightSums.resize(outSize * outSize, 0);
 		cutSums.resize(outSize * outSize, 0);
+		if (readSplats)
+			materialSums.resize((size_t)outSize * outSize * Heightfield::MaxMaterials, 0);
 	}
 	for (int32_t i = 0; i < sizeof_array(c_channels); ++i)
 	{
-		if ((optionalChannels & c_channels[i]) == 0)
+		if ((optionalChannels & c_channels[i]) == 0 || c_channels[i] == Heightfield::LyIndex)
 			continue;
 
 		outputChannels[i] = createChannel(heightfield, c_channels[i]);
 		createChannel(defaults, c_channels[i]);
-		if (step > 1)
+		if (step > 1 && c_channels[i] != Heightfield::LySplat)
 			channelSums[i].resize((size_t)outSize * outSize * 4, 0);
 	}
 
@@ -1032,6 +1061,9 @@ Ref< Heightfield > TileStorage::readHeightfieldRegion(int32_t layer, const Vecto
 				else if (!attributes[a])
 					attributes[a] = heightfield->createAttributes(a);
 			}
+
+			if (readSplats && step == 1 && !outputIndices && tile->getIndices())
+				outputIndices = heightfield->createIndices();
 		}
 
 		int32_t iz0, iz1;
@@ -1066,6 +1098,11 @@ Ref< Heightfield > TileStorage::readHeightfieldRegion(int32_t layer, const Vecto
 							tileChannels[i] = getChannel(defaults, c_channels[i]);
 					}
 
+					const uint8_t* tileSplats = tile->getSplats() ? tile->getSplats() : defaults->getSplats();
+					const uint8_t* tileIndices = tile->getIndices() ? tile->getIndices() : defaults->getIndices();
+					const size_t tileSplatStride = tile->getSplats() ? 4 : 0;
+					const size_t tileIndexStride = tile->getIndices() ? 4 : 0;
+
 					int32_t ix0, ix1;
 					regionRange(tx, count, tileSize, x0, width, ix0, ix1);
 
@@ -1089,9 +1126,18 @@ Ref< Heightfield > TileStorage::readHeightfieldRegion(int32_t layer, const Vecto
 									if (tileAttributes[a])
 										attributeSums[a][dst] += tileAttributes[a][src];
 								for (int32_t i = 0; i < sizeof_array(c_channels); ++i)
-									if (tileChannels[i])
+									if (tileChannels[i] && !channelSums[i].empty())
 										for (int32_t c = 0; c < 4; ++c)
 											channelSums[i][(size_t)dst * 4 + c] += tileChannels[i][src * tileChannelStrides[i] + c];
+								if (!materialSums.empty())
+								{
+									for (int32_t c = 0; c < 4; ++c)
+									{
+										const uint8_t material = tileIndices[src * tileIndexStride + c];
+										if (material < Heightfield::MaxMaterials)
+											materialSums[(size_t)dst * Heightfield::MaxMaterials + material] += tileSplats[src * tileSplatStride + c];
+									}
+								}
 							}
 							else
 							{
@@ -1103,6 +1149,8 @@ Ref< Heightfield > TileStorage::readHeightfieldRegion(int32_t layer, const Vecto
 								for (int32_t i = 0; i < sizeof_array(c_channels); ++i)
 									if (tileChannels[i])
 										std::memcpy(outputChannels[i] + (size_t)dst * 4, tileChannels[i] + src * tileChannelStrides[i], 4);
+								if (outputIndices)
+									std::memcpy(outputIndices + (size_t)dst * 4, tileIndices + src * tileIndexStride, 4);
 							}
 						}
 					}
@@ -1132,6 +1180,16 @@ Ref< Heightfield > TileStorage::readHeightfieldRegion(int32_t layer, const Vecto
 		for (int32_t i = 0; i < sizeof_array(c_channels); ++i)
 			for (size_t j = 0; j < channelSums[i].size(); ++j)
 				outputChannels[i][j] = (uint8_t)((channelSums[i][j] + n / 2) / n);
+		if (!materialSums.empty())
+		{
+			float weights[Heightfield::MaxMaterials];
+			for (int32_t i = 0; i < outSize * outSize; ++i)
+			{
+				for (int32_t m = 0; m < Heightfield::MaxMaterials; ++m)
+					weights[m] = materialSums[(size_t)i * Heightfield::MaxMaterials + m] / (255.0f * n);
+				heightfield->setGridMaterials(i % outSize, i / outSize, weights);
+			}
+		}
 	}
 
 	heightfield->setWorldCenter(Vector4(

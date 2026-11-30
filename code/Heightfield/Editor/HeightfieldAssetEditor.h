@@ -12,6 +12,7 @@
 #include "Core/Containers/SmallMap.h"
 #include "Core/Ref.h"
 #include "Editor/IEditorPage.h"
+#include "Heightfield/Heightfield.h"
 #include "Ui/Rect.h"
 
 #include <functional>
@@ -45,6 +46,7 @@ class PaintEvent;
 class RangeSlider;
 class SelectionChangeEvent;
 class StatusBar;
+class TimerEvent;
 class ToolBar;
 class ToolBarButtonClickEvent;
 class ToolBarDropDown;
@@ -75,12 +77,31 @@ public:
 	virtual bool handleCommand(const ui::Command& command) override final;
 
 private:
+	//! Channels of previews, imports and clears; weight of each material is a channel.
+	enum Channel
+	{
+		ChHeights,
+		ChCuts,
+		ChMaterials,
+		ChColors = ChMaterials + Heightfield::MaxMaterials,
+		ChMask,
+		ChCount
+	};
+
 	//! Preview of output of a layer, and stamp of output of each tile when it was read.
 	struct Preview
 	{
-		Ref< drawing::Image > images[5];
+		Ref< drawing::Image > images[ChCount];
 		AlignedVector< float > heights; //!< Unit height of each pixel, colored into image of heights by selected range.
 		AlignedVector< uint64_t > stamps;
+	};
+
+	//! SVG file of layer when its shapes were last imported.
+	struct ShapeFile
+	{
+		std::wstring path;
+		uint64_t lastWriteTime = 0;
+		uint64_t size = 0;
 	};
 
 	editor::IEditor* m_editor;
@@ -89,9 +110,10 @@ private:
 	Ref< db::Instance > m_instance;
 	Ref< HeightfieldAsset > m_asset;
 	std::wstring m_cachePath;
-	SmallMap< int32_t, Preview > m_previews; //!< Previews by identifier of layer, -1 for all layers merged.
-	Ref< drawing::Image > m_previewImages[5];
-	Ref< drawing::Image > m_tilePreviewImages[5];
+	SmallMap< int32_t, Preview > m_previews;	 //!< Previews by identifier of layer, -1 for all layers merged.
+	SmallMap< int32_t, ShapeFile > m_shapeFiles; //!< Files of shape and mountain layers by identifier of layer.
+	Ref< drawing::Image > m_previewImages[ChCount];
+	Ref< drawing::Image > m_tilePreviewImages[ChCount];
 	AlignedVector< float > m_tilePreviewHeights;
 	Ref< ui::Bitmap > m_previewBitmap;
 	Ref< ui::Bitmap > m_tilePreviewBitmap;
@@ -136,6 +158,9 @@ private:
 	//! Resample every layer into tiles of new size; tile count and world extent are kept.
 	bool resampleTiles(int32_t tileSize);
 
+	//! Import shapes of shape layers, and footprints of mountain layers, which file has changed, or was renamed, since last imported.
+	void importModifiedShapes();
+
 	//! Select layer which previews, properties and tools operate on; -1 previews all layers merged.
 	void selectLayer(int32_t layer);
 
@@ -179,6 +204,8 @@ private:
 	void eventPreviewButtonDown(ui::MouseButtonDownEvent* event);
 
 	void eventTilePreviewPaint(ui::PaintEvent* event);
+
+	void eventTimer(ui::TimerEvent* event);
 };
 
 }

@@ -1,0 +1,2251 @@
+<?xml version="1.0" encoding="utf-8"?>
+<object type="traktor.render.ShaderGraph" version="traktor.render.Graph:1">
+	<nodes>
+		<item type="traktor.render.InputPort" version="3,traktor.render.Node:1">
+			<id>{B73251CF-2BAA-41D5-9C32-8590DD90C6ED}</id>
+			<comment/>
+			<position>
+				<first>-300</first>
+				<second>0</second>
+			</position>
+			<name>Surface1</name>
+			<optional>false</optional>
+		</item>
+		<item type="traktor.render.InputPort" version="3,traktor.render.Node:1">
+			<id>{1B487522-A5EA-4247-88EE-644B34C0E0EB}</id>
+			<comment/>
+			<position>
+				<first>-300</first>
+				<second>400</second>
+			</position>
+			<name>Surface2</name>
+			<optional>false</optional>
+		</item>
+		<item type="traktor.render.InputPort" version="3,traktor.render.Node:1">
+			<id>{31209A35-9F2D-42DC-BF29-DB76806CE68B}</id>
+			<comment/>
+			<position>
+				<first>-300</first>
+				<second>800</second>
+			</position>
+			<name>Surface3</name>
+			<optional>false</optional>
+		</item>
+		<item type="traktor.render.InputPort" version="3,traktor.render.Node:1">
+			<id>{7AA1CC79-8857-4D65-8732-55E3CF819135}</id>
+			<comment/>
+			<position>
+				<first>-300</first>
+				<second>1200</second>
+			</position>
+			<name>Surface4</name>
+			<optional>false</optional>
+		</item>
+		<item type="traktor.render.InputPort" version="3,traktor.render.Node:1">
+			<id>{6D1ED67D-848D-4D88-9A0F-5C2B570597D9}</id>
+			<comment/>
+			<position>
+				<first>-300</first>
+				<second>1600</second>
+			</position>
+			<name>Surface5</name>
+			<optional>false</optional>
+		</item>
+		<item type="traktor.render.InputPort" version="3,traktor.render.Node:1">
+			<id>{A3A3B8C2-2B99-4B31-B04C-38E6A69FBB0C}</id>
+			<comment/>
+			<position>
+				<first>-300</first>
+				<second>2000</second>
+			</position>
+			<name>Surface6</name>
+			<optional>false</optional>
+		</item>
+		<item type="traktor.render.InputPort" version="3,traktor.render.Node:1">
+			<id>{FFEB3A41-2293-4E51-8CA7-8DA50B7C13C4}</id>
+			<comment/>
+			<position>
+				<first>-300</first>
+				<second>2400</second>
+			</position>
+			<name>Surface7</name>
+			<optional>false</optional>
+		</item>
+		<item type="traktor.render.InputPort" version="3,traktor.render.Node:1">
+			<id>{6D8B8681-551B-4D4E-8EFE-5EFFE0DEFFF0}</id>
+			<comment/>
+			<position>
+				<first>-300</first>
+				<second>2800</second>
+			</position>
+			<name>Surface8</name>
+			<optional>false</optional>
+		</item>
+		<item type="traktor.render.InputPort" version="3,traktor.render.Node:1">
+			<id>{D85BF1AD-DF7C-4212-B2F3-1EC55D5406E5}</id>
+			<comment/>
+			<position>
+				<first>400</first>
+				<second>-200</second>
+			</position>
+			<name>Blend</name>
+			<optional>false</optional>
+		</item>
+		<item type="traktor.render.InputPort" version="3,traktor.render.Node:1">
+			<id>{B7CCF97F-D368-4BE5-86A5-B62CB769D4AE}</id>
+			<comment/>
+			<position>
+				<first>400</first>
+				<second>-100</second>
+			</position>
+			<name>Blend1</name>
+			<optional>false</optional>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{5BB65918-325F-4C79-AD88-7A09EB519F8B}</id>
+			<comment/>
+			<position>
+				<first>0</first>
+				<second>0</second>
+			</position>
+			<fragmentGuid>{FEFB2C4F-E67D-440F-BD2A-4D826932F8A3}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{8C2CC5B1-F74E-45FA-8731-D76E9DF42F3C}</id>
+					<name>SurfaceAttributes</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{7A0CD57F-1E98-4E13-B135-5211E9BDD4AF}</id>
+					<name>TexCoord</name>
+					<optional>true</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{AA103899-AD77-4F67-9CE4-B686A23CE959}</id>
+					<name>SurfaceAttributes</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{86A72ECB-5307-4D2C-8ED6-5E6362D04CE3}</id>
+			<comment/>
+			<position>
+				<first>0</first>
+				<second>400</second>
+			</position>
+			<fragmentGuid>{FEFB2C4F-E67D-440F-BD2A-4D826932F8A3}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{8C2CC5B1-F74E-45FA-8731-D76E9DF42F3C}</id>
+					<name>SurfaceAttributes</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{7A0CD57F-1E98-4E13-B135-5211E9BDD4AF}</id>
+					<name>TexCoord</name>
+					<optional>true</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{AA103899-AD77-4F67-9CE4-B686A23CE959}</id>
+					<name>SurfaceAttributes</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{5C63A0F6-68B0-4D0F-AB1D-CF21E2894575}</id>
+			<comment/>
+			<position>
+				<first>0</first>
+				<second>800</second>
+			</position>
+			<fragmentGuid>{FEFB2C4F-E67D-440F-BD2A-4D826932F8A3}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{8C2CC5B1-F74E-45FA-8731-D76E9DF42F3C}</id>
+					<name>SurfaceAttributes</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{7A0CD57F-1E98-4E13-B135-5211E9BDD4AF}</id>
+					<name>TexCoord</name>
+					<optional>true</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{AA103899-AD77-4F67-9CE4-B686A23CE959}</id>
+					<name>SurfaceAttributes</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{98FB93EA-104C-4620-866C-C3AF865A02F4}</id>
+			<comment/>
+			<position>
+				<first>0</first>
+				<second>1200</second>
+			</position>
+			<fragmentGuid>{FEFB2C4F-E67D-440F-BD2A-4D826932F8A3}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{8C2CC5B1-F74E-45FA-8731-D76E9DF42F3C}</id>
+					<name>SurfaceAttributes</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{7A0CD57F-1E98-4E13-B135-5211E9BDD4AF}</id>
+					<name>TexCoord</name>
+					<optional>true</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{AA103899-AD77-4F67-9CE4-B686A23CE959}</id>
+					<name>SurfaceAttributes</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{C2D055E2-A795-4022-B7E2-3BC5684B9803}</id>
+			<comment/>
+			<position>
+				<first>0</first>
+				<second>1600</second>
+			</position>
+			<fragmentGuid>{FEFB2C4F-E67D-440F-BD2A-4D826932F8A3}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{8C2CC5B1-F74E-45FA-8731-D76E9DF42F3C}</id>
+					<name>SurfaceAttributes</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{7A0CD57F-1E98-4E13-B135-5211E9BDD4AF}</id>
+					<name>TexCoord</name>
+					<optional>true</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{AA103899-AD77-4F67-9CE4-B686A23CE959}</id>
+					<name>SurfaceAttributes</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{AFECE7AE-E206-4C16-9F7E-FC1D535C1890}</id>
+			<comment/>
+			<position>
+				<first>0</first>
+				<second>2000</second>
+			</position>
+			<fragmentGuid>{FEFB2C4F-E67D-440F-BD2A-4D826932F8A3}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{8C2CC5B1-F74E-45FA-8731-D76E9DF42F3C}</id>
+					<name>SurfaceAttributes</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{7A0CD57F-1E98-4E13-B135-5211E9BDD4AF}</id>
+					<name>TexCoord</name>
+					<optional>true</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{AA103899-AD77-4F67-9CE4-B686A23CE959}</id>
+					<name>SurfaceAttributes</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{856619DA-C55D-4D74-BC99-2FE8BC9D8A64}</id>
+			<comment/>
+			<position>
+				<first>0</first>
+				<second>2400</second>
+			</position>
+			<fragmentGuid>{FEFB2C4F-E67D-440F-BD2A-4D826932F8A3}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{8C2CC5B1-F74E-45FA-8731-D76E9DF42F3C}</id>
+					<name>SurfaceAttributes</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{7A0CD57F-1E98-4E13-B135-5211E9BDD4AF}</id>
+					<name>TexCoord</name>
+					<optional>true</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{AA103899-AD77-4F67-9CE4-B686A23CE959}</id>
+					<name>SurfaceAttributes</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{8B263D13-3F3B-4E92-A5B5-864EF6DFE28F}</id>
+			<comment/>
+			<position>
+				<first>0</first>
+				<second>2800</second>
+			</position>
+			<fragmentGuid>{FEFB2C4F-E67D-440F-BD2A-4D826932F8A3}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{8C2CC5B1-F74E-45FA-8731-D76E9DF42F3C}</id>
+					<name>SurfaceAttributes</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{7A0CD57F-1E98-4E13-B135-5211E9BDD4AF}</id>
+					<name>TexCoord</name>
+					<optional>true</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{AA103899-AD77-4F67-9CE4-B686A23CE959}</id>
+					<name>SurfaceAttributes</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{FDAD7D74-AFC7-4962-A3ED-287342812F2B}</id>
+			<comment/>
+			<position>
+				<first>300</first>
+				<second>0</second>
+			</position>
+			<fragmentGuid>{9CF439FA-A6CE-410B-B4EA-6E945C992342}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{8E01EB80-69BE-434B-A1C5-298C32F48AA8}</id>
+					<name>SurfaceAttributes</name>
+					<optional>false</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{9CB3AA63-FF01-4743-B7E8-BABBCF84CC02}</id>
+					<name>Albedo</name>
+				</item>
+				<item>
+					<id>{48429916-7004-4619-8008-82D643A2CF5D}</id>
+					<name>Alpha</name>
+				</item>
+				<item>
+					<id>{E4D82D73-580E-4487-A154-4F04381D446C}</id>
+					<name>Decal response</name>
+				</item>
+				<item>
+					<id>{7152C2C0-2554-4F51-861C-6DCB9E697EA8}</id>
+					<name>Emissive</name>
+				</item>
+				<item>
+					<id>{733B8764-2882-4E32-966A-4C35D355349D}</id>
+					<name>Height</name>
+				</item>
+				<item>
+					<id>{8F18D828-A517-4820-B47A-253F0D0AC5AF}</id>
+					<name>Metalness</name>
+				</item>
+				<item>
+					<id>{C416DFB7-6C09-4A39-8A4E-E4796CF8D083}</id>
+					<name>Normal</name>
+				</item>
+				<item>
+					<id>{1A6E177E-4580-4765-B7EB-4CEF782E28FD}</id>
+					<name>Opaque</name>
+				</item>
+				<item>
+					<id>{B3137EE4-4FE8-4B7F-9B52-575B252FAEA8}</id>
+					<name>Roughness</name>
+				</item>
+				<item>
+					<id>{1F2A1E66-8934-4B85-8018-2826F53BB222}</id>
+					<name>Specular</name>
+				</item>
+				<item>
+					<id>{6273D970-BDAA-48E6-96DE-5DB4268034E4}</id>
+					<name>VertexAttributes</name>
+				</item>
+				<item>
+					<id>{D25DB648-8FF6-41F8-A50F-C1CEB0054C8B}</id>
+					<name>World position offset</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{8E264ABD-BD67-46B7-8B5E-CA315A2D3834}</id>
+			<comment/>
+			<position>
+				<first>300</first>
+				<second>400</second>
+			</position>
+			<fragmentGuid>{9CF439FA-A6CE-410B-B4EA-6E945C992342}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{8E01EB80-69BE-434B-A1C5-298C32F48AA8}</id>
+					<name>SurfaceAttributes</name>
+					<optional>false</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{9CB3AA63-FF01-4743-B7E8-BABBCF84CC02}</id>
+					<name>Albedo</name>
+				</item>
+				<item>
+					<id>{48429916-7004-4619-8008-82D643A2CF5D}</id>
+					<name>Alpha</name>
+				</item>
+				<item>
+					<id>{E4D82D73-580E-4487-A154-4F04381D446C}</id>
+					<name>Decal response</name>
+				</item>
+				<item>
+					<id>{7152C2C0-2554-4F51-861C-6DCB9E697EA8}</id>
+					<name>Emissive</name>
+				</item>
+				<item>
+					<id>{733B8764-2882-4E32-966A-4C35D355349D}</id>
+					<name>Height</name>
+				</item>
+				<item>
+					<id>{8F18D828-A517-4820-B47A-253F0D0AC5AF}</id>
+					<name>Metalness</name>
+				</item>
+				<item>
+					<id>{C416DFB7-6C09-4A39-8A4E-E4796CF8D083}</id>
+					<name>Normal</name>
+				</item>
+				<item>
+					<id>{1A6E177E-4580-4765-B7EB-4CEF782E28FD}</id>
+					<name>Opaque</name>
+				</item>
+				<item>
+					<id>{B3137EE4-4FE8-4B7F-9B52-575B252FAEA8}</id>
+					<name>Roughness</name>
+				</item>
+				<item>
+					<id>{1F2A1E66-8934-4B85-8018-2826F53BB222}</id>
+					<name>Specular</name>
+				</item>
+				<item>
+					<id>{6273D970-BDAA-48E6-96DE-5DB4268034E4}</id>
+					<name>VertexAttributes</name>
+				</item>
+				<item>
+					<id>{D25DB648-8FF6-41F8-A50F-C1CEB0054C8B}</id>
+					<name>World position offset</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{9E73BD92-2A50-486B-9F38-C0BE621FAA8A}</id>
+			<comment/>
+			<position>
+				<first>300</first>
+				<second>800</second>
+			</position>
+			<fragmentGuid>{9CF439FA-A6CE-410B-B4EA-6E945C992342}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{8E01EB80-69BE-434B-A1C5-298C32F48AA8}</id>
+					<name>SurfaceAttributes</name>
+					<optional>false</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{9CB3AA63-FF01-4743-B7E8-BABBCF84CC02}</id>
+					<name>Albedo</name>
+				</item>
+				<item>
+					<id>{48429916-7004-4619-8008-82D643A2CF5D}</id>
+					<name>Alpha</name>
+				</item>
+				<item>
+					<id>{E4D82D73-580E-4487-A154-4F04381D446C}</id>
+					<name>Decal response</name>
+				</item>
+				<item>
+					<id>{7152C2C0-2554-4F51-861C-6DCB9E697EA8}</id>
+					<name>Emissive</name>
+				</item>
+				<item>
+					<id>{733B8764-2882-4E32-966A-4C35D355349D}</id>
+					<name>Height</name>
+				</item>
+				<item>
+					<id>{8F18D828-A517-4820-B47A-253F0D0AC5AF}</id>
+					<name>Metalness</name>
+				</item>
+				<item>
+					<id>{C416DFB7-6C09-4A39-8A4E-E4796CF8D083}</id>
+					<name>Normal</name>
+				</item>
+				<item>
+					<id>{1A6E177E-4580-4765-B7EB-4CEF782E28FD}</id>
+					<name>Opaque</name>
+				</item>
+				<item>
+					<id>{B3137EE4-4FE8-4B7F-9B52-575B252FAEA8}</id>
+					<name>Roughness</name>
+				</item>
+				<item>
+					<id>{1F2A1E66-8934-4B85-8018-2826F53BB222}</id>
+					<name>Specular</name>
+				</item>
+				<item>
+					<id>{6273D970-BDAA-48E6-96DE-5DB4268034E4}</id>
+					<name>VertexAttributes</name>
+				</item>
+				<item>
+					<id>{D25DB648-8FF6-41F8-A50F-C1CEB0054C8B}</id>
+					<name>World position offset</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{94017890-6485-46E7-8019-EEC3693002F0}</id>
+			<comment/>
+			<position>
+				<first>300</first>
+				<second>1200</second>
+			</position>
+			<fragmentGuid>{9CF439FA-A6CE-410B-B4EA-6E945C992342}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{8E01EB80-69BE-434B-A1C5-298C32F48AA8}</id>
+					<name>SurfaceAttributes</name>
+					<optional>false</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{9CB3AA63-FF01-4743-B7E8-BABBCF84CC02}</id>
+					<name>Albedo</name>
+				</item>
+				<item>
+					<id>{48429916-7004-4619-8008-82D643A2CF5D}</id>
+					<name>Alpha</name>
+				</item>
+				<item>
+					<id>{E4D82D73-580E-4487-A154-4F04381D446C}</id>
+					<name>Decal response</name>
+				</item>
+				<item>
+					<id>{7152C2C0-2554-4F51-861C-6DCB9E697EA8}</id>
+					<name>Emissive</name>
+				</item>
+				<item>
+					<id>{733B8764-2882-4E32-966A-4C35D355349D}</id>
+					<name>Height</name>
+				</item>
+				<item>
+					<id>{8F18D828-A517-4820-B47A-253F0D0AC5AF}</id>
+					<name>Metalness</name>
+				</item>
+				<item>
+					<id>{C416DFB7-6C09-4A39-8A4E-E4796CF8D083}</id>
+					<name>Normal</name>
+				</item>
+				<item>
+					<id>{1A6E177E-4580-4765-B7EB-4CEF782E28FD}</id>
+					<name>Opaque</name>
+				</item>
+				<item>
+					<id>{B3137EE4-4FE8-4B7F-9B52-575B252FAEA8}</id>
+					<name>Roughness</name>
+				</item>
+				<item>
+					<id>{1F2A1E66-8934-4B85-8018-2826F53BB222}</id>
+					<name>Specular</name>
+				</item>
+				<item>
+					<id>{6273D970-BDAA-48E6-96DE-5DB4268034E4}</id>
+					<name>VertexAttributes</name>
+				</item>
+				<item>
+					<id>{D25DB648-8FF6-41F8-A50F-C1CEB0054C8B}</id>
+					<name>World position offset</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{B90EAE28-C9F4-4E64-A3C5-339E04EBA0FF}</id>
+			<comment/>
+			<position>
+				<first>300</first>
+				<second>1600</second>
+			</position>
+			<fragmentGuid>{9CF439FA-A6CE-410B-B4EA-6E945C992342}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{8E01EB80-69BE-434B-A1C5-298C32F48AA8}</id>
+					<name>SurfaceAttributes</name>
+					<optional>false</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{9CB3AA63-FF01-4743-B7E8-BABBCF84CC02}</id>
+					<name>Albedo</name>
+				</item>
+				<item>
+					<id>{48429916-7004-4619-8008-82D643A2CF5D}</id>
+					<name>Alpha</name>
+				</item>
+				<item>
+					<id>{E4D82D73-580E-4487-A154-4F04381D446C}</id>
+					<name>Decal response</name>
+				</item>
+				<item>
+					<id>{7152C2C0-2554-4F51-861C-6DCB9E697EA8}</id>
+					<name>Emissive</name>
+				</item>
+				<item>
+					<id>{733B8764-2882-4E32-966A-4C35D355349D}</id>
+					<name>Height</name>
+				</item>
+				<item>
+					<id>{8F18D828-A517-4820-B47A-253F0D0AC5AF}</id>
+					<name>Metalness</name>
+				</item>
+				<item>
+					<id>{C416DFB7-6C09-4A39-8A4E-E4796CF8D083}</id>
+					<name>Normal</name>
+				</item>
+				<item>
+					<id>{1A6E177E-4580-4765-B7EB-4CEF782E28FD}</id>
+					<name>Opaque</name>
+				</item>
+				<item>
+					<id>{B3137EE4-4FE8-4B7F-9B52-575B252FAEA8}</id>
+					<name>Roughness</name>
+				</item>
+				<item>
+					<id>{1F2A1E66-8934-4B85-8018-2826F53BB222}</id>
+					<name>Specular</name>
+				</item>
+				<item>
+					<id>{6273D970-BDAA-48E6-96DE-5DB4268034E4}</id>
+					<name>VertexAttributes</name>
+				</item>
+				<item>
+					<id>{D25DB648-8FF6-41F8-A50F-C1CEB0054C8B}</id>
+					<name>World position offset</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{1988176B-23FB-4AED-A8A6-93AD309AA479}</id>
+			<comment/>
+			<position>
+				<first>300</first>
+				<second>2000</second>
+			</position>
+			<fragmentGuid>{9CF439FA-A6CE-410B-B4EA-6E945C992342}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{8E01EB80-69BE-434B-A1C5-298C32F48AA8}</id>
+					<name>SurfaceAttributes</name>
+					<optional>false</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{9CB3AA63-FF01-4743-B7E8-BABBCF84CC02}</id>
+					<name>Albedo</name>
+				</item>
+				<item>
+					<id>{48429916-7004-4619-8008-82D643A2CF5D}</id>
+					<name>Alpha</name>
+				</item>
+				<item>
+					<id>{E4D82D73-580E-4487-A154-4F04381D446C}</id>
+					<name>Decal response</name>
+				</item>
+				<item>
+					<id>{7152C2C0-2554-4F51-861C-6DCB9E697EA8}</id>
+					<name>Emissive</name>
+				</item>
+				<item>
+					<id>{733B8764-2882-4E32-966A-4C35D355349D}</id>
+					<name>Height</name>
+				</item>
+				<item>
+					<id>{8F18D828-A517-4820-B47A-253F0D0AC5AF}</id>
+					<name>Metalness</name>
+				</item>
+				<item>
+					<id>{C416DFB7-6C09-4A39-8A4E-E4796CF8D083}</id>
+					<name>Normal</name>
+				</item>
+				<item>
+					<id>{1A6E177E-4580-4765-B7EB-4CEF782E28FD}</id>
+					<name>Opaque</name>
+				</item>
+				<item>
+					<id>{B3137EE4-4FE8-4B7F-9B52-575B252FAEA8}</id>
+					<name>Roughness</name>
+				</item>
+				<item>
+					<id>{1F2A1E66-8934-4B85-8018-2826F53BB222}</id>
+					<name>Specular</name>
+				</item>
+				<item>
+					<id>{6273D970-BDAA-48E6-96DE-5DB4268034E4}</id>
+					<name>VertexAttributes</name>
+				</item>
+				<item>
+					<id>{D25DB648-8FF6-41F8-A50F-C1CEB0054C8B}</id>
+					<name>World position offset</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{8354D7B1-66DB-4B6F-A172-AC04E5C2548A}</id>
+			<comment/>
+			<position>
+				<first>300</first>
+				<second>2400</second>
+			</position>
+			<fragmentGuid>{9CF439FA-A6CE-410B-B4EA-6E945C992342}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{8E01EB80-69BE-434B-A1C5-298C32F48AA8}</id>
+					<name>SurfaceAttributes</name>
+					<optional>false</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{9CB3AA63-FF01-4743-B7E8-BABBCF84CC02}</id>
+					<name>Albedo</name>
+				</item>
+				<item>
+					<id>{48429916-7004-4619-8008-82D643A2CF5D}</id>
+					<name>Alpha</name>
+				</item>
+				<item>
+					<id>{E4D82D73-580E-4487-A154-4F04381D446C}</id>
+					<name>Decal response</name>
+				</item>
+				<item>
+					<id>{7152C2C0-2554-4F51-861C-6DCB9E697EA8}</id>
+					<name>Emissive</name>
+				</item>
+				<item>
+					<id>{733B8764-2882-4E32-966A-4C35D355349D}</id>
+					<name>Height</name>
+				</item>
+				<item>
+					<id>{8F18D828-A517-4820-B47A-253F0D0AC5AF}</id>
+					<name>Metalness</name>
+				</item>
+				<item>
+					<id>{C416DFB7-6C09-4A39-8A4E-E4796CF8D083}</id>
+					<name>Normal</name>
+				</item>
+				<item>
+					<id>{1A6E177E-4580-4765-B7EB-4CEF782E28FD}</id>
+					<name>Opaque</name>
+				</item>
+				<item>
+					<id>{B3137EE4-4FE8-4B7F-9B52-575B252FAEA8}</id>
+					<name>Roughness</name>
+				</item>
+				<item>
+					<id>{1F2A1E66-8934-4B85-8018-2826F53BB222}</id>
+					<name>Specular</name>
+				</item>
+				<item>
+					<id>{6273D970-BDAA-48E6-96DE-5DB4268034E4}</id>
+					<name>VertexAttributes</name>
+				</item>
+				<item>
+					<id>{D25DB648-8FF6-41F8-A50F-C1CEB0054C8B}</id>
+					<name>World position offset</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{2D807EF9-FF81-4900-9E6B-EC190C0DC8E8}</id>
+			<comment/>
+			<position>
+				<first>300</first>
+				<second>2800</second>
+			</position>
+			<fragmentGuid>{9CF439FA-A6CE-410B-B4EA-6E945C992342}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{8E01EB80-69BE-434B-A1C5-298C32F48AA8}</id>
+					<name>SurfaceAttributes</name>
+					<optional>false</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{9CB3AA63-FF01-4743-B7E8-BABBCF84CC02}</id>
+					<name>Albedo</name>
+				</item>
+				<item>
+					<id>{48429916-7004-4619-8008-82D643A2CF5D}</id>
+					<name>Alpha</name>
+				</item>
+				<item>
+					<id>{E4D82D73-580E-4487-A154-4F04381D446C}</id>
+					<name>Decal response</name>
+				</item>
+				<item>
+					<id>{7152C2C0-2554-4F51-861C-6DCB9E697EA8}</id>
+					<name>Emissive</name>
+				</item>
+				<item>
+					<id>{733B8764-2882-4E32-966A-4C35D355349D}</id>
+					<name>Height</name>
+				</item>
+				<item>
+					<id>{8F18D828-A517-4820-B47A-253F0D0AC5AF}</id>
+					<name>Metalness</name>
+				</item>
+				<item>
+					<id>{C416DFB7-6C09-4A39-8A4E-E4796CF8D083}</id>
+					<name>Normal</name>
+				</item>
+				<item>
+					<id>{1A6E177E-4580-4765-B7EB-4CEF782E28FD}</id>
+					<name>Opaque</name>
+				</item>
+				<item>
+					<id>{B3137EE4-4FE8-4B7F-9B52-575B252FAEA8}</id>
+					<name>Roughness</name>
+				</item>
+				<item>
+					<id>{1F2A1E66-8934-4B85-8018-2826F53BB222}</id>
+					<name>Specular</name>
+				</item>
+				<item>
+					<id>{6273D970-BDAA-48E6-96DE-5DB4268034E4}</id>
+					<name>VertexAttributes</name>
+				</item>
+				<item>
+					<id>{D25DB648-8FF6-41F8-A50F-C1CEB0054C8B}</id>
+					<name>World position offset</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{9FCAA608-B6C6-4572-BD90-95ECDA4B0AA8}</id>
+			<comment/>
+			<position>
+				<first>800</first>
+				<second>0</second>
+			</position>
+			<fragmentGuid>{CAB7E0B8-4843-8C47-BAE2-0B641BA96993}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{8CF4ADB8-A482-644D-88D7-B4D9E97B7585}</id>
+					<name>Input1</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{E65E7A40-E0C8-F641-BA16-3C6295A3328F}</id>
+					<name>Input2</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{263F340E-A264-FE49-8D14-F79C1427CE8B}</id>
+					<name>Input3</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{420FFB2C-5A39-CD4A-A473-18E7B4D3486F}</id>
+					<name>Input4</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{CEAA15DA-7C35-0E43-835F-CE46154472C8}</id>
+					<name>Weights</name>
+					<optional>false</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{6E607428-B426-9240-A361-754208E71CEE}</id>
+					<name>Output</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{D2B5FE2C-F784-40F3-8788-A833A337AD10}</id>
+			<comment/>
+			<position>
+				<first>800</first>
+				<second>140</second>
+			</position>
+			<fragmentGuid>{CAB7E0B8-4843-8C47-BAE2-0B641BA96993}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{8CF4ADB8-A482-644D-88D7-B4D9E97B7585}</id>
+					<name>Input1</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{E65E7A40-E0C8-F641-BA16-3C6295A3328F}</id>
+					<name>Input2</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{263F340E-A264-FE49-8D14-F79C1427CE8B}</id>
+					<name>Input3</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{420FFB2C-5A39-CD4A-A473-18E7B4D3486F}</id>
+					<name>Input4</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{CEAA15DA-7C35-0E43-835F-CE46154472C8}</id>
+					<name>Weights</name>
+					<optional>false</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{6E607428-B426-9240-A361-754208E71CEE}</id>
+					<name>Output</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{38D21A24-B9EB-4F0E-B0B8-9DB33872758D}</id>
+			<comment/>
+			<position>
+				<first>800</first>
+				<second>300</second>
+			</position>
+			<fragmentGuid>{CAB7E0B8-4843-8C47-BAE2-0B641BA96993}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{8CF4ADB8-A482-644D-88D7-B4D9E97B7585}</id>
+					<name>Input1</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{E65E7A40-E0C8-F641-BA16-3C6295A3328F}</id>
+					<name>Input2</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{263F340E-A264-FE49-8D14-F79C1427CE8B}</id>
+					<name>Input3</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{420FFB2C-5A39-CD4A-A473-18E7B4D3486F}</id>
+					<name>Input4</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{CEAA15DA-7C35-0E43-835F-CE46154472C8}</id>
+					<name>Weights</name>
+					<optional>false</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{6E607428-B426-9240-A361-754208E71CEE}</id>
+					<name>Output</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{1F1FBF77-7C98-441B-8D7B-DEC5F161596F}</id>
+			<comment/>
+			<position>
+				<first>800</first>
+				<second>440</second>
+			</position>
+			<fragmentGuid>{CAB7E0B8-4843-8C47-BAE2-0B641BA96993}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{8CF4ADB8-A482-644D-88D7-B4D9E97B7585}</id>
+					<name>Input1</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{E65E7A40-E0C8-F641-BA16-3C6295A3328F}</id>
+					<name>Input2</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{263F340E-A264-FE49-8D14-F79C1427CE8B}</id>
+					<name>Input3</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{420FFB2C-5A39-CD4A-A473-18E7B4D3486F}</id>
+					<name>Input4</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{CEAA15DA-7C35-0E43-835F-CE46154472C8}</id>
+					<name>Weights</name>
+					<optional>false</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{6E607428-B426-9240-A361-754208E71CEE}</id>
+					<name>Output</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{E5193120-F45E-4440-BE34-F40A2894F0E3}</id>
+			<comment/>
+			<position>
+				<first>800</first>
+				<second>600</second>
+			</position>
+			<fragmentGuid>{CAB7E0B8-4843-8C47-BAE2-0B641BA96993}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{8CF4ADB8-A482-644D-88D7-B4D9E97B7585}</id>
+					<name>Input1</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{E65E7A40-E0C8-F641-BA16-3C6295A3328F}</id>
+					<name>Input2</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{263F340E-A264-FE49-8D14-F79C1427CE8B}</id>
+					<name>Input3</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{420FFB2C-5A39-CD4A-A473-18E7B4D3486F}</id>
+					<name>Input4</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{CEAA15DA-7C35-0E43-835F-CE46154472C8}</id>
+					<name>Weights</name>
+					<optional>false</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{6E607428-B426-9240-A361-754208E71CEE}</id>
+					<name>Output</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{9A8A12BE-1AF1-4BCE-8326-5F5265E0D447}</id>
+			<comment/>
+			<position>
+				<first>800</first>
+				<second>740</second>
+			</position>
+			<fragmentGuid>{CAB7E0B8-4843-8C47-BAE2-0B641BA96993}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{8CF4ADB8-A482-644D-88D7-B4D9E97B7585}</id>
+					<name>Input1</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{E65E7A40-E0C8-F641-BA16-3C6295A3328F}</id>
+					<name>Input2</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{263F340E-A264-FE49-8D14-F79C1427CE8B}</id>
+					<name>Input3</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{420FFB2C-5A39-CD4A-A473-18E7B4D3486F}</id>
+					<name>Input4</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{CEAA15DA-7C35-0E43-835F-CE46154472C8}</id>
+					<name>Weights</name>
+					<optional>false</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{6E607428-B426-9240-A361-754208E71CEE}</id>
+					<name>Output</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{BFD2AB9F-E227-4CAB-A0FA-32F6271772E0}</id>
+			<comment/>
+			<position>
+				<first>800</first>
+				<second>900</second>
+			</position>
+			<fragmentGuid>{CAB7E0B8-4843-8C47-BAE2-0B641BA96993}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{8CF4ADB8-A482-644D-88D7-B4D9E97B7585}</id>
+					<name>Input1</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{E65E7A40-E0C8-F641-BA16-3C6295A3328F}</id>
+					<name>Input2</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{263F340E-A264-FE49-8D14-F79C1427CE8B}</id>
+					<name>Input3</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{420FFB2C-5A39-CD4A-A473-18E7B4D3486F}</id>
+					<name>Input4</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{CEAA15DA-7C35-0E43-835F-CE46154472C8}</id>
+					<name>Weights</name>
+					<optional>false</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{6E607428-B426-9240-A361-754208E71CEE}</id>
+					<name>Output</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{94299FFA-4A8E-4A2D-BDFA-46EC13ACBE9C}</id>
+			<comment/>
+			<position>
+				<first>800</first>
+				<second>1040</second>
+			</position>
+			<fragmentGuid>{CAB7E0B8-4843-8C47-BAE2-0B641BA96993}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{8CF4ADB8-A482-644D-88D7-B4D9E97B7585}</id>
+					<name>Input1</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{E65E7A40-E0C8-F641-BA16-3C6295A3328F}</id>
+					<name>Input2</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{263F340E-A264-FE49-8D14-F79C1427CE8B}</id>
+					<name>Input3</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{420FFB2C-5A39-CD4A-A473-18E7B4D3486F}</id>
+					<name>Input4</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{CEAA15DA-7C35-0E43-835F-CE46154472C8}</id>
+					<name>Weights</name>
+					<optional>false</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{6E607428-B426-9240-A361-754208E71CEE}</id>
+					<name>Output</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{F2A32CA7-81EE-4B9A-B196-04F49A89BEF6}</id>
+			<comment/>
+			<position>
+				<first>800</first>
+				<second>1200</second>
+			</position>
+			<fragmentGuid>{CAB7E0B8-4843-8C47-BAE2-0B641BA96993}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{8CF4ADB8-A482-644D-88D7-B4D9E97B7585}</id>
+					<name>Input1</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{E65E7A40-E0C8-F641-BA16-3C6295A3328F}</id>
+					<name>Input2</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{263F340E-A264-FE49-8D14-F79C1427CE8B}</id>
+					<name>Input3</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{420FFB2C-5A39-CD4A-A473-18E7B4D3486F}</id>
+					<name>Input4</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{CEAA15DA-7C35-0E43-835F-CE46154472C8}</id>
+					<name>Weights</name>
+					<optional>false</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{6E607428-B426-9240-A361-754208E71CEE}</id>
+					<name>Output</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{ECDAD2F2-C7EB-4A6B-BE48-B58A247930B9}</id>
+			<comment/>
+			<position>
+				<first>800</first>
+				<second>1340</second>
+			</position>
+			<fragmentGuid>{CAB7E0B8-4843-8C47-BAE2-0B641BA96993}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{8CF4ADB8-A482-644D-88D7-B4D9E97B7585}</id>
+					<name>Input1</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{E65E7A40-E0C8-F641-BA16-3C6295A3328F}</id>
+					<name>Input2</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{263F340E-A264-FE49-8D14-F79C1427CE8B}</id>
+					<name>Input3</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{420FFB2C-5A39-CD4A-A473-18E7B4D3486F}</id>
+					<name>Input4</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{CEAA15DA-7C35-0E43-835F-CE46154472C8}</id>
+					<name>Weights</name>
+					<optional>false</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{6E607428-B426-9240-A361-754208E71CEE}</id>
+					<name>Output</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.Add" version="traktor.render.Node:1">
+			<id>{5DA83A70-76AF-4892-89F1-95736F67F12A}</id>
+			<comment/>
+			<position>
+				<first>1100</first>
+				<second>0</second>
+			</position>
+		</item>
+		<item type="traktor.render.Add" version="traktor.render.Node:1">
+			<id>{CF23B8B0-C2B7-48F5-A30B-D0B1DB71AD49}</id>
+			<comment/>
+			<position>
+				<first>1100</first>
+				<second>300</second>
+			</position>
+		</item>
+		<item type="traktor.render.Add" version="traktor.render.Node:1">
+			<id>{10071E1A-0AD9-4B54-BD6D-A990ADF5A5FE}</id>
+			<comment/>
+			<position>
+				<first>1100</first>
+				<second>600</second>
+			</position>
+		</item>
+		<item type="traktor.render.Add" version="traktor.render.Node:1">
+			<id>{A1BEB6F0-9D72-4FF7-9AC4-78DF20774269}</id>
+			<comment/>
+			<position>
+				<first>1100</first>
+				<second>900</second>
+			</position>
+		</item>
+		<item type="traktor.render.Add" version="traktor.render.Node:1">
+			<id>{AC138A89-94E5-4DC4-B9FC-0FD49CABF801}</id>
+			<comment/>
+			<position>
+				<first>1100</first>
+				<second>1200</second>
+			</position>
+		</item>
+		<item type="traktor.render.Normalize" version="traktor.render.Node:1">
+			<id>{B203D8F3-B4D3-4139-A50A-9EBA386EF3A1}</id>
+			<comment/>
+			<position>
+				<first>1300</first>
+				<second>600</second>
+			</position>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{0763E7D1-29E9-487B-BCCA-ACBD2C8ADDEF}</id>
+			<comment/>
+			<position>
+				<first>1600</first>
+				<second>600</second>
+			</position>
+			<fragmentGuid>{0524A94E-4377-42AC-8A13-26FFE3491CC3}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{00A0E278-C4C0-4362-9824-B06AAB333079}</id>
+					<name>Albedo</name>
+					<optional>true</optional>
+				</item>
+				<item>
+					<id>{B41CB2E3-E33B-4D84-A765-BAFCAB66170C}</id>
+					<name>Alpha</name>
+					<optional>true</optional>
+				</item>
+				<item>
+					<id>{D6DD9BC8-FF2D-46CB-A341-E6CCFB7FA48E}</id>
+					<name>Decal response</name>
+					<optional>true</optional>
+				</item>
+				<item>
+					<id>{639F9D7D-2927-4238-9BCB-F2C629D3AA03}</id>
+					<name>Emissive</name>
+					<optional>true</optional>
+				</item>
+				<item>
+					<id>{BB9BD084-AAC9-406B-921B-41FDD533B988}</id>
+					<name>Height</name>
+					<optional>true</optional>
+				</item>
+				<item>
+					<id>{06B24415-71C6-4E9C-8AA4-CF6D0A60C4BC}</id>
+					<name>Inherit</name>
+					<optional>true</optional>
+				</item>
+				<item>
+					<id>{97A6B99B-49F7-4C5C-A685-0B51840EC1C2}</id>
+					<name>Metalness</name>
+					<optional>true</optional>
+				</item>
+				<item>
+					<id>{32693A41-A8A7-4A0F-B1FB-57598C8B9919}</id>
+					<name>Normal</name>
+					<optional>true</optional>
+				</item>
+				<item>
+					<id>{71C7FA5D-C6FE-4599-85AE-CB5F2026EC4A}</id>
+					<name>Opaque</name>
+					<optional>true</optional>
+				</item>
+				<item>
+					<id>{25FB9B9E-DA1E-460A-ABCB-5F5910F92FAD}</id>
+					<name>Roughness</name>
+					<optional>true</optional>
+				</item>
+				<item>
+					<id>{3DBD80CA-6AB3-4B71-AE84-21B1505D9308}</id>
+					<name>Specular</name>
+					<optional>true</optional>
+				</item>
+				<item>
+					<id>{ECADF42E-FB90-4F53-9B99-7129FF825B9A}</id>
+					<name>VertexAttributes</name>
+					<optional>true</optional>
+				</item>
+				<item>
+					<id>{FF56AF19-000F-4397-9F22-09A56EA0571A}</id>
+					<name>World position offset</name>
+					<optional>true</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{518A7067-E7C2-4983-A47E-E9782EE20775}</id>
+					<name>SurfaceAttributes</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.OutputPort" version="traktor.render.Node:1">
+			<id>{A2382E4B-0A69-4551-894B-F3EAD580EC2D}</id>
+			<comment/>
+			<position>
+				<first>1900</first>
+				<second>600</second>
+			</position>
+			<name>SurfaceAttributes</name>
+		</item>
+	</nodes>
+	<edges>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item"/>
+				<id>{9AE16BB1-EB68-45A0-A878-8D01C210082B}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[10]"/>
+				<id>{8C2CC5B1-F74E-45FA-8731-D76E9DF42F3C}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[10]"/>
+				<id>{AA103899-AD77-4F67-9CE4-B686A23CE959}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[18]"/>
+				<id>{8E01EB80-69BE-434B-A1C5-298C32F48AA8}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[1]"/>
+				<id>{9AE16BB1-EB68-45A0-A878-8D01C210082B}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[11]"/>
+				<id>{8C2CC5B1-F74E-45FA-8731-D76E9DF42F3C}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[11]"/>
+				<id>{AA103899-AD77-4F67-9CE4-B686A23CE959}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[19]"/>
+				<id>{8E01EB80-69BE-434B-A1C5-298C32F48AA8}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[2]"/>
+				<id>{9AE16BB1-EB68-45A0-A878-8D01C210082B}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[12]"/>
+				<id>{8C2CC5B1-F74E-45FA-8731-D76E9DF42F3C}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[12]"/>
+				<id>{AA103899-AD77-4F67-9CE4-B686A23CE959}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[20]"/>
+				<id>{8E01EB80-69BE-434B-A1C5-298C32F48AA8}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[3]"/>
+				<id>{9AE16BB1-EB68-45A0-A878-8D01C210082B}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[13]"/>
+				<id>{8C2CC5B1-F74E-45FA-8731-D76E9DF42F3C}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[13]"/>
+				<id>{AA103899-AD77-4F67-9CE4-B686A23CE959}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[21]"/>
+				<id>{8E01EB80-69BE-434B-A1C5-298C32F48AA8}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[4]"/>
+				<id>{9AE16BB1-EB68-45A0-A878-8D01C210082B}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[14]"/>
+				<id>{8C2CC5B1-F74E-45FA-8731-D76E9DF42F3C}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[14]"/>
+				<id>{AA103899-AD77-4F67-9CE4-B686A23CE959}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[22]"/>
+				<id>{8E01EB80-69BE-434B-A1C5-298C32F48AA8}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[5]"/>
+				<id>{9AE16BB1-EB68-45A0-A878-8D01C210082B}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[15]"/>
+				<id>{8C2CC5B1-F74E-45FA-8731-D76E9DF42F3C}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[15]"/>
+				<id>{AA103899-AD77-4F67-9CE4-B686A23CE959}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[23]"/>
+				<id>{8E01EB80-69BE-434B-A1C5-298C32F48AA8}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[6]"/>
+				<id>{9AE16BB1-EB68-45A0-A878-8D01C210082B}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[16]"/>
+				<id>{8C2CC5B1-F74E-45FA-8731-D76E9DF42F3C}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[16]"/>
+				<id>{AA103899-AD77-4F67-9CE4-B686A23CE959}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[24]"/>
+				<id>{8E01EB80-69BE-434B-A1C5-298C32F48AA8}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[7]"/>
+				<id>{9AE16BB1-EB68-45A0-A878-8D01C210082B}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[17]"/>
+				<id>{8C2CC5B1-F74E-45FA-8731-D76E9DF42F3C}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[17]"/>
+				<id>{AA103899-AD77-4F67-9CE4-B686A23CE959}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[25]"/>
+				<id>{8E01EB80-69BE-434B-A1C5-298C32F48AA8}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[10]"/>
+				<id>{AA103899-AD77-4F67-9CE4-B686A23CE959}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[42]"/>
+				<id>{06B24415-71C6-4E9C-8AA4-CF6D0A60C4BC}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[8]"/>
+				<id>{9AE16BB1-EB68-45A0-A878-8D01C210082B}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[26]"/>
+				<id>{CEAA15DA-7C35-0E43-835F-CE46154472C8}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[18]"/>
+				<id>{9CB3AA63-FF01-4743-B7E8-BABBCF84CC02}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[26]"/>
+				<id>{8CF4ADB8-A482-644D-88D7-B4D9E97B7585}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[19]"/>
+				<id>{9CB3AA63-FF01-4743-B7E8-BABBCF84CC02}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[26]"/>
+				<id>{E65E7A40-E0C8-F641-BA16-3C6295A3328F}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[20]"/>
+				<id>{9CB3AA63-FF01-4743-B7E8-BABBCF84CC02}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[26]"/>
+				<id>{263F340E-A264-FE49-8D14-F79C1427CE8B}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[21]"/>
+				<id>{9CB3AA63-FF01-4743-B7E8-BABBCF84CC02}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[26]"/>
+				<id>{420FFB2C-5A39-CD4A-A473-18E7B4D3486F}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[9]"/>
+				<id>{9AE16BB1-EB68-45A0-A878-8D01C210082B}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[27]"/>
+				<id>{CEAA15DA-7C35-0E43-835F-CE46154472C8}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[22]"/>
+				<id>{9CB3AA63-FF01-4743-B7E8-BABBCF84CC02}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[27]"/>
+				<id>{8CF4ADB8-A482-644D-88D7-B4D9E97B7585}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[23]"/>
+				<id>{9CB3AA63-FF01-4743-B7E8-BABBCF84CC02}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[27]"/>
+				<id>{E65E7A40-E0C8-F641-BA16-3C6295A3328F}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[24]"/>
+				<id>{9CB3AA63-FF01-4743-B7E8-BABBCF84CC02}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[27]"/>
+				<id>{263F340E-A264-FE49-8D14-F79C1427CE8B}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[25]"/>
+				<id>{9CB3AA63-FF01-4743-B7E8-BABBCF84CC02}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[27]"/>
+				<id>{420FFB2C-5A39-CD4A-A473-18E7B4D3486F}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[26]"/>
+				<id>{6E607428-B426-9240-A361-754208E71CEE}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[36]"/>
+				<id>{3DE04294-4DEA-4A13-A460-2274647357EA}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[27]"/>
+				<id>{6E607428-B426-9240-A361-754208E71CEE}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[36]"/>
+				<id>{9F45B2C3-B513-4646-B0C1-663748FD169C}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[36]"/>
+				<id>{32FD3DAA-16C1-44C8-8A1E-E9ECF97F31D2}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[42]"/>
+				<id>{00A0E278-C4C0-4362-9824-B06AAB333079}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[8]"/>
+				<id>{9AE16BB1-EB68-45A0-A878-8D01C210082B}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[28]"/>
+				<id>{CEAA15DA-7C35-0E43-835F-CE46154472C8}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[18]"/>
+				<id>{8F18D828-A517-4820-B47A-253F0D0AC5AF}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[28]"/>
+				<id>{8CF4ADB8-A482-644D-88D7-B4D9E97B7585}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[19]"/>
+				<id>{8F18D828-A517-4820-B47A-253F0D0AC5AF}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[28]"/>
+				<id>{E65E7A40-E0C8-F641-BA16-3C6295A3328F}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[20]"/>
+				<id>{8F18D828-A517-4820-B47A-253F0D0AC5AF}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[28]"/>
+				<id>{263F340E-A264-FE49-8D14-F79C1427CE8B}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[21]"/>
+				<id>{8F18D828-A517-4820-B47A-253F0D0AC5AF}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[28]"/>
+				<id>{420FFB2C-5A39-CD4A-A473-18E7B4D3486F}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[9]"/>
+				<id>{9AE16BB1-EB68-45A0-A878-8D01C210082B}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[29]"/>
+				<id>{CEAA15DA-7C35-0E43-835F-CE46154472C8}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[22]"/>
+				<id>{8F18D828-A517-4820-B47A-253F0D0AC5AF}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[29]"/>
+				<id>{8CF4ADB8-A482-644D-88D7-B4D9E97B7585}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[23]"/>
+				<id>{8F18D828-A517-4820-B47A-253F0D0AC5AF}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[29]"/>
+				<id>{E65E7A40-E0C8-F641-BA16-3C6295A3328F}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[24]"/>
+				<id>{8F18D828-A517-4820-B47A-253F0D0AC5AF}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[29]"/>
+				<id>{263F340E-A264-FE49-8D14-F79C1427CE8B}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[25]"/>
+				<id>{8F18D828-A517-4820-B47A-253F0D0AC5AF}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[29]"/>
+				<id>{420FFB2C-5A39-CD4A-A473-18E7B4D3486F}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[28]"/>
+				<id>{6E607428-B426-9240-A361-754208E71CEE}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[37]"/>
+				<id>{3DE04294-4DEA-4A13-A460-2274647357EA}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[29]"/>
+				<id>{6E607428-B426-9240-A361-754208E71CEE}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[37]"/>
+				<id>{9F45B2C3-B513-4646-B0C1-663748FD169C}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[37]"/>
+				<id>{32FD3DAA-16C1-44C8-8A1E-E9ECF97F31D2}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[42]"/>
+				<id>{97A6B99B-49F7-4C5C-A685-0B51840EC1C2}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[8]"/>
+				<id>{9AE16BB1-EB68-45A0-A878-8D01C210082B}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[30]"/>
+				<id>{CEAA15DA-7C35-0E43-835F-CE46154472C8}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[18]"/>
+				<id>{C416DFB7-6C09-4A39-8A4E-E4796CF8D083}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[30]"/>
+				<id>{8CF4ADB8-A482-644D-88D7-B4D9E97B7585}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[19]"/>
+				<id>{C416DFB7-6C09-4A39-8A4E-E4796CF8D083}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[30]"/>
+				<id>{E65E7A40-E0C8-F641-BA16-3C6295A3328F}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[20]"/>
+				<id>{C416DFB7-6C09-4A39-8A4E-E4796CF8D083}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[30]"/>
+				<id>{263F340E-A264-FE49-8D14-F79C1427CE8B}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[21]"/>
+				<id>{C416DFB7-6C09-4A39-8A4E-E4796CF8D083}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[30]"/>
+				<id>{420FFB2C-5A39-CD4A-A473-18E7B4D3486F}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[9]"/>
+				<id>{9AE16BB1-EB68-45A0-A878-8D01C210082B}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[31]"/>
+				<id>{CEAA15DA-7C35-0E43-835F-CE46154472C8}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[22]"/>
+				<id>{C416DFB7-6C09-4A39-8A4E-E4796CF8D083}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[31]"/>
+				<id>{8CF4ADB8-A482-644D-88D7-B4D9E97B7585}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[23]"/>
+				<id>{C416DFB7-6C09-4A39-8A4E-E4796CF8D083}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[31]"/>
+				<id>{E65E7A40-E0C8-F641-BA16-3C6295A3328F}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[24]"/>
+				<id>{C416DFB7-6C09-4A39-8A4E-E4796CF8D083}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[31]"/>
+				<id>{263F340E-A264-FE49-8D14-F79C1427CE8B}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[25]"/>
+				<id>{C416DFB7-6C09-4A39-8A4E-E4796CF8D083}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[31]"/>
+				<id>{420FFB2C-5A39-CD4A-A473-18E7B4D3486F}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[30]"/>
+				<id>{6E607428-B426-9240-A361-754208E71CEE}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[38]"/>
+				<id>{3DE04294-4DEA-4A13-A460-2274647357EA}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[31]"/>
+				<id>{6E607428-B426-9240-A361-754208E71CEE}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[38]"/>
+				<id>{9F45B2C3-B513-4646-B0C1-663748FD169C}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[38]"/>
+				<id>{32FD3DAA-16C1-44C8-8A1E-E9ECF97F31D2}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[41]"/>
+				<id>{FE413452-19EB-4DC9-B724-2984FA17CC20}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[41]"/>
+				<id>{8591EE56-8A3E-41CF-8E98-8F8DB26AABDC}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[42]"/>
+				<id>{32693A41-A8A7-4A0F-B1FB-57598C8B9919}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[8]"/>
+				<id>{9AE16BB1-EB68-45A0-A878-8D01C210082B}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[32]"/>
+				<id>{CEAA15DA-7C35-0E43-835F-CE46154472C8}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[18]"/>
+				<id>{B3137EE4-4FE8-4B7F-9B52-575B252FAEA8}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[32]"/>
+				<id>{8CF4ADB8-A482-644D-88D7-B4D9E97B7585}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[19]"/>
+				<id>{B3137EE4-4FE8-4B7F-9B52-575B252FAEA8}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[32]"/>
+				<id>{E65E7A40-E0C8-F641-BA16-3C6295A3328F}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[20]"/>
+				<id>{B3137EE4-4FE8-4B7F-9B52-575B252FAEA8}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[32]"/>
+				<id>{263F340E-A264-FE49-8D14-F79C1427CE8B}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[21]"/>
+				<id>{B3137EE4-4FE8-4B7F-9B52-575B252FAEA8}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[32]"/>
+				<id>{420FFB2C-5A39-CD4A-A473-18E7B4D3486F}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[9]"/>
+				<id>{9AE16BB1-EB68-45A0-A878-8D01C210082B}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[33]"/>
+				<id>{CEAA15DA-7C35-0E43-835F-CE46154472C8}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[22]"/>
+				<id>{B3137EE4-4FE8-4B7F-9B52-575B252FAEA8}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[33]"/>
+				<id>{8CF4ADB8-A482-644D-88D7-B4D9E97B7585}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[23]"/>
+				<id>{B3137EE4-4FE8-4B7F-9B52-575B252FAEA8}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[33]"/>
+				<id>{E65E7A40-E0C8-F641-BA16-3C6295A3328F}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[24]"/>
+				<id>{B3137EE4-4FE8-4B7F-9B52-575B252FAEA8}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[33]"/>
+				<id>{263F340E-A264-FE49-8D14-F79C1427CE8B}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[25]"/>
+				<id>{B3137EE4-4FE8-4B7F-9B52-575B252FAEA8}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[33]"/>
+				<id>{420FFB2C-5A39-CD4A-A473-18E7B4D3486F}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[32]"/>
+				<id>{6E607428-B426-9240-A361-754208E71CEE}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[39]"/>
+				<id>{3DE04294-4DEA-4A13-A460-2274647357EA}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[33]"/>
+				<id>{6E607428-B426-9240-A361-754208E71CEE}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[39]"/>
+				<id>{9F45B2C3-B513-4646-B0C1-663748FD169C}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[39]"/>
+				<id>{32FD3DAA-16C1-44C8-8A1E-E9ECF97F31D2}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[42]"/>
+				<id>{25FB9B9E-DA1E-460A-ABCB-5F5910F92FAD}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[8]"/>
+				<id>{9AE16BB1-EB68-45A0-A878-8D01C210082B}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[34]"/>
+				<id>{CEAA15DA-7C35-0E43-835F-CE46154472C8}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[18]"/>
+				<id>{1F2A1E66-8934-4B85-8018-2826F53BB222}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[34]"/>
+				<id>{8CF4ADB8-A482-644D-88D7-B4D9E97B7585}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[19]"/>
+				<id>{1F2A1E66-8934-4B85-8018-2826F53BB222}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[34]"/>
+				<id>{E65E7A40-E0C8-F641-BA16-3C6295A3328F}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[20]"/>
+				<id>{1F2A1E66-8934-4B85-8018-2826F53BB222}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[34]"/>
+				<id>{263F340E-A264-FE49-8D14-F79C1427CE8B}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[21]"/>
+				<id>{1F2A1E66-8934-4B85-8018-2826F53BB222}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[34]"/>
+				<id>{420FFB2C-5A39-CD4A-A473-18E7B4D3486F}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[9]"/>
+				<id>{9AE16BB1-EB68-45A0-A878-8D01C210082B}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[35]"/>
+				<id>{CEAA15DA-7C35-0E43-835F-CE46154472C8}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[22]"/>
+				<id>{1F2A1E66-8934-4B85-8018-2826F53BB222}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[35]"/>
+				<id>{8CF4ADB8-A482-644D-88D7-B4D9E97B7585}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[23]"/>
+				<id>{1F2A1E66-8934-4B85-8018-2826F53BB222}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[35]"/>
+				<id>{E65E7A40-E0C8-F641-BA16-3C6295A3328F}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[24]"/>
+				<id>{1F2A1E66-8934-4B85-8018-2826F53BB222}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[35]"/>
+				<id>{263F340E-A264-FE49-8D14-F79C1427CE8B}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[25]"/>
+				<id>{1F2A1E66-8934-4B85-8018-2826F53BB222}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[35]"/>
+				<id>{420FFB2C-5A39-CD4A-A473-18E7B4D3486F}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[34]"/>
+				<id>{6E607428-B426-9240-A361-754208E71CEE}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[40]"/>
+				<id>{3DE04294-4DEA-4A13-A460-2274647357EA}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[35]"/>
+				<id>{6E607428-B426-9240-A361-754208E71CEE}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[40]"/>
+				<id>{9F45B2C3-B513-4646-B0C1-663748FD169C}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[40]"/>
+				<id>{32FD3DAA-16C1-44C8-8A1E-E9ECF97F31D2}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[42]"/>
+				<id>{3DBD80CA-6AB3-4B71-AE84-21B1505D9308}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[42]"/>
+				<id>{518A7067-E7C2-4983-A47E-E9782EE20775}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[43]"/>
+				<id>{731844D4-AFDC-4EAA-8B41-C4BA2455898F}</id>
+			</destination>
+		</item>
+	</edges>
+	<groups/>
+</object>
