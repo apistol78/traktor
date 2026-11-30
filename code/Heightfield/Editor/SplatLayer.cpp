@@ -8,7 +8,6 @@
  */
 #include "Heightfield/Editor/SplatLayer.h"
 
-#include "Core/Math/Const.h"
 #include "Core/Math/Float.h"
 #include "Core/Math/MathUtils.h"
 #include "Core/Serialization/AttributeRange.h"
@@ -17,35 +16,14 @@
 #include "Core/Serialization/Member.h"
 #include "Core/Serialization/MemberAlignedVector.h"
 #include "Core/Serialization/MemberComposite.h"
+#include "Heightfield/Editor/LayerRules.h"
 #include "Heightfield/Editor/TileStorage.h"
 #include "Heightfield/Heightfield.h"
 
 #include <algorithm>
-#include <cmath>
 
 namespace traktor::hf
 {
-namespace
-{
-
-//! One within range, fading smoothly to zero at blend outside of range.
-float rangeWeight(float value, float mn, float mx, float blend)
-{
-	const float outside = std::max(mn - value, value - mx);
-	if (outside <= 0.0f)
-		return 1.0f;
-	if (outside >= blend)
-		return 0.0f;
-	const float t = 1.0f - outside / blend;
-	return t * t * (3.0f - 2.0f * t);
-}
-
-float worldHeight(const Heightfield* heightfield, int32_t x, int32_t z)
-{
-	return heightfield->unitToWorld(heightfield->getGridHeightNearestUnsafe(x, z));
-}
-
-}
 
 T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.hf.SplatLayer", 1, SplatLayer, HeightfieldAssetLayer)
 
@@ -90,15 +68,8 @@ bool SplatLayer::apply(const TileStorage* storage, int32_t layer, const Vector4&
 			if (m == 0)
 				continue;
 
-			// Slope from central differences, one sided at edges of tile.
-			const int32_t xa = std::max(x - 1, 0);
-			const int32_t xb = std::min(x + 1, size - 1);
-			const int32_t za = std::max(z - 1, 0);
-			const int32_t zb = std::min(z + 1, size - 1);
-			const float gx = (worldHeight(inoutTile, xb, z) - worldHeight(inoutTile, xa, z)) / ((xb - xa) * spacingX);
-			const float gz = (worldHeight(inoutTile, x, zb) - worldHeight(inoutTile, x, za)) / ((zb - za) * spacingZ);
-			const float slope = rad2deg(std::atan(std::sqrt(gx * gx + gz * gz)));
-			const float height = worldHeight(inoutTile, x, z);
+			const float slope = gridSlope(inoutTile, x, z, spacingX, spacingZ);
+			const float height = gridWorldHeight(inoutTile, x, z);
 
 			float weights[Heightfield::MaxMaterials] = { 0.0f };
 			float total = 0.0f;
