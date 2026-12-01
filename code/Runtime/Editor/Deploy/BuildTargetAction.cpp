@@ -221,6 +221,11 @@ bool BuildTargetAction::execute(IProgressListener* progressListener)
 	modelCachePath = FileSystem::getInstance().getAbsolutePath(modelCachePath);
 	pipelineConfiguration->setProperty< PropertyString >(L"Pipeline.ModelCache.Path", modelCachePath.getPathName());
 
+	// Set heightfield cache path.
+	Path heightfieldCachePath = m_globalSettings->getProperty< std::wstring >(L"Pipeline.HeightfieldCache.Path");
+	heightfieldCachePath = FileSystem::getInstance().getAbsolutePath(heightfieldCachePath);
+	pipelineConfiguration->setProperty< PropertyString >(L"Pipeline.HeightfieldCache.Path", heightfieldCachePath.getPathName());
+
 	// Insert mesh pipeline's material templates.
 	const IPropertyValue* materialTemplates = m_globalSettings->getProperty(L"MeshPipeline.MaterialTemplates");
 	if (materialTemplates)
