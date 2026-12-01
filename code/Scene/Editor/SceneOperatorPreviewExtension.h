@@ -10,10 +10,20 @@
 
 #include "Core/Guid.h"
 #include "Core/Ref.h"
+#include "Core/RefArray.h"
 #include "Core/Containers/AlignedVector.h"
 #include "Core/Containers/SmallMap.h"
 #include "Core/Math/Transform.h"
 #include "Scene/Editor/ISceneEditorUIExtension.h"
+
+namespace traktor::world
+{
+
+class EntityData;
+class EntityStreamingComponent;
+class EntityStreamingComponentData;
+
+}
 
 namespace traktor::scene
 {
@@ -21,10 +31,11 @@ namespace traktor::scene
 class PostBuildEvent;
 class PostFrameEvent;
 class PostModifyEvent;
+class SceneAsset;
 class SceneEditorContext;
 class SceneOperatorChain;
 
-/*! */
+/*! Preview of scene as transformed by geometric operators; entities which only operators create are streamed around camera. */
 class SceneOperatorPreviewExtension : public ISceneEditorUIExtension
 {
 	T_RTTI_CLASS;
@@ -39,28 +50,38 @@ public:
 	virtual void handleDatabaseEvent(db::Database* database, const Guid& eventId) override final;
 
 private:
-	/*! Transforms the operators derived for one state of the scene. */
-	struct CachedTransforms
+	/*! Transforms, and entities, the operators derived for one state of the scene. */
+	struct CachedState
 	{
 		uint32_t hash;
 		SmallMap< Guid, Transform > transforms;
+		Ref< world::EntityStreamingComponentData > derived;
 	};
 
 	SceneEditorContext* m_context;
 	Ref< scene::SceneOperatorChain > m_chain;
 	SmallMap< Guid, Transform > m_transforms;
-	AlignedVector< CachedTransforms > m_cache;
+	Ref< world::EntityStreamingComponentData > m_derived;	//!< Cells of entities which only operators create; null if none.
+	Ref< world::EntityStreamingComponentData > m_streamed;	//!< Cells which streaming were created from.
+	Ref< world::EntityStreamingComponent > m_streaming;
+	AlignedVector< CachedState > m_cache;
 	bool m_pending = false;
 
 	void apply();
 
-	/*! Take the transforms derived for a state of the scene into use; false if there are none. */
-	bool useCachedTransforms(uint32_t hash);
+	/*! Take the state derived for a state of the scene into use; false if there is none. */
+	bool useCachedState(uint32_t hash);
 
-	/*! Keep the transforms derived for a state of the scene. */
-	void cacheTransforms(uint32_t hash);
+	/*! Keep the state derived for a state of the scene. */
+	void cacheState(uint32_t hash);
+
+	/*! Group entities into cells, streamed as entity streaming operation of scene would. */
+	Ref< world::EntityStreamingComponentData > createDerived(const SceneAsset* sceneAsset, const RefArray< world::EntityData >& entityData) const;
 
 	void updateEntities();
+
+	/*! Replace streaming if derived entities changed, add streamed entities back after world is rebuilt and stream around camera. */
+	void updateStreaming();
 
 	void eventPostBuild(PostBuildEvent* event);
 

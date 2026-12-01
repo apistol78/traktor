@@ -38,7 +38,7 @@ namespace traktor::world
 
 class EntityData;
 class GroupComponentData;
-class IEntityReplicator;
+class EntityReplicatorCache;
 
 }
 
@@ -84,11 +84,15 @@ private:
 	{
 		Guid albedoTexture;
 		Guid normalTexture;
+		int32_t angles = 0;
+		int32_t elevations = 0;
+		float elevationFrom = 0.0f;
+		float elevationTo = 0.0f;
 		float size = 0.0f;
 		Vector4 offset = Vector4::origo();
 	};
 
-	SmallMap< const TypeInfo*, Ref< const world::IEntityReplicator > > m_entityReplicators;
+	Ref< world::EntityReplicatorCache > m_entityReplicatorCache;
 	bool m_targetEditor = false;
 
 	/*! Move static entities out of group and its descendants, along with their bounding boxes. */
@@ -109,12 +113,13 @@ private:
 		SmallMap< uint32_t, Aabb3 >& inoutModelBoundingBoxes
 	) const;
 
-	/*! Billboard entity standing in for entity, null if entity has no billboard component. */
-	Ref< world::EntityData > createBillboardEntity(
+	/*! Build billboard of entity unless already built from same source; false if entity has no billboard component. */
+	bool createBillboard(
 		editor::IPipelineBuilder* pipelineBuilder,
 		const world::EntityData* entityData,
 		SmallMap< uint32_t, Aabb3 >& inoutModelBoundingBoxes,
-		SmallMap< uint32_t, Billboard >& inoutBillboards
+		SmallMap< uint32_t, Billboard >& inoutBillboards,
+		uint32_t& outHash
 	) const;
 };
 

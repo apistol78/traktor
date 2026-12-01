@@ -8,7 +8,6 @@
  */
 #pragma once
 
-#include "Core/Containers/SmallMap.h"
 #include "Core/Math/Aabb3.h"
 #include "Editor/DefaultPipeline.h"
 
@@ -25,7 +24,7 @@ struct rcConfig;
 namespace traktor::world
 {
 
-class IEntityReplicator;
+class EntityReplicatorCache;
 
 }
 
@@ -117,7 +116,7 @@ private:
 	std::wstring m_heightfieldCachePath;
 	bool m_editor = false;
 	bool m_build = true;
-	SmallMap< const TypeInfo*, Ref< const world::IEntityReplicator > > m_entityReplicators;
+	Ref< world::EntityReplicatorCache > m_entityReplicatorCache;
 };
 
 }

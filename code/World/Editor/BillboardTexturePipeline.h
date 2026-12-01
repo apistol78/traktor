@@ -8,7 +8,6 @@
  */
 #pragma once
 
-#include "Core/Containers/SmallMap.h"
 #include "Editor/DefaultPipeline.h"
 
 // import/export mechanism.
@@ -22,7 +21,7 @@
 namespace traktor::world
 {
 
-class IEntityReplicator;
+class EntityReplicatorCache;
 
 /*! Billboard atlas texture pipeline.
  * \ingroup World
@@ -60,7 +59,7 @@ public:
 
 private:
 	std::wstring m_assetPath;
-	SmallMap< const TypeInfo*, Ref< const IEntityReplicator > > m_entityReplicators;
+	Ref< EntityReplicatorCache > m_entityReplicatorCache;
 };
 
 }

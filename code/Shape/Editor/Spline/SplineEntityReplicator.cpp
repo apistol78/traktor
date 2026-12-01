@@ -58,7 +58,7 @@ RefArray< const world::IEntityComponentData > SplineEntityReplicator::getDepende
 	return dependentComponentData;
 }
 
-Ref< model::Model > SplineEntityReplicator::createModel(
+Ref< const model::Model > SplineEntityReplicator::createModel(
 	editor::IPipelineCommon* pipelineCommon,
 	const world::EntityData* entityData,
 	const world::IEntityComponentData* componentData,

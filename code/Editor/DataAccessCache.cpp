@@ -26,9 +26,9 @@ DataAccessCache::DataAccessCache(PipelineProfiler* profiler, IPipelineCache* cac
 {
 }
 
-Ref< ISerializable > DataAccessCache::readObject(
+Ref< const ISerializable > DataAccessCache::readObject(
 	const Key& key,
-	const std::function< Ref< ISerializable > () >& create
+	const std::function< Ref< const ISerializable > () >& create
 )
 {
 	T_ANONYMOUS_VAR(EnterLeave)(
@@ -53,7 +53,7 @@ Ref< ISerializable > DataAccessCache::readObject(
 		if ((s = m_cache->get(key)) != nullptr)
 		{
 			m_profiler->begin(L"DataAccessCache read");
-			Ref< ISerializable > object = BinarySerializer(s).readObject();
+			Ref< const ISerializable > object = BinarySerializer(s).readObject();
 			m_profiler->end();
 			s->close();
 			return object;
@@ -62,7 +62,7 @@ Ref< ISerializable > DataAccessCache::readObject(
 
 	// No cached entry; need to fabricate object.
 	m_profiler->begin(L"DataAccessCache create");
-	Ref< ISerializable > object = create();
+	Ref< const ISerializable > object = create();
 	m_profiler->end();
 	if (!object)
 		return nullptr;

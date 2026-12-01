@@ -8,6 +8,7 @@
  */
 #include "World/Editor/BillboardTexturePipeline.h"
 
+#include "Core/Containers/SmallMap.h"
 #include "Core/Io/FileSystem.h"
 #include "Core/Io/IStream.h"
 #include "Core/Log/Log.h"
@@ -15,6 +16,7 @@
 #include "Core/Reflection/Reflection.h"
 #include "Core/Reflection/RfmPrimitive.h"
 #include "Core/Reflection/RfpMemberType.h"
+#include "Core/Serialization/DeepClone.h"
 #include "Core/Settings/PropertyString.h"
 #include "Drawing/Filters/GammaFilter.h"
 #include "Drawing/Image.h"
@@ -29,7 +31,7 @@
 #include "Render/Editor/Texture/TextureAsset.h"
 #include "Render/Editor/Texture/TextureOutput.h"
 #include "World/Editor/BillboardTextureAsset.h"
-#include "World/Editor/IEntityReplicator.h"
+#include "World/Editor/EntityReplicatorCache.h"
 #include "World/Editor/ResolveExternal.h"
 #include "World/Editor/Traverser.h"
 #include "World/EntityData.h"
@@ -57,8 +59,6 @@ struct SourceModel
 	Ref< const model::Model > model;
 	Transform transform;
 };
-
-typedef SmallMap< const TypeInfo*, Ref< const IEntityReplicator > > entity_replicators_t;
 
 /*! Load images of materials which only reference their texture by guid; the rasterizer need the pixels. */
 void resolveMaterialImages(editor::IPipelineCommon* pipelineCommon, const std::wstring& assetPath, model::Model* model)
@@ -109,17 +109,13 @@ void resolveMaterialImages(editor::IPipelineCommon* pipelineCommon, const std::w
 }
 
 /*! Create a model replica of a single entity, or null if no component describe geometry. */
-Ref< model::Model > createEntityModel(editor::IPipelineCommon* pipelineCommon, const entity_replicators_t& entityReplicators, const EntityData* entityData)
+Ref< model::Model > createEntityModel(editor::IPipelineCommon* pipelineCommon, EntityReplicatorCache* entityReplicatorCache, const EntityData* entityData)
 {
 	for (auto componentData : entityData->getComponents())
 	{
-		const auto it = entityReplicators.find(&type_of(componentData));
-		if (it == entityReplicators.end())
-			continue;
-
-		Ref< model::Model > model = it->second->createModel(pipelineCommon, entityData, componentData, IEntityReplicator::Usage::Visual, IEntityReplicator::Flags::Default);
+		Ref< const model::Model > model = entityReplicatorCache->createModel(pipelineCommon, entityData, componentData, IEntityReplicator::Usage::Visual, IEntityReplicator::Flags::Default);
 		if (model)
-			return model;
+			return DeepClone(model).create< model::Model >();
 	}
 	return nullptr;
 }
@@ -135,17 +131,8 @@ bool BillboardTexturePipeline::create(const editor::IPipelineSettings* settings,
 
 	m_assetPath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.AssetPath", L"");
 
-	for (const auto& entityReplicatorType : type_of< IEntityReplicator >().findAllOf(false))
-	{
-		Ref< IEntityReplicator > entityReplicator = mandatory_non_null_type_cast< IEntityReplicator* >(entityReplicatorType->createInstance());
-		if (!entityReplicator->create(settings))
-			return false;
-
-		for (auto supportedType : entityReplicator->getSupportedTypes())
-			m_entityReplicators[supportedType] = entityReplicator;
-	}
-
-	return true;
+	m_entityReplicatorCache = new EntityReplicatorCache();
+	return m_entityReplicatorCache->create(settings);
 }
 
 TypeInfoSet BillboardTexturePipeline::getAssetTypes() const
@@ -190,11 +177,11 @@ bool BillboardTexturePipeline::buildDependencies(
 	const auto addComponentDependencies = [&](const EntityData* entityData) {
 		for (auto componentData : entityData->getComponents())
 		{
-			const auto it = m_entityReplicators.find(&type_of(componentData));
-			if (it == m_entityReplicators.end())
+			const IEntityReplicator* entityReplicator = m_entityReplicatorCache->getReplicator(type_of(componentData));
+			if (!entityReplicator)
 				continue;
 
-			for (auto dependentComponent : it->second->getDependentComponents(entityData, componentData))
+			for (auto dependentComponent : entityReplicator->getDependentComponents(entityData, componentData))
 			{
 				Ref< Reflection > reflection = Reflection::create(dependentComponent);
 				if (!reflection)
@@ -265,7 +252,7 @@ bool BillboardTexturePipeline::buildOutput(
 
 	AlignedVector< SourceModel > sourceModels;
 	const auto collectEntityModel = [&](const EntityData* entityData) {
-		Ref< model::Model > model = createEntityModel(pipelineBuilder, m_entityReplicators, entityData);
+		Ref< model::Model > model = createEntityModel(pipelineBuilder, m_entityReplicatorCache, entityData);
 		if (!model)
 			return;
 

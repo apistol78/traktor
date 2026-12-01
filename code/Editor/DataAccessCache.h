@@ -49,14 +49,14 @@ public:
 	explicit DataAccessCache(PipelineProfiler* profiler, IPipelineCache* cache);
 
 	template< typename ObjectType >
-	Ref< ObjectType > read(
+	Ref< const ObjectType > read(
 		const Key& key,
 		const std::function< Ref< ObjectType > () >& create
 	)
 	{
 		return dynamic_type_cast< ObjectType* >(readObject(
 			key,
-			[&]() -> Ref< ISerializable > { return dynamic_type_cast< ObjectType* >(create()); }
+			[&]() -> Ref< const ISerializable > { return dynamic_type_cast< ObjectType* >(create()); }
 		));
 	}
 
@@ -66,9 +66,9 @@ private:
 	Semaphore m_lock;
 	std::map< Key, Semaphore > m_keyLocks;
 
-	Ref< ISerializable > readObject(
+	Ref< const ISerializable > readObject(
 		const Key& key,
-		const std::function< Ref< ISerializable > () >& create
+		const std::function< Ref< const ISerializable > () >& create
 	);
 };
 

@@ -8,7 +8,6 @@
  */
 #pragma once
 
-#include "Core/Containers/SmallMap.h"
 #include "Core/Ref.h"
 #include "Editor/IWizardTool.h"
 
@@ -23,7 +22,7 @@
 namespace traktor::world
 {
 
-class IEntityReplicator;
+class EntityReplicatorCache;
 
 class T_DLLCLASS ExportAsModelWizardTool : public editor::IWizardTool
 {
@@ -41,7 +40,7 @@ public:
 	virtual bool launch(ui::Widget* parent, editor::IEditor* editor, db::Group* group, db::Instance* instance) override final;
 
 private:
-	SmallMap< const TypeInfo*, Ref< const IEntityReplicator > > m_entityReplicators;
+	Ref< EntityReplicatorCache > m_entityReplicatorCache;
 };
 
 }

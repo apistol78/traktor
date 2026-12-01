@@ -30,13 +30,29 @@ BillboardComponent::BillboardComponent(
 	float elevationFrom,
 	float elevationTo,
 	float size,
-	const Vector4& offset)
+	const Vector4& offset,
+	const AlignedVector< Transform >& instances)
 	: m_shader(shader)
 	, m_albedoTexture(albedoTexture)
 	, m_normalTexture(normalTexture)
+	, m_instances(instances)
 	, m_size(size)
 	, m_offset(offset)
 {
+	if (m_instances.empty())
+		m_instances.push_back(Transform::identity());
+	m_transforms = m_instances;
+
+	// Quad swing around its centre as the camera move; bound the sphere it sweep.
+	const float radius = m_size * 0.5f * std::sqrt(2.0f);
+	const Vector4 extent(radius, radius, radius, 0.0f);
+	for (const auto& instance : m_instances)
+	{
+		const Vector4 center = instance * m_offset.xyz1();
+		m_boundingBox.contain(Aabb3(center - extent, center + extent));
+	}
+	m_worldBoundingBox = m_boundingBox;
+
 	angles = max< int32_t >(angles, 1);
 	elevations = max< int32_t >(elevations, 1);
 
@@ -79,15 +95,14 @@ void BillboardComponent::setOwner(Entity* owner)
 
 void BillboardComponent::setTransform(const Transform& transform)
 {
-	m_transform = transform;
+	for (size_t i = 0; i < m_instances.size(); ++i)
+		m_transforms[i] = transform * m_instances[i];
+	m_worldBoundingBox = m_boundingBox.transform(transform);
 }
 
 Aabb3 BillboardComponent::getBoundingBox() const
 {
-	// Quad swing around its centre as the camera move; bound the sphere it sweep.
-	const float radius = m_size * 0.5f * std::sqrt(2.0f);
-	const Vector4 extent(radius, radius, radius, 0.0f);
-	return Aabb3(m_offset.xyz1() - extent, m_offset.xyz1() + extent);
+	return m_boundingBox;
 }
 
 void BillboardComponent::update(const UpdateParams& update)

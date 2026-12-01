@@ -45,7 +45,7 @@ TypeInfoSet MeshEntityReplicator::getSupportedTypes() const
 }
 
 RefArray< const world::IEntityComponentData > MeshEntityReplicator::getDependentComponents(
-	const world::EntityData* entityData,
+	const world::EntityData* /*entityData*/,
 	const world::IEntityComponentData* componentData) const
 {
 	RefArray< const world::IEntityComponentData > dependentComponentData;
@@ -53,9 +53,9 @@ RefArray< const world::IEntityComponentData > MeshEntityReplicator::getDependent
 	return dependentComponentData;
 }
 
-Ref< model::Model > MeshEntityReplicator::createModel(
+Ref< const model::Model > MeshEntityReplicator::createModel(
 	editor::IPipelineCommon* pipelineCommon,
-	const world::EntityData* entityData,
+	const world::EntityData* /*entityData*/,
 	const world::IEntityComponentData* componentData,
 	Usage usage,
 	uint32_t flags) const

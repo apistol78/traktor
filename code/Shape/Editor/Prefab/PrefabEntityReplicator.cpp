@@ -69,7 +69,7 @@ RefArray< const world::IEntityComponentData > PrefabEntityReplicator::getDepende
 	return dependentComponentData;
 }
 
-Ref< model::Model > PrefabEntityReplicator::createModel(
+Ref< const model::Model > PrefabEntityReplicator::createModel(
 	editor::IPipelineCommon* pipelineCommon,
 	const world::EntityData* entityData,
 	const world::IEntityComponentData* componentData,
@@ -84,7 +84,7 @@ Ref< model::Model > PrefabEntityReplicator::createModel(
 		return nullptr;
 }
 
-Ref< model::Model > PrefabEntityReplicator::createVisualModel(
+Ref< const model::Model > PrefabEntityReplicator::createVisualModel(
 	editor::IPipelineCommon* pipelineCommon,
 	const world::EntityData* entityData,
 	const world::IEntityComponentData* componentData) const
@@ -178,7 +178,7 @@ Ref< model::Model > PrefabEntityReplicator::createVisualModel(
 	return outputModel;
 }
 
-Ref< model::Model > PrefabEntityReplicator::createCollisionModel(
+Ref< const model::Model > PrefabEntityReplicator::createCollisionModel(
 	editor::IPipelineCommon* pipelineCommon,
 	const world::EntityData* entityData,
 	const world::IEntityComponentData* componentData) const

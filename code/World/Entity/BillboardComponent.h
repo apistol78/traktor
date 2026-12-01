@@ -35,8 +35,8 @@ namespace traktor::world
 /*! Billboard component.
  * \ingroup World
  *
- * Quad textured from the atlas tile rendered closest to the view direction,
- * oriented along the view the tile was rendered from.
+ * Quads textured from the atlas tile rendered closest to the view direction,
+ * oriented along the view the tile was rendered from; one quad per placement.
  */
 class T_DLLCLASS BillboardComponent : public IEntityComponent
 {
@@ -61,7 +61,8 @@ public:
 		float elevationFrom,
 		float elevationTo,
 		float size,
-		const Vector4& offset);
+		const Vector4& offset,
+		const AlignedVector< Transform >& instances);
 
 	virtual void destroy() override final;
 
@@ -82,7 +83,11 @@ public:
 
 	const resource::Proxy< render::ITexture >& getNormalTexture() const { return m_normalTexture; }
 
-	const Transform& getTransform() const { return m_transform; }
+	/*! World transform of each quad placement. */
+	const AlignedVector< Transform >& getTransforms() const { return m_transforms; }
+
+	/*! World bounding box of all quads. */
+	const Aabb3& getWorldBoundingBox() const { return m_worldBoundingBox; }
 
 	float getSize() const { return m_size; }
 
@@ -93,7 +98,10 @@ private:
 	resource::Proxy< render::ITexture > m_albedoTexture;
 	resource::Proxy< render::ITexture > m_normalTexture;
 	AlignedVector< View > m_views;
-	Transform m_transform = Transform::identity();
+	AlignedVector< Transform > m_instances;
+	AlignedVector< Transform > m_transforms;
+	Aabb3 m_boundingBox;
+	Aabb3 m_worldBoundingBox;
 	float m_size;
 	Vector4 m_offset;
 };

@@ -36,7 +36,8 @@ struct BillboardVertex
 };
 #pragma pack()
 
-const uint32_t c_maxBillboards = 4096;
+// Most quads addressable with 16-bit indices.
+const uint32_t c_maxBillboards = 16384;
 
 const render::Handle s_handleBillboardAlbedo(L"Billboard_Albedo");
 const render::Handle s_handleBillboardNormals(L"Billboard_Normals");
@@ -90,9 +91,6 @@ void BillboardComponentRenderer::setup(
 	uint32_t quadCount = 0;
 	for (Object* renderable : renderables)
 	{
-		if (quadCount >= c_maxBillboards)
-			break;
-
 		const BillboardComponent* billboardComponent = static_cast< const BillboardComponent* >(renderable);
 
 		const render::Shader* shader = billboardComponent->getShader();
@@ -101,54 +99,62 @@ void BillboardComponentRenderer::setup(
 		if (shader == nullptr || albedoTexture == nullptr || normalTexture == nullptr)
 			continue;
 
-		const Transform& transform = billboardComponent->getTransform();
-		const Vector4 center = transform * billboardComponent->getOffset().xyz1();
-
-		const Scalar half(billboardComponent->getSize() * 0.5f);
-		if (cullFrustum.inside(view * center, half * Scalar(1.4142f)) == Frustum::Result::Outside)
+		if (cullFrustum.inside(billboardComponent->getWorldBoundingBox().transform(view)) == Frustum::Result::Outside)
 			continue;
 
-		// Orient quad along the atlas view rendered closest to how it is being looked at.
-		const BillboardComponent::View& v = billboardComponent->findView(transform.inverse() * (center - eyePosition).xyz0());
+		const Scalar half(billboardComponent->getSize() * 0.5f);
 
-		const Vector4 right = transform * v.right;
-		const Vector4 up = transform * v.up;
-		const Vector4 normal = -(transform * v.forward);
-
-		const Vector4 corners[] = {
-			center - right * half + up * half,
-			center + right * half + up * half,
-			center + right * half - up * half,
-			center - right * half - up * half
-		};
-		const float texCoords[][2] = {
-			{ v.texCoord.x(), v.texCoord.y() },
-			{ v.texCoord.z(), v.texCoord.y() },
-			{ v.texCoord.z(), v.texCoord.w() },
-			{ v.texCoord.x(), v.texCoord.w() }
-		};
-
-		for (int32_t i = 0; i < 4; ++i)
+		for (const auto& transform : billboardComponent->getTransforms())
 		{
-			writeVector(vertex->position, corners[i]);
-			writeVector(vertex->normal, normal);
-			writeVector(vertex->tangent, right);
-			writeVector(vertex->binormal, up);
-			vertex->texCoord[0] = texCoords[i][0];
-			vertex->texCoord[1] = texCoords[i][1];
-			vertex++;
+			if (quadCount >= c_maxBillboards)
+				break;
+
+			const Vector4 center = transform * billboardComponent->getOffset().xyz1();
+			if (cullFrustum.inside(view * center, half * Scalar(1.4142f)) == Frustum::Result::Outside)
+				continue;
+
+			// Orient quad along the atlas view rendered closest to how it is being looked at.
+			const BillboardComponent::View& v = billboardComponent->findView(transform.inverse() * (center - eyePosition).xyz0());
+
+			const Vector4 right = transform * v.right;
+			const Vector4 up = transform * v.up;
+			const Vector4 normal = -(transform * v.forward);
+
+			const Vector4 corners[] = {
+				center - right * half + up * half,
+				center + right * half + up * half,
+				center + right * half - up * half,
+				center - right * half - up * half
+			};
+			const float texCoords[][2] = {
+				{ v.texCoord.x(), v.texCoord.y() },
+				{ v.texCoord.z(), v.texCoord.y() },
+				{ v.texCoord.z(), v.texCoord.w() },
+				{ v.texCoord.x(), v.texCoord.w() }
+			};
+
+			for (int32_t i = 0; i < 4; ++i)
+			{
+				writeVector(vertex->position, corners[i]);
+				writeVector(vertex->normal, normal);
+				writeVector(vertex->tangent, right);
+				writeVector(vertex->binormal, up);
+				vertex->texCoord[0] = texCoords[i][0];
+				vertex->texCoord[1] = texCoords[i][1];
+				vertex++;
+			}
+
+			// Extend open batch when drawn with same shader and atlas.
+			if (
+				viewState.batches.empty() ||
+				viewState.batches.back().shader != shader ||
+				viewState.batches.back().albedoTexture != albedoTexture ||
+				viewState.batches.back().normalTexture != normalTexture)
+				viewState.batches.push_back({ shader, albedoTexture, normalTexture, quadCount * 6, 0 });
+
+			viewState.batches.back().count += 2;
+			quadCount++;
 		}
-
-		// Extend open batch when drawn with same shader and atlas.
-		if (
-			viewState.batches.empty() ||
-			viewState.batches.back().shader != shader ||
-			viewState.batches.back().albedoTexture != albedoTexture ||
-			viewState.batches.back().normalTexture != normalTexture)
-			viewState.batches.push_back({ shader, albedoTexture, normalTexture, quadCount * 6, 0 });
-
-		viewState.batches.back().count += 2;
-		quadCount++;
 	}
 
 	m_vertexBuffer->unlock();

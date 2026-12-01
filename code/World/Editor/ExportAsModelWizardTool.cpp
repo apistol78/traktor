@@ -19,7 +19,7 @@
 #include "Model/ModelFormat.h"
 #include "Model/Operations/MergeModel.h"
 #include "Ui/FileDialog.h"
-#include "World/Editor/IEntityReplicator.h"
+#include "World/Editor/EntityReplicatorCache.h"
 #include "World/Editor/Traverser.h"
 #include "World/EntityData.h"
 #include "World/IEntityComponentData.h"
@@ -74,16 +74,9 @@ T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.world.ExportAsModelWizardTool", 0, Expo
 bool ExportAsModelWizardTool::create(const PropertyGroup* settings)
 {
 	editor::PipelineSettings pipelineSettings(settings);
-	for (const auto& entityReplicatorType : type_of< world::IEntityReplicator >().findAllOf(false))
-	{
-		Ref< world::IEntityReplicator > entityReplicator = mandatory_non_null_type_cast< world::IEntityReplicator* >(entityReplicatorType->createInstance());
-		if (!entityReplicator->create(&pipelineSettings))
-			return false;
-
-		auto supportedTypes = entityReplicator->getSupportedTypes();
-		for (auto supportedType : supportedTypes)
-			m_entityReplicators[supportedType] = entityReplicator;
-	}
+	m_entityReplicatorCache = new EntityReplicatorCache();
+	if (!m_entityReplicatorCache->create(&pipelineSettings))
+		return false;
 	return true;
 }
 
@@ -121,10 +114,10 @@ bool ExportAsModelWizardTool::launch(ui::Widget* parent, editor::IEditor* editor
 
 	// First include the selected entity data.
 	{
-		Ref< model::Model > model;
+		Ref< const model::Model > model;
 		for (auto componentData : sourceData->getComponents())
 		{
-			const world::IEntityReplicator* entityReplicator = m_entityReplicators[&type_of(componentData)];
+			const world::IEntityReplicator* entityReplicator = m_entityReplicatorCache->getReplicator(type_of(componentData));
 			if (entityReplicator)
 			{
 				if ((model = entityReplicator->createModel(&pipelineCommon, sourceData, componentData, IEntityReplicator::Usage::Visual, IEntityReplicator::Flags::Default)) != nullptr)
@@ -140,10 +133,10 @@ bool ExportAsModelWizardTool::launch(ui::Widget* parent, editor::IEditor* editor
 
 	// Traverse all child entity data.
 	Traverser::visit(sourceData, [&](const EntityData* entityData) -> Traverser::Result {
-		Ref< model::Model > model;
+		Ref< const model::Model > model;
 		for (auto componentData : entityData->getComponents())
 		{
-			const world::IEntityReplicator* entityReplicator = m_entityReplicators[&type_of(componentData)];
+			const world::IEntityReplicator* entityReplicator = m_entityReplicatorCache->getReplicator(type_of(componentData));
 			if (entityReplicator)
 			{
 				if ((model = entityReplicator->createModel(&pipelineCommon, entityData, componentData, IEntityReplicator::Usage::Visual, IEntityReplicator::Flags::Default)) != nullptr)

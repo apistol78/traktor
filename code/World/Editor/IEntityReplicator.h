@@ -109,7 +109,7 @@ public:
 	 * \param flags Flags to skip materials etc.
 	 * \return Model replica of entity or component.
 	 */
-	virtual Ref< model::Model > createModel(
+	virtual Ref< const model::Model > createModel(
 		editor::IPipelineCommon* pipelineCommon,
 		const world::EntityData* entityData,
 		const world::IEntityComponentData* componentData,

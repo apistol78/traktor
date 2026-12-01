@@ -34,7 +34,7 @@ public:
 		const world::EntityData* entityData,
 		const world::IEntityComponentData* componentData) const override final;
 
-	virtual Ref< model::Model > createModel(
+	virtual Ref< const model::Model > createModel(
 		editor::IPipelineCommon* pipelineCommon,
 		const world::EntityData* entityData,
 		const world::IEntityComponentData* componentData,
@@ -45,12 +45,12 @@ private:
 	std::wstring m_assetPath;
 	std::wstring m_modelCachePath;
 
-	Ref< model::Model > createVisualModel(
+	Ref< const model::Model > createVisualModel(
 		editor::IPipelineCommon* pipelineCommon,
 		const world::EntityData* entityData,
 		const world::IEntityComponentData* componentData) const;
 
-	Ref< model::Model > createCollisionModel(
+	Ref< const model::Model > createCollisionModel(
 		editor::IPipelineCommon* pipelineCommon,
 		const world::EntityData* entityData,
 		const world::IEntityComponentData* componentData) const;

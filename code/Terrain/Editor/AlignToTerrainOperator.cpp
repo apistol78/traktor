@@ -24,15 +24,15 @@
 #include "Editor/IPipelineSettings.h"
 #include "Heightfield/Editor/HeightfieldAsset.h"
 #include "Heightfield/Editor/HeightfieldAssetLayer.h"
+#include "Heightfield/Editor/TileStorage.h"
 #include "Heightfield/Heightfield.h"
 #include "Model/Model.h"
 #include "Scene/Editor/SceneAsset.h"
 #include "Terrain/Editor/AlignToTerrainOperationData.h"
 #include "Terrain/Editor/TerrainAsset.h"
-#include "Terrain/Editor/TerrainEditData.h"
 #include "Terrain/TerrainComponent.h"
 #include "Terrain/TerrainComponentData.h"
-#include "World/Editor/IEntityReplicator.h"
+#include "World/Editor/EntityReplicatorCache.h"
 #include "World/Editor/Traverser.h"
 #include "World/Entity.h"
 #include "World/Entity/ExternalEntityData.h"
@@ -105,11 +105,22 @@ int32_t footprintSampleCount(float extent, float cellSize)
 	return clamp((int32_t)(extent / cellSize) + 2, 2, c_maxFootprintSamples);
 }
 
-//! Terrain height, and optionally normal, from loaded tile of instantiated terrain or else from terrain data.
-float sampleTerrain(const TerrainComponent* terrainComponent, TerrainEditData* terrainData, float worldX, float worldZ, Vector4* outNormal)
+/*! Merged tiles of source heightfield, each read when first sampled. */
+struct TerrainTiles
 {
-	const Vector4& worldExtent = terrainData->getWorldExtent();
-	const int32_t tileCount = terrainData->getTileCount();
+	const hf::TileStorage* storage = nullptr;
+	Vector4 worldExtent = Vector4::zero();
+	int32_t size = 0;
+	int32_t tileCount = 1;
+	bool tiled = false;
+	AlignedVector< Ref< hf::Heightfield > > tiles;
+};
+
+//! Terrain height, and optionally normal, from loaded tile of instantiated terrain or else from source tile.
+float sampleTerrain(const TerrainComponent* terrainComponent, TerrainTiles& terrainTiles, float worldX, float worldZ, Vector4* outNormal)
+{
+	const Vector4& worldExtent = terrainTiles.worldExtent;
+	const int32_t tileCount = terrainTiles.tileCount;
 	const int32_t tileX = clamp((int32_t)((worldX / worldExtent.x() + 0.5f) * tileCount), 0, tileCount - 1);
 	const int32_t tileZ = clamp((int32_t)((worldZ / worldExtent.z() + 0.5f) * tileCount), 0, tileCount - 1);
 
@@ -117,23 +128,25 @@ float sampleTerrain(const TerrainComponent* terrainComponent, TerrainEditData* t
 	if (terrainComponent && terrainComponent->getTileCount() == tileCount * tileCount)
 		heightfield = terrainComponent->getTileHeightfield(tileX + tileZ * tileCount);
 
-	float gridX, gridZ;
-	if (heightfield)
+	// Source tiles include a border so samples at tile edges are complete.
+	if (!heightfield)
 	{
-		if (outNormal)
-		{
-			heightfield->worldToGrid(worldX, worldZ, gridX, gridZ);
-			*outNormal = heightfield->normalAt(gridX, gridZ);
-		}
-		return heightfield->getWorldHeight(worldX, worldZ);
+		Ref< hf::Heightfield >& tile = terrainTiles.tiles[tileX + tileZ * tileCount];
+		if (!tile)
+			tile = terrainTiles.tiled ? terrainTiles.storage->readHeightfieldTile(worldExtent, tileX, tileZ, 1) : terrainTiles.storage->readHeightfield(worldExtent);
+		heightfield = tile;
 	}
+
+	if (!heightfield)
+		return 0.0f;
 
 	if (outNormal)
 	{
-		terrainData->worldToGrid(worldX, worldZ, gridX, gridZ);
-		*outNormal = terrainData->normalAt(gridX, gridZ, true);
+		float gridX, gridZ;
+		heightfield->worldToGrid(worldX, worldZ, gridX, gridZ);
+		*outNormal = heightfield->normalAt(gridX, gridZ);
 	}
-	return terrainData->getWorldHeight(worldX, worldZ, true);
+	return heightfield->getWorldHeight(worldX, worldZ);
 }
 
 /*! Sample terrain below entity's projected footprint, relative to entity origin, at no coarser resolution than terrain.
@@ -141,7 +154,7 @@ float sampleTerrain(const TerrainComponent* terrainComponent, TerrainEditData* t
  */
 int32_t sampleFootprint(
 	const TerrainComponent* terrainComponent,
-	TerrainEditData* terrainData,
+	TerrainTiles& terrainTiles,
 	float worldX,
 	float worldZ,
 	const Vector4& footprintMin,
@@ -149,7 +162,7 @@ int32_t sampleFootprint(
 	Vector4* outPositions,
 	Vector4* outNormals)
 {
-	const float cellSize = terrainData->getWorldExtent().x() / (float)terrainData->getSize();
+	const float cellSize = terrainTiles.worldExtent.x() / (float)terrainTiles.size;
 	const float extentX = footprintMax.x() - footprintMin.x();
 	const float extentZ = footprintMax.z() - footprintMin.z();
 
@@ -169,7 +182,7 @@ int32_t sampleFootprint(
 
 			outPositions[count] = Vector4(
 				worldSampleX,
-				sampleTerrain(terrainComponent, terrainData, worldSampleX, worldSampleZ, outNormals ? &outNormals[count] : nullptr),
+				sampleTerrain(terrainComponent, terrainTiles, worldSampleX, worldSampleZ, outNormals ? &outNormals[count] : nullptr),
 				worldSampleZ,
 				1.0f);
 
@@ -263,15 +276,9 @@ bool AlignToTerrainOperator::create(const editor::IPipelineSettings* settings)
 	m_heightfieldCachePath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.HeightfieldCache.Path", L"");
 
 	// Create entity replicators; used to measure entity footprints.
-	for (const auto& entityReplicatorType : type_of< world::IEntityReplicator >().findAllOf(false))
-	{
-		Ref< world::IEntityReplicator > entityReplicator = mandatory_non_null_type_cast< world::IEntityReplicator* >(entityReplicatorType->createInstance());
-		if (!entityReplicator->create(settings))
-			return false;
-
-		for (auto supportedType : entityReplicator->getSupportedTypes())
-			m_entityReplicators[supportedType] = entityReplicator;
-	}
+	m_entityReplicatorCache = new world::EntityReplicatorCache();
+	if (!m_entityReplicatorCache->create(settings))
+		return false;
 
 	return true;
 }
@@ -334,11 +341,11 @@ void AlignToTerrainOperator::gatherGeometry(
 		if (!componentData || is_a< TerrainComponentData >(componentData))
 			continue;
 
-		const auto it = m_entityReplicators.find(&type_of(componentData));
-		if (it == m_entityReplicators.end())
+		const world::IEntityReplicator* entityReplicator = m_entityReplicatorCache->getReplicator(type_of(componentData));
+		if (!entityReplicator)
 			continue;
 
-		const Ref< const model::Model > model = it->second->createModel(
+		const Ref< const model::Model > model = entityReplicator->createModel(
 			pipelineCommon,
 			entityData,
 			componentData,
@@ -441,9 +448,16 @@ bool AlignToTerrainOperator::transform(
 	if (!heightfieldAsset)
 		return true;
 
-	// Tiles of terrain data are read when first sampled; data is never edited, thus without edit layer.
-	Ref< TerrainEditData > terrainData = new TerrainEditData();
-	if (!terrainData->create(heightfieldInstance, heightfieldAsset, -1, m_heightfieldCachePath))
+	// Tiles are read through cache of decoded tiles which is shared by all storages.
+	const hf::TileStorage storage(heightfieldInstance, heightfieldAsset, m_heightfieldCachePath);
+	TerrainTiles terrainTiles;
+	terrainTiles.storage = &storage;
+	terrainTiles.worldExtent = heightfieldAsset->getWorldExtent();
+	terrainTiles.size = storage.readSize();
+	terrainTiles.tileCount = std::max(heightfieldAsset->getTileCount(), 1);
+	terrainTiles.tiled = (heightfieldAsset->getTileCount() > 0);
+	terrainTiles.tiles.resize(terrainTiles.tileCount * terrainTiles.tileCount);
+	if (terrainTiles.size <= 0)
 		return true;
 
 	// Loaded tiles of instantiated terrain are used if available, avoid reading them from database.
@@ -509,7 +523,7 @@ bool AlignToTerrainOperator::transform(
 
 				const int32_t count = sampleFootprint(
 					terrainComponent,
-					terrainData,
+					terrainTiles,
 					worldX,
 					worldZ,
 					footprintMin,
@@ -541,7 +555,7 @@ bool AlignToTerrainOperator::transform(
 
 			const int32_t count = sampleFootprint(
 				terrainComponent,
-				terrainData,
+				terrainTiles,
 				worldX,
 				worldZ,
 				footprintMin,

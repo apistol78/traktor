@@ -63,7 +63,7 @@ TypeInfoSet PhysicsEntityReplicator::getSupportedTypes() const
 }
 
 RefArray< const world::IEntityComponentData > PhysicsEntityReplicator::getDependentComponents(
-	const world::EntityData* entityData,
+	const world::EntityData* /*entityData*/,
 	const world::IEntityComponentData* componentData) const
 {
 	RefArray< const world::IEntityComponentData > dependentComponentData;
@@ -71,9 +71,9 @@ RefArray< const world::IEntityComponentData > PhysicsEntityReplicator::getDepend
 	return dependentComponentData;
 }
 
-Ref< model::Model > PhysicsEntityReplicator::createModel(
+Ref< const model::Model > PhysicsEntityReplicator::createModel(
 	editor::IPipelineCommon* pipelineCommon,
-	const world::EntityData* entityData,
+	const world::EntityData* /*entityData*/,
 	const world::IEntityComponentData* componentData,
 	Usage usage,
 	uint32_t flags) const

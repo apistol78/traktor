@@ -234,7 +234,8 @@ Ref< IEntityComponent > WorldEntityFactory::createEntityComponent(const IEntityB
 			billboardComponentData->getElevationFrom(),
 			billboardComponentData->getElevationTo(),
 			billboardComponentData->getSize(),
-			billboardComponentData->getOffset());
+			billboardComponentData->getOffset(),
+			billboardComponentData->getInstances());
 	}
 
 	if (auto cameraComponentData = dynamic_type_cast< const CameraComponentData* >(&entityComponentData))

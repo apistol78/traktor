@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -11,7 +11,6 @@
 #include <string>
 #include "Core/Ref.h"
 #include "Core/RefArray.h"
-#include "Core/Containers/SmallMap.h"
 #include "Scene/Editor/ISceneOperator.h"
 
 // import/export mechanism.
@@ -25,7 +24,7 @@
 namespace traktor::world
 {
 
-class IEntityReplicator;
+class EntityReplicatorCache;
 
 }
 
@@ -78,7 +77,7 @@ private:
 	bool m_asynchronous = false;
 	bool m_traceIrradianceGrid = false;
 	bool m_traceCameras = false;
-	SmallMap< const TypeInfo*, Ref< const world::IEntityReplicator > > m_entityReplicators;
+	Ref< world::EntityReplicatorCache > m_entityReplicatorCache;
 };
 
 }

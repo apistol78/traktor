@@ -80,7 +80,7 @@
 #include "Shape/Editor/Bake/TracerProcessor.h"
 #include "Shape/Editor/Bake/TracerTask.h"
 #include "Weather/Sky/SkyComponentData.h"
-#include "World/Editor/IEntityReplicator.h"
+#include "World/Editor/EntityReplicatorCache.h"
 #include "World/Editor/ResolveExternal.h"
 #include "World/Editor/Traverser.h"
 #include "World/Entity/CameraComponentData.h"
@@ -388,16 +388,9 @@ bool BakeOperator::create(const editor::IPipelineSettings* settings)
 	}
 
 	// Create entity replicators.
-	for (const auto entityReplicatorType : type_of< world::IEntityReplicator >().findAllOf(false))
-	{
-		Ref< world::IEntityReplicator > entityReplicator = mandatory_non_null_type_cast< world::IEntityReplicator* >(entityReplicatorType->createInstance());
-		if (!entityReplicator->create(settings))
-			return false;
-
-		auto supportedTypes = entityReplicator->getSupportedTypes();
-		for (auto supportedType : supportedTypes)
-			m_entityReplicators[supportedType] = entityReplicator;
-	}
+	m_entityReplicatorCache = new world::EntityReplicatorCache();
+	if (!m_entityReplicatorCache->create(settings))
+		return false;
 
 	// In case we're running synchronous mode we create our own tracer processor.
 	if (!m_asynchronous)
@@ -477,7 +470,7 @@ bool BakeOperator::transform(
 			});
 			for (auto componentData : componentDatas)
 			{
-				const world::IEntityReplicator* entityReplicator = m_entityReplicators[&type_of(componentData)];
+				const world::IEntityReplicator* entityReplicator = m_entityReplicatorCache->getReplicator(type_of(componentData));
 				if (!entityReplicator)
 					continue;
 
@@ -541,14 +534,14 @@ bool BakeOperator::build(
 		// between them. The data access cache memoizes the expensive creation but hands
 		// back a freshly deserialized copy per read; a scene placing hundreds of instances
 		// of one prefab would otherwise retain hundreds of copies for the whole bake.
-		SmallMap< Key, Ref< model::Model > > sharedModels;
+		SmallMap< Key, Ref< const model::Model > > sharedModels;
 
-		const auto readSharedModel = [&](const Key& key, const std::function< Ref< model::Model >() >& create) -> Ref< model::Model > {
+		const auto readSharedModel = [&](const Key& key, const std::function< Ref< const model::Model >() >& create) -> Ref< const model::Model > {
 			const auto it = sharedModels.find(key);
 			if (it != sharedModels.end())
 				return it->second;
 
-			Ref< model::Model > model = pipelineBuilder->getDataAccessCache()->read< model::Model >(key, create);
+			Ref< const model::Model > model = pipelineBuilder->getDataAccessCache()->read< const model::Model >(key, create);
 			sharedModels[key] = model;
 			return model;
 		};
@@ -604,7 +597,7 @@ bool BakeOperator::build(
 				const auto& componentDatas = inoutEntityData->getComponents();
 				for (auto componentData : componentDatas)
 				{
-					if (m_entityReplicators.find(&type_of(componentData)) != m_entityReplicators.end())
+					if (m_entityReplicatorCache->getReplicator(type_of(componentData)) != nullptr)
 					{
 						bakeEntityData.push_back(inoutEntityData);
 
@@ -688,7 +681,7 @@ bool BakeOperator::build(
 							componentData) == inoutEntityData->getComponents().end())
 						continue;
 
-					const world::IEntityReplicator* entityReplicator = m_entityReplicators[&type_of(componentData)];
+					const world::IEntityReplicator* entityReplicator = m_entityReplicatorCache->getReplicator(type_of(componentData));
 					if (!entityReplicator)
 						continue;
 
@@ -705,16 +698,17 @@ bool BakeOperator::build(
 					pipelineBuilder->getProfiler()->end();
 
 					// Create models.
-					Ref< model::Model > visualModel = readSharedModel(
+					Ref< const model::Model > visualModel = readSharedModel(
 						Key(0x00000020, 0x00000000, type_of(entityReplicator).getVersion(), modelHash),
 						[&]() -> Ref< model::Model > {
 						pipelineBuilder->getProfiler()->begin(type_of(entityReplicator));
-						Ref< model::Model > model = entityReplicator->createModel(pipelineBuilder, inoutEntityData, componentData, world::IEntityReplicator::Usage::Visual, world::IEntityReplicator::Flags::Default);
+						Ref< const model::Model > immutableModel = entityReplicator->createModel(pipelineBuilder, inoutEntityData, componentData, world::IEntityReplicator::Usage::Visual, world::IEntityReplicator::Flags::Default);
 						pipelineBuilder->getProfiler()->end();
-						if (!model)
+						if (!immutableModel)
 							return nullptr;
 
 						// Prepare model for baking.
+						Ref< model::Model > model = DeepClone(immutableModel).create< model::Model >();
 						model->clear(model::Model::CfJoints);
 						model->apply(model::Triangulate());
 						model->apply(model::CalculateNormals(false));
@@ -779,18 +773,19 @@ bool BakeOperator::build(
 						return model;
 					});
 
-					Ref< model::Model > collisionModel;
+					Ref< const model::Model > collisionModel;
 					if (configuration->getEnableLightmaps())
 						collisionModel = readSharedModel(
 							Key(0x00000030, 0x00000000, type_of(entityReplicator).getVersion(), modelHash),
 							[&]() -> Ref< model::Model > {
 							pipelineBuilder->getProfiler()->begin(type_of(entityReplicator));
-							Ref< model::Model > model = entityReplicator->createModel(pipelineBuilder, inoutEntityData, componentData, world::IEntityReplicator::Usage::Collision, world::IEntityReplicator::Flags::Default);
+							Ref< const model::Model > immutableModel = entityReplicator->createModel(pipelineBuilder, inoutEntityData, componentData, world::IEntityReplicator::Usage::Collision, world::IEntityReplicator::Flags::Default);
 							pipelineBuilder->getProfiler()->end();
-							if (!model)
+							if (!immutableModel)
 								return nullptr;
 
 							// Attach an unique ID for this mesh; since collision model is cached this will get reused automatically.
+							Ref< model::Model > model = DeepClone(immutableModel).create< model::Model >();
 							model->setProperty< PropertyString >(L"ID", Guid::create().format());
 							return model;
 						});

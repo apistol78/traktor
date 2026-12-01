@@ -14,6 +14,8 @@
 #include "Core/Serialization/AttributeUnit.h"
 #include "Core/Serialization/ISerializer.h"
 #include "Core/Serialization/Member.h"
+#include "Core/Serialization/MemberAlignedVector.h"
+#include "Core/Serialization/MemberComposite.h"
 #include "Render/ITexture.h"
 #include "Render/Shader.h"
 #include "Resource/Member.h"
@@ -21,7 +23,7 @@
 namespace traktor::world
 {
 
-T_IMPLEMENT_RTTI_EDIT_CLASS(L"traktor.world.BillboardComponentData", 0, BillboardComponentData, IEntityComponentData)
+T_IMPLEMENT_RTTI_EDIT_CLASS(L"traktor.world.BillboardComponentData", 1, BillboardComponentData, IEntityComponentData)
 
 BillboardComponentData::BillboardComponentData(
 	const resource::Id< render::Shader >& shader,
@@ -32,7 +34,8 @@ BillboardComponentData::BillboardComponentData(
 	float elevationFrom,
 	float elevationTo,
 	float size,
-	const Vector4& offset)
+	const Vector4& offset,
+	const AlignedVector< Transform >& instances)
 	: m_shader(shader)
 	, m_albedoTexture(albedoTexture)
 	, m_normalTexture(normalTexture)
@@ -42,6 +45,7 @@ BillboardComponentData::BillboardComponentData(
 	, m_elevationTo(elevationTo)
 	, m_size(size)
 	, m_offset(offset)
+	, m_instances(instances)
 {
 }
 
@@ -65,6 +69,9 @@ void BillboardComponentData::serialize(ISerializer& s)
 	s >> Member< float >(L"elevationTo", m_elevationTo, AttributeRange(-HALF_PI, HALF_PI) | AttributeUnit(UnitType::Radians));
 	s >> Member< float >(L"size", m_size, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
 	s >> Member< Vector4 >(L"offset", m_offset, AttributePoint());
+
+	if (s.getVersion< BillboardComponentData >() >= 1)
+		s >> MemberAlignedVector< Transform, MemberComposite< Transform > >(L"instances", m_instances);
 }
 
 }

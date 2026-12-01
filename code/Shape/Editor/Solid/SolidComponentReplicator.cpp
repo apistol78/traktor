@@ -71,7 +71,7 @@ TypeInfoSet SolidComponentReplicator::getSupportedTypes() const
 }
 
 RefArray< const world::IEntityComponentData > SolidComponentReplicator::getDependentComponents(
-	const world::EntityData* entityData,
+	const world::EntityData* /*entityData*/,
 	const world::IEntityComponentData* componentData) const
 {
 	RefArray< const world::IEntityComponentData > dependentComponentData;
@@ -79,7 +79,7 @@ RefArray< const world::IEntityComponentData > SolidComponentReplicator::getDepen
 	return dependentComponentData;
 }
 
-Ref< model::Model > SolidComponentReplicator::createModel(
+Ref< const model::Model > SolidComponentReplicator::createModel(
 	editor::IPipelineCommon* pipelineCommon,
 	const world::EntityData* entityData,
 	const world::IEntityComponentData* componentData,

@@ -42,7 +42,7 @@ public:
 		const world::EntityData* entityData,
 		const world::IEntityComponentData* componentData) const override final;
 
-	virtual Ref< model::Model > createModel(
+	virtual Ref< const model::Model > createModel(
 		editor::IPipelineCommon* pipelineCommon,
 		const world::EntityData* entityData,
 		const world::IEntityComponentData* componentData,

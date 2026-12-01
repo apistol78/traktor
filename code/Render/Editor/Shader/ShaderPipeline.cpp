@@ -719,13 +719,13 @@ bool ShaderPipeline::buildOutput(
 				// memorize shader compilation.
 				const uint32_t hash = ShaderGraphHash(false, false).calculate(programGraph) + pipelineBuilder->calculateInclusiveHash(module);
 
-				Ref< ProgramResource > programResource = pipelineBuilder->getDataAccessCache()->read< ProgramResource >(
+				Ref< const ProgramResource > programResource = pipelineBuilder->getDataAccessCache()->read< const ProgramResource >(
 					Key(0x00000000, 0x00000000, dependency->pipelineHash, hash),
 					[&]() {
 					pipelineBuilder->getProfiler()->begin(type_of(programCompiler));
 
 					std::list< IProgramCompiler::Error > jobErrors;
-					Ref< ProgramResource > programResource = programCompiler->compile(
+					Ref< const ProgramResource > programResource = programCompiler->compile(
 						programGraph,
 						module,
 						m_compilerSettings,

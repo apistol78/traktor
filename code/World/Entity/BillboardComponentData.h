@@ -8,7 +8,8 @@
  */
 #pragma once
 
-#include "Core/Math/Vector4.h"
+#include "Core/Containers/AlignedVector.h"
+#include "Core/Math/Transform.h"
 #include "Resource/Id.h"
 #include "World/IEntityComponentData.h"
 
@@ -53,7 +54,8 @@ public:
 		float elevationFrom,
 		float elevationTo,
 		float size,
-		const Vector4& offset);
+		const Vector4& offset,
+		const AlignedVector< Transform >& instances);
 
 	virtual int32_t getOrdinal() const override final;
 
@@ -78,6 +80,8 @@ public:
 	float getSize() const { return m_size; }
 
 	const Vector4& getOffset() const { return m_offset; }
+
+	const AlignedVector< Transform >& getInstances() const { return m_instances; }
 
 private:
 	/*! Shader used to draw the quad; atlas textures are bound as "Billboard_Albedo" and "Billboard_Normals". */
@@ -106,6 +110,9 @@ private:
 
 	/*! Centre of the quad in the entity's own space. */
 	Vector4 m_offset = Vector4::zero();
+
+	/*! Placements of a quad each, in the entity's own space; a single quad at origin if empty. */
+	AlignedVector< Transform > m_instances;
 };
 
 }

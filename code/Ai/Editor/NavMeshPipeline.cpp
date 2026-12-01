@@ -42,7 +42,7 @@
 #include "Terrain/Editor/TerrainAsset.h"
 #include "Terrain/OceanComponentData.h"
 #include "Terrain/TerrainComponentData.h"
-#include "World/Editor/IEntityReplicator.h"
+#include "World/Editor/EntityReplicatorCache.h"
 #include "World/Editor/ResolveExternal.h"
 #include "World/Editor/Traverser.h"
 #include "World/Entity/ExternalEntityData.h"
@@ -474,14 +474,11 @@ void writeModifiers(Writer& w, const rcConfig& cfg, const AlignedVector< NavMesh
 	}
 }
 
-//! Hash of geometry an entity contribute.
-uint32_t hashEntityModel(const world::EntityData* entityData, const model::Model* model)
+//! Hash of geometry of model.
+uint32_t hashModel(const model::Model* model)
 {
 	Murmur3 hash;
 	hash.begin();
-
-	const Transform& transform = entityData->getTransform();
-	hash.feedBuffer(&transform, sizeof(transform));
 
 	const bool walkable = model->getProperty< bool >(L"Navigation.Walkable", true);
 	hash.feedBuffer(&walkable, sizeof(walkable));
@@ -500,24 +497,43 @@ uint32_t hashEntityModel(const world::EntityData* entityData, const model::Model
 	return hash.get();
 }
 
+//! Hash of geometry an entity contribute.
+uint32_t hashEntityModel(const world::EntityData* entityData, uint32_t modelHash)
+{
+	Murmur3 hash;
+	hash.begin();
+
+	const Transform& transform = entityData->getTransform();
+	hash.feedBuffer(&transform, sizeof(transform));
+	hash.feedBuffer(&modelHash, sizeof(modelHash));
+
+	hash.end();
+	return hash.get();
+}
+
 //! True if bounds overlap in X and Z.
 bool overlapXZ(const Aabb3& a, const Aabb3& b)
 {
 	return a.mn.x() < b.mx.x() && a.mx.x() > b.mn.x() && a.mn.z() < b.mx.z() && a.mx.z() > b.mn.z();
 }
 
-//! Gather geometry and settings from source scene; only entities in filter are replicated if filter is given.
+//! Gather geometry and settings from source scene; only entities in filter are replicated if filter is given, none without replicator cache.
 bool gatherSource(
 	editor::IPipelineBuilder* pipelineBuilder,
-	const SmallMap< const TypeInfo*, Ref< const world::IEntityReplicator > >& entityReplicators,
+	world::EntityReplicatorCache* entityReplicatorCache,
 	const ISerializable* sourceData,
 	const SmallSet< Guid >* entityFilter,
 	bool hashEntities,
 	NavMeshSource& outSource)
 {
-	Semaphore lock;
-	RefArray< Job > jobs;
-	bool failed = false;
+	struct Triangulated
+	{
+		Ref< const model::Model > source;
+		Ref< model::Model > model;
+		uint32_t hash = 0;
+	};
+
+	AlignedVector< const world::EntityData* > entities;
 
 	world::Traverser::visit(sourceData, [&](const world::EntityData* entityData) -> world::Traverser::Result {
 		// Dynamic layers do not get included in nav.
@@ -545,54 +561,59 @@ bool gatherSource(
 			return world::Traverser::Result::Continue;
 		}
 
-		if (entityFilter && entityFilter->find(entityData->getId()) == entityFilter->end())
+		if (!entityReplicatorCache || (entityFilter && entityFilter->find(entityData->getId()) == entityFilter->end()))
 			return world::Traverser::Result::Continue;
 
-		Ref< Job > job = JobManager::getInstance().add([&, entityData]() {
-			Ref< model::Model > model;
-			for (auto componentData : entityData->getComponents())
-			{
-				// Find model synthesizer which can generate from current component.
-				const auto it = entityReplicators.find(&type_of(componentData));
-				if (it == entityReplicators.end())
-					continue;
-				if ((model = it->second->createModel(pipelineBuilder, entityData, componentData, world::IEntityReplicator::Usage::Collision, world::IEntityReplicator::Flags::SkipMaterials)) != nullptr)
-					break;
-			}
-			if (!model)
-				return;
-
-			model->apply(model::Triangulate());
-			const uint32_t hash = hashEntities ? hashEntityModel(entityData, model) : 0;
-
-			T_ANONYMOUS_VAR(Acquire< Semaphore >)(lock);
-			outSource.models.push_back(NavMeshSourceModel(model, entityData->getTransform(), entityData->getId()));
-			if (hashEntities)
-				outSource.entityHashes[entityData->getId()] += hash;
-		});
-		if (!job)
-		{
-			failed = true;
-			return world::Traverser::Result::Failed;
-		}
-
-		jobs.push_back(job);
+		entities.push_back(entityData);
 		return world::Traverser::Result::Continue;
 	});
 
-	while (!jobs.empty())
+	// Models of entities are created in parallel; entities with identical components share model.
+	AlignedVector< Ref< const model::Model > > entityModels(entities.size());
+	AlignedVector< Job::task_t > tasks;
+	for (int32_t i = 0; i < (int32_t)entities.size(); ++i)
+		tasks.push_back([&, i]() {
+			for (auto componentData : entities[i]->getComponents())
+				if ((entityModels[i] = entityReplicatorCache->createModel(pipelineBuilder, entities[i], componentData, world::IEntityReplicator::Usage::Collision, world::IEntityReplicator::Flags::SkipMaterials)) != nullptr)
+					break;
+		});
+	JobManager::getInstance().fork(tasks.c_ptr(), tasks.size());
+
+	// Each shared model is triangulated, and hashed, once.
+	SmallMap< const model::Model*, int32_t > triangulatedIndices;
+	AlignedVector< Triangulated > triangulated;
+	for (const auto& entityModel : entityModels)
+		if (entityModel && triangulatedIndices.insert(entityModel, (int32_t)triangulated.size()))
+			triangulated.push_back().source = entityModel;
+
+	tasks.resize(0);
+	for (int32_t i = 0; i < (int32_t)triangulated.size(); ++i)
+		tasks.push_back([&, i]() {
+			Triangulated& t = triangulated[i];
+			t.model = DeepClone(t.source).create< model::Model >();
+			t.model->apply(model::Triangulate());
+			t.hash = hashEntities ? hashModel(t.model) : 0;
+		});
+	JobManager::getInstance().fork(tasks.c_ptr(), tasks.size());
+
+	for (int32_t i = 0; i < (int32_t)entities.size(); ++i)
 	{
-		jobs.back()->wait();
-		jobs.pop_back();
+		if (!entityModels[i])
+			continue;
+
+		const Triangulated& t = triangulated[triangulatedIndices[entityModels[i]]];
+		outSource.models.push_back(NavMeshSourceModel(t.model, entities[i]->getTransform(), entities[i]->getId()));
+		if (hashEntities)
+			outSource.entityHashes[entities[i]->getId()] += hashEntityModel(entities[i], t.hash);
 	}
 
-	return !failed;
+	return true;
 }
 
 //! Modifiers are gathered from dynamic layers as well since their owners are often dynamic.
 void collectModifiers(
 	editor::IPipelineBuilder* pipelineBuilder,
-	const SmallMap< const TypeInfo*, Ref< const world::IEntityReplicator > >& entityReplicators,
+	world::EntityReplicatorCache* entityReplicatorCache,
 	const ISerializable* sourceData,
 	float agentClimb,
 	AlignedVector< NavMeshModifier >& outModifiers)
@@ -624,13 +645,9 @@ void collectModifiers(
 		{
 			for (auto componentData : boundsEntity->getComponents())
 			{
-				const auto it = entityReplicators.find(&type_of(componentData));
-				if (it == entityReplicators.end())
-					continue;
-
-				Ref< model::Model > model = it->second->createModel(pipelineBuilder, boundsEntity, componentData, world::IEntityReplicator::Usage::Collision, world::IEntityReplicator::Flags::SkipMaterials);
+				Ref< const model::Model > model = entityReplicatorCache->createModel(pipelineBuilder, boundsEntity, componentData, world::IEntityReplicator::Usage::Collision, world::IEntityReplicator::Flags::SkipMaterials);
 				if (!model)
-					model = it->second->createModel(pipelineBuilder, boundsEntity, componentData, world::IEntityReplicator::Usage::Visual, world::IEntityReplicator::Flags::SkipMaterials);
+					model = entityReplicatorCache->createModel(pipelineBuilder, boundsEntity, componentData, world::IEntityReplicator::Usage::Visual, world::IEntityReplicator::Flags::SkipMaterials);
 				if (model)
 					bounds.contain(model->getBoundingBox().transform(boundsEntity->getTransform()));
 			}
@@ -847,19 +864,8 @@ bool NavMeshPipeline::create(const editor::IPipelineSettings* settings, db::Data
 	m_editor = settings->getPropertyIncludeHash< bool >(L"Pipeline.TargetEditor", false);
 	m_build = settings->getPropertyIncludeHash< bool >(L"NavMeshPipeline.Build", true);
 
-	// Create entity replicators.
-	for (const auto& entityReplicatorType : type_of< world::IEntityReplicator >().findAllOf(false))
-	{
-		Ref< world::IEntityReplicator > entityReplicator = mandatory_non_null_type_cast< world::IEntityReplicator* >(entityReplicatorType->createInstance());
-		if (!entityReplicator->create(settings))
-			return false;
-
-		auto supportedTypes = entityReplicator->getSupportedTypes();
-		for (auto supportedType : supportedTypes)
-			m_entityReplicators[supportedType] = entityReplicator;
-	}
-
-	return true;
+	m_entityReplicatorCache = new world::EntityReplicatorCache();
+	return m_entityReplicatorCache->create(settings);
 }
 
 TypeInfoSet NavMeshPipeline::getAssetTypes() const
@@ -992,10 +998,8 @@ bool NavMeshPipeline::calculateChunkGrid(editor::IPipelineBuilder* pipelineBuild
 	}
 
 	// Only terrains and navigation volume decide grid, no entity is replicated.
-	const SmallMap< const TypeInfo*, Ref< const world::IEntityReplicator > > noReplicators;
-	const SmallSet< Guid > noEntities;
 	NavMeshSource source;
-	if (!gatherSource(pipelineBuilder, noReplicators, sourceData, &noEntities, false, source))
+	if (!gatherSource(pipelineBuilder, nullptr, sourceData, nullptr, false, source))
 		return false;
 
 	// Terrains in stable order since first terrain decides origin.
@@ -1060,11 +1064,11 @@ bool NavMeshPipeline::buildSingle(editor::IPipelineBuilder* pipelineBuilder, con
 		return false;
 
 	NavMeshSource source;
-	if (!gatherSource(pipelineBuilder, m_entityReplicators, sourceData, nullptr, false, source))
+	if (!gatherSource(pipelineBuilder, m_entityReplicatorCache, sourceData, nullptr, false, source))
 		return false;
 
 	AlignedVector< NavMeshModifier > modifiers;
-	collectModifiers(pipelineBuilder, m_entityReplicators, sourceData, asset->m_agentClimb, modifiers);
+	collectModifiers(pipelineBuilder, m_entityReplicatorCache, sourceData, asset->m_agentClimb, modifiers);
 
 	for (const auto& terrain : source.terrains)
 	{
@@ -1240,11 +1244,11 @@ bool NavMeshPipeline::buildChunked(editor::IPipelineBuilder* pipelineBuilder, co
 		return false;
 
 	NavMeshSource source;
-	if (!gatherSource(pipelineBuilder, m_entityReplicators, sourceData, nullptr, true, source))
+	if (!gatherSource(pipelineBuilder, m_entityReplicatorCache, sourceData, nullptr, true, source))
 		return false;
 
 	AlignedVector< NavMeshModifier > modifiers;
-	collectModifiers(pipelineBuilder, m_entityReplicators, sourceData, asset->m_agentClimb, modifiers);
+	collectModifiers(pipelineBuilder, m_entityReplicatorCache, sourceData, asset->m_agentClimb, modifiers);
 
 	rcConfig cfg;
 	setupConfig(asset, cfg);
@@ -1418,7 +1422,7 @@ bool NavMeshPipeline::buildChunk(editor::IPipelineBuilder* pipelineBuilder, cons
 		entityFilter.insert(entityId);
 
 	NavMeshSource source;
-	if (!gatherSource(pipelineBuilder, m_entityReplicators, sourceData, &entityFilter, false, source))
+	if (!gatherSource(pipelineBuilder, m_entityReplicatorCache, sourceData, &entityFilter, false, source))
 		return false;
 
 	rcConfig cfg;

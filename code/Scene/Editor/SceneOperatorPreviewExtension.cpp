@@ -9,25 +9,43 @@
 #include "Scene/Editor/SceneOperatorPreviewExtension.h"
 
 #include "Core/Containers/SmallMap.h"
+#include "Core/Containers/SmallSet.h"
 #include "Core/Log/Log.h"
 #include "Core/Math/Transform.h"
+#include "Core/Misc/ObjectStore.h"
 #include "Core/Serialization/DeepClone.h"
 #include "Core/Serialization/DeepHash.h"
 #include "Core/Settings/PropertyGroup.h"
 #include "Database/Database.h"
 #include "Editor/IEditor.h"
 #include "Editor/Pipeline/PipelineSettings.h"
+#include "Physics/PhysicsManager.h"
+#include "Render/IRenderSystem.h"
+#include "Resource/IResourceManager.h"
+#include "Scene/Editor/Camera.h"
 #include "Scene/Editor/EntityAdapter.h"
+#include "Scene/Editor/EntityStreamingOperationData.h"
 #include "Scene/Editor/Events/PostBuildEvent.h"
 #include "Scene/Editor/Events/PostFrameEvent.h"
 #include "Scene/Editor/Events/PostModifyEvent.h"
+#include "Scene/Editor/ISceneEditorPlugin.h"
 #include "Scene/Editor/SceneAsset.h"
 #include "Scene/Editor/SceneEditorContext.h"
 #include "Scene/Editor/SceneOperatorChain.h"
 #include "Scene/Scene.h"
 #include "World/Editor/Traverser.h"
 #include "World/Entity.h"
+#include "World/Entity/EntityStreamingComponent.h"
+#include "World/Entity/EntityStreamingComponentData.h"
+#include "World/Entity/GroupComponentData.h"
+#include "World/EntityBuilder.h"
 #include "World/EntityData.h"
+#include "World/EntityFactory.h"
+#include "World/IEntityFactory.h"
+#include "World/World.h"
+
+#include <algorithm>
+#include <cmath>
 
 namespace traktor::scene
 {
@@ -100,17 +118,22 @@ bool SceneOperatorPreviewExtension::handleCommand(const ui::Command& command)
 
 void SceneOperatorPreviewExtension::handleDatabaseEvent(db::Database* database, const Guid& eventId)
 {
+	// Operators might read what changed, thus state is derived again.
 	m_cache.clear();
+	m_pending = true;
+	m_context->enqueueRedraw(nullptr);
 }
 
 void SceneOperatorPreviewExtension::apply()
 {
-	if (!m_chain || m_chain->empty())
-		return;
-
 	SceneAsset* authored = m_context->getSceneAsset();
-	if (!authored || authored->getOperationData().empty())
+	if (!m_chain || m_chain->empty() || !authored || authored->getOperationData().empty())
+	{
+		m_pending = false;
+		m_derived = nullptr;
+		updateStreaming();
 		return;
+	}
 
 	// Defer while the user is modifying entities so movement remains responsive.
 	if (m_context->isModifyInProgress())
@@ -123,7 +146,7 @@ void SceneOperatorPreviewExtension::apply()
 
 	// Running the chain is expensive while hashing the scene is not; keep what it derive per state.
 	const uint32_t hash = DeepHash(authored).get();
-	if (!useCachedTransforms(hash))
+	if (!useCachedState(hash))
 	{
 		Scene* scene = m_context->getScene();
 		EditorTransformContext context(m_context->getSourceDatabase(), scene ? scene->getWorld() : nullptr);
@@ -135,23 +158,45 @@ void SceneOperatorPreviewExtension::apply()
 		if (!m_chain->apply(working, context))
 			return;
 
-		// Collect the resulting transforms by entity id.
+		SmallSet< Guid > authoredIds;
+		for (auto layer : authored->getLayers())
+			world::Traverser::visit(layer, [&](const world::EntityData* entityData) -> world::Traverser::Result {
+				authoredIds.insert(entityData->getId());
+				return world::Traverser::Result::Continue;
+			});
+
+		// Collect the resulting transforms of authored entities by id; entities which only operators create are derived.
+		RefArray< world::EntityData > derived;
 		m_transforms.clear();
 		for (auto layer : working->getLayers())
 			world::Traverser::visit(layer, [&](const world::EntityData* entityData) -> world::Traverser::Result {
 				const Guid& id = entityData->getId();
-				if (id.isNotNull())
+				if (id.isNull())
+					return world::Traverser::Result::Continue;
+
+				if (authoredIds.find(id) != authoredIds.end())
+				{
 					m_transforms[id] = entityData->getTransform();
-				return world::Traverser::Result::Continue;
+					return world::Traverser::Result::Continue;
+				}
+
+				// Groups which operators create, such as layers, only contain derived entities.
+				if (entityData->getComponent< world::GroupComponentData >() != nullptr)
+					return world::Traverser::Result::Continue;
+
+				derived.push_back(const_cast< world::EntityData* >(entityData));
+				return world::Traverser::Result::Skip;
 			});
 
-		cacheTransforms(hash);
+		m_derived = createDerived(authored, derived);
+		cacheState(hash);
 	}
 
 	updateEntities();
+	updateStreaming();
 }
 
-bool SceneOperatorPreviewExtension::useCachedTransforms(uint32_t hash)
+bool SceneOperatorPreviewExtension::useCachedState(uint32_t hash)
 {
 	for (uint32_t i = 0; i < (uint32_t)m_cache.size(); ++i)
 	{
@@ -159,11 +204,12 @@ bool SceneOperatorPreviewExtension::useCachedTransforms(uint32_t hash)
 			continue;
 
 		m_transforms = m_cache[i].transforms;
+		m_derived = m_cache[i].derived;
 
 		// Keep the most recently used state first; the last is dropped as the cache fill up.
 		if (i > 0)
 		{
-			const CachedTransforms cached = m_cache[i];
+			const CachedState cached = m_cache[i];
 			m_cache.erase(m_cache.begin() + i);
 			m_cache.insert(m_cache.begin(), cached);
 		}
@@ -173,15 +219,63 @@ bool SceneOperatorPreviewExtension::useCachedTransforms(uint32_t hash)
 	return false;
 }
 
-void SceneOperatorPreviewExtension::cacheTransforms(uint32_t hash)
+void SceneOperatorPreviewExtension::cacheState(uint32_t hash)
 {
 	while (m_cache.size() >= c_maxCachedStates)
 		m_cache.pop_back();
 
-	CachedTransforms cached;
+	CachedState cached;
 	cached.hash = hash;
 	cached.transforms = m_transforms;
+	cached.derived = m_derived;
 	m_cache.insert(m_cache.begin(), cached);
+}
+
+Ref< world::EntityStreamingComponentData > SceneOperatorPreviewExtension::createDerived(const SceneAsset* sceneAsset, const RefArray< world::EntityData >& entityData) const
+{
+	if (entityData.empty())
+		return nullptr;
+
+	Ref< const EntityStreamingOperationData > operationData = new EntityStreamingOperationData();
+	for (auto op : sceneAsset->getOperationData())
+	{
+		if (auto streamingOperationData = dynamic_type_cast< const EntityStreamingOperationData* >(op))
+		{
+			operationData = streamingOperationData;
+			break;
+		}
+	}
+
+	// Entities sorted by cell; each run of entities in same cell become a cell.
+	const float cellSize = std::max(operationData->getCellSize(), 1.0f);
+	AlignedVector< std::pair< int64_t, uint32_t > > cellEntities;
+	cellEntities.reserve(entityData.size());
+	for (uint32_t i = 0; i < (uint32_t)entityData.size(); ++i)
+	{
+		const Vector4 p = entityData[i]->getTransform().translation();
+		const int32_t cx = (int32_t)std::floor((float)p.x() / cellSize);
+		const int32_t cz = (int32_t)std::floor((float)p.z() / cellSize);
+		cellEntities.push_back({ ((int64_t)cz << 32) | (uint32_t)cx, i });
+	}
+	std::sort(cellEntities.begin(), cellEntities.end());
+
+	AlignedVector< world::EntityStreamingComponentData::Cell > cells;
+	for (size_t i = 0; i < cellEntities.size(); ++i)
+	{
+		if (i == 0 || cellEntities[i].first != cellEntities[i - 1].first)
+			cells.push_back(world::EntityStreamingComponentData::Cell());
+
+		world::EntityData* cellEntityData = entityData[cellEntities[i].second];
+		cells.back().boundingBox.contain(cellEntityData->getTransform().translation());
+		cells.back().entityData.push_back(cellEntityData);
+	}
+
+	// Preview has no stand-ins, thus entities are shown out to distance of stand-ins.
+	Ref< world::EntityStreamingComponentData > data = new world::EntityStreamingComponentData();
+	data->setLoadDistance(std::max(operationData->getLoadDistance(), operationData->getHlodLoadDistance()));
+	data->setUnloadDistance(std::max(operationData->getUnloadDistance(), operationData->getHlodUnloadDistance()));
+	data->setCells(cells);
+	return data;
 }
 
 void SceneOperatorPreviewExtension::updateEntities()
@@ -214,20 +308,73 @@ void SceneOperatorPreviewExtension::updateEntities()
 		m_context->enqueueRedraw(nullptr);
 }
 
+void SceneOperatorPreviewExtension::updateStreaming()
+{
+	Scene* scene = m_context->getScene();
+	world::World* world = scene ? scene->getWorld() : nullptr;
+
+	if (m_streaming && (m_streamed != m_derived || !world))
+	{
+		m_streaming->unload();
+		m_streaming->destroy();
+		m_streaming = nullptr;
+		m_streamed = nullptr;
+		m_context->enqueueRedraw(nullptr);
+	}
+
+	if (!m_derived || !world)
+		return;
+
+	if (!m_streaming)
+	{
+		ObjectStore objectStore;
+		objectStore.set(m_context->getSourceDatabase());
+		objectStore.set(m_context->getPhysicsManager());
+		objectStore.set(m_context->getRenderSystem());
+		objectStore.set(m_context->getResourceManager());
+
+		Ref< world::EntityFactory > entityFactory = new world::EntityFactory(false);
+		for (auto plugin : m_context->getPlugins())
+		{
+			RefArray< world::IEntityFactory > entityFactories;
+			plugin->createEntityFactories(m_context, entityFactories);
+			for (auto factory : entityFactories)
+				if (factory->initialize(objectStore))
+					entityFactory->addFactory(factory);
+		}
+
+		m_streaming = new world::EntityStreamingComponent(new world::EntityBuilder(entityFactory), m_context->getResourceManager(), m_derived);
+		m_streamed = m_derived;
+	}
+
+	// Streamed entities which have been removed from world are added back before streaming around camera.
+	const size_t entityCount = world->getEntities().size();
+	m_streaming->setWorld(world);
+	m_streaming->restore();
+	m_streaming->load(m_context->getCamera(0)->getPosition());
+	if (world->getEntities().size() != entityCount)
+		m_context->enqueueRedraw(nullptr);
+}
+
 void SceneOperatorPreviewExtension::eventPostBuild(PostBuildEvent* event)
 {
 	apply();
 
-	// Entities have been recreated and lost the transforms the operators calculated.
+	// Entities have been recreated and lost the transforms the operators calculated, and streamed entities.
 	if (m_pending)
+	{
 		updateEntities();
+		updateStreaming();
+	}
 }
 
 void SceneOperatorPreviewExtension::eventPostFrame(PostFrameEvent* event)
 {
-	// Catch up with an apply which was deferred during a modification.
+	// Catch up with an apply which was deferred during a modification, else keep streaming around camera.
 	if (m_pending)
 		apply();
+	else
+		updateStreaming();
 }
 
 void SceneOperatorPreviewExtension::eventPostModify(PostModifyEvent* event)

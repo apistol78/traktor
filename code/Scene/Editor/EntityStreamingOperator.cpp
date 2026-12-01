@@ -26,7 +26,7 @@
 #include "Scene/Editor/EntityStreamingOperationData.h"
 #include "Scene/Editor/SceneAsset.h"
 #include "World/Editor/BillboardTextureAsset.h"
-#include "World/Editor/IEntityReplicator.h"
+#include "World/Editor/EntityReplicatorCache.h"
 #include "World/Entity/BillboardComponentData.h"
 #include "World/Entity/EntityStreamingComponentData.h"
 #include "World/Entity/ExternalEntityData.h"
@@ -46,8 +46,8 @@ const Guid c_billboardAlbedoSeed(L"{3A148E23-378A-4561-BFBD-805D3B571CCA}");
 const Guid c_billboardNormalSeed(L"{05132967-0D7C-4D29-B2AF-93AB0B9A9EFF}");
 const Guid c_billboardEntitySeed(L"{62658050-61A0-42DB-B19A-6B86F40EF839}");
 
-/*! Id of generated billboard texture from hash of its source. */
-Guid billboardTextureId(const Guid& seed, uint32_t hash)
+/*! Id of generated billboard texture or entity from hash of its source. */
+Guid billboardId(const Guid& seed, uint32_t hash)
 {
 	uint8_t d[16];
 	for (int32_t i = 0; i < 16; ++i)
@@ -129,15 +129,9 @@ bool EntityStreamingOperator::create(const editor::IPipelineSettings* settings)
 
 	if (!m_targetEditor)
 	{
-		for (const auto entityReplicatorType : type_of< world::IEntityReplicator >().findAllOf(false))
-		{
-			Ref< world::IEntityReplicator > entityReplicator = mandatory_non_null_type_cast< world::IEntityReplicator* >(entityReplicatorType->createInstance());
-			if (!entityReplicator->create(settings))
-				return false;
-
-			for (auto supportedType : entityReplicator->getSupportedTypes())
-				m_entityReplicators[supportedType] = entityReplicator;
-		}
+		m_entityReplicatorCache = new world::EntityReplicatorCache();
+		if (!m_entityReplicatorCache->create(settings))
+			return false;
 	}
 
 	return true;
@@ -145,7 +139,7 @@ bool EntityStreamingOperator::create(const editor::IPipelineSettings* settings)
 
 void EntityStreamingOperator::destroy()
 {
-	m_entityReplicators.clear();
+	m_entityReplicatorCache = nullptr;
 }
 
 TypeInfoSet EntityStreamingOperator::getOperatorTypes() const
@@ -204,24 +198,46 @@ bool EntityStreamingOperator::build(
 	// Group entities into grid cells by center of their bounding box; billboards stand in for entities beyond load distance.
 	const float cellSize = data->getCellSize();
 	SmallMap< std::pair< int32_t, int32_t >, world::EntityStreamingComponentData::Cell > cells;
+	SmallMap< std::pair< std::pair< int32_t, int32_t >, uint32_t >, AlignedVector< Transform > > cellBillboards;
 	SmallMap< uint32_t, Billboard > billboards;
 	int32_t billboardCount = 0;
 	for (size_t i = 0; i < entityData.size(); ++i)
 	{
 		const Vector4 center = boundingBoxes[i].getCenter();
-		const int32_t cx = (int32_t)std::floor((float)center.x() / cellSize);
-		const int32_t cz = (int32_t)std::floor((float)center.z() / cellSize);
+		const auto cellKey = std::make_pair((int32_t)std::floor((float)center.x() / cellSize), (int32_t)std::floor((float)center.z() / cellSize));
 
-		auto& cell = cells[std::make_pair(cx, cz)];
+		auto& cell = cells[cellKey];
 		cell.boundingBox.contain(boundingBoxes[i]);
 		cell.entityData.push_back(entityData[i]);
 
-		Ref< world::EntityData > billboardEntityData = createBillboardEntity(pipelineBuilder, entityData[i], modelBoundingBoxes, billboards);
-		if (billboardEntityData)
+		uint32_t billboardHash;
+		if (createBillboard(pipelineBuilder, entityData[i], modelBoundingBoxes, billboards, billboardHash))
 		{
-			cell.hlodEntityData.push_back(billboardEntityData);
+			cellBillboards[std::make_pair(cellKey, billboardHash)].push_back(entityData[i]->getTransform());
 			++billboardCount;
 		}
+	}
+
+	// Billboards of a cell sharing atlas are merged into a single entity.
+	for (const auto& it : cellBillboards)
+	{
+		const auto& [cellKey, billboardHash] = it.first;
+		const Billboard& billboard = billboards[billboardHash];
+
+		Ref< world::EntityData > billboardEntityData = new world::EntityData();
+		billboardEntityData->setId(billboardId(c_billboardEntitySeed, billboardHash).permutation(((uint32_t)cellKey.first << 16) | ((uint32_t)cellKey.second & 0xffff)));
+		billboardEntityData->setComponent(new world::BillboardComponentData(
+			resource::Id< render::Shader >(c_billboardShader),
+			resource::Id< render::ITexture >(billboard.albedoTexture),
+			resource::Id< render::ITexture >(billboard.normalTexture),
+			billboard.angles,
+			billboard.elevations,
+			billboard.elevationFrom,
+			billboard.elevationTo,
+			billboard.size,
+			billboard.offset,
+			it.second));
+		cells[cellKey].hlodEntityData.push_back(billboardEntityData);
 	}
 
 	AlignedVector< world::EntityStreamingComponentData::Cell > outputCells;
@@ -236,7 +252,7 @@ bool EntityStreamingOperator::build(
 	entityStreamingComponentData->setCells(outputCells);
 	inoutSceneAsset->setWorldComponent(entityStreamingComponentData);
 
-	log::info << L"Entity streaming; " << (int32_t)entityData.size() << L" entities, " << billboardCount << L" billboards, in " << (int32_t)outputCells.size() << L" cells." << Endl;
+	log::info << L"Entity streaming; " << (int32_t)entityData.size() << L" entities, " << billboardCount << L" billboards as " << (int32_t)cellBillboards.size() << L" entities, in " << (int32_t)outputCells.size() << L" cells." << Endl;
 	return true;
 }
 
@@ -290,11 +306,9 @@ Aabb3 EntityStreamingOperator::calculateBoundingBox(
 	Aabb3 boundingBox;
 	for (auto componentData : resolvedEntityData->getComponents())
 	{
-		const auto it = m_entityReplicators.find(&type_of(componentData));
-		if (it == m_entityReplicators.end())
+		const world::IEntityReplicator* entityReplicator = m_entityReplicatorCache->getReplicator(type_of(componentData));
+		if (!entityReplicator)
 			continue;
-
-		const world::IEntityReplicator* entityReplicator = it->second;
 
 		// Model only depends on these components; their hash identifies the model.
 		uint32_t hash = DeepHash(componentData).get() + (visualOnly ? 1 : 0);
@@ -307,7 +321,7 @@ Aabb3 EntityStreamingOperator::calculateBoundingBox(
 			modelBoundingBox = it2->second;
 		else
 		{
-			Ref< model::Model > model = entityReplicator->createModel(pipelineCommon, resolvedEntityData, componentData, world::IEntityReplicator::Usage::Visual, world::IEntityReplicator::Flags::SkipMaterials);
+			Ref< const model::Model > model = entityReplicator->createModel(pipelineCommon, resolvedEntityData, componentData, world::IEntityReplicator::Usage::Visual, world::IEntityReplicator::Flags::SkipMaterials);
 			if (!model && !visualOnly)
 				model = entityReplicator->createModel(pipelineCommon, resolvedEntityData, componentData, world::IEntityReplicator::Usage::Collision, world::IEntityReplicator::Flags::SkipMaterials);
 			if (model)
@@ -329,19 +343,20 @@ Aabb3 EntityStreamingOperator::calculateBoundingBox(
 	return boundingBox;
 }
 
-Ref< world::EntityData > EntityStreamingOperator::createBillboardEntity(
+bool EntityStreamingOperator::createBillboard(
 	editor::IPipelineBuilder* pipelineBuilder,
 	const world::EntityData* entityData,
 	SmallMap< uint32_t, Aabb3 >& inoutModelBoundingBoxes,
-	SmallMap< uint32_t, Billboard >& inoutBillboards) const
+	SmallMap< uint32_t, Billboard >& inoutBillboards,
+	uint32_t& outHash) const
 {
 	Ref< const world::EntityData > resolvedEntityData = resolveEntity(pipelineBuilder, entityData);
 	if (!resolvedEntityData)
-		return nullptr;
+		return false;
 
 	const EntityStreamingHLODComponentData* hlodData = resolvedEntityData->getComponent< EntityStreamingHLODComponentData >();
 	if (!hlodData)
-		return nullptr;
+		return false;
 
 	// Billboard is rendered from entity in its own space; entities of same source share billboard.
 	Ref< world::EntityData > sourceEntityData = DeepClone(resolvedEntityData).create< world::EntityData >();
@@ -360,7 +375,7 @@ Ref< world::EntityData > EntityStreamingOperator::createBillboardEntity(
 		if (boundingBox.empty())
 		{
 			log::warning << L"Entity streaming; unable to create billboard of \"" << entityData->getName() << L"\", no visual geometry." << Endl;
-			return nullptr;
+			return false;
 		}
 
 		// Square framing which contain entity from every angle; yaw keep the horizontal radius, elevation trade height for depth.
@@ -375,8 +390,8 @@ Ref< world::EntityData > EntityStreamingOperator::createBillboardEntity(
 
 		const float size = halfExtent * 2.0f;
 		const Vector4 offset = boundingBox.getCenter().xyz1();
-		const Guid albedoTexture = billboardTextureId(c_billboardAlbedoSeed, hash);
-		const Guid normalTexture = billboardTextureId(c_billboardNormalSeed, hash);
+		const Guid albedoTexture = billboardId(c_billboardAlbedoSeed, hash);
+		const Guid normalTexture = billboardId(c_billboardNormalSeed, hash);
 
 		Ref< world::BillboardTextureAsset > albedoAsset = new world::BillboardTextureAsset(
 			sourceEntityData,
@@ -405,11 +420,15 @@ Ref< world::EntityData > EntityStreamingOperator::createBillboardEntity(
 			!pipelineBuilder->buildAdHocOutput(normalAsset, normalTexture))
 		{
 			log::error << L"Entity streaming; unable to build billboard textures of \"" << entityData->getName() << L"\"." << Endl;
-			return nullptr;
+			return false;
 		}
 
 		billboard.albedoTexture = albedoTexture;
 		billboard.normalTexture = normalTexture;
+		billboard.angles = hlodData->getAngles();
+		billboard.elevations = hlodData->getElevations();
+		billboard.elevationFrom = hlodData->getElevationFrom();
+		billboard.elevationTo = hlodData->getElevationTo();
 		billboard.size = size;
 		billboard.offset = offset;
 
@@ -417,25 +436,11 @@ Ref< world::EntityData > EntityStreamingOperator::createBillboardEntity(
 		it = inoutBillboards.find(hash);
 	}
 
-	const Billboard& billboard = it->second;
-	if (billboard.albedoTexture.isNull())
-		return nullptr;
+	if (it->second.albedoTexture.isNull())
+		return false;
 
-	Ref< world::EntityData > billboardEntityData = new world::EntityData();
-	billboardEntityData->setId(entityData->getId().permutation(c_billboardEntitySeed));
-	billboardEntityData->setName(entityData->getName());
-	billboardEntityData->setTransform(resolvedEntityData->getTransform());
-	billboardEntityData->setComponent(new world::BillboardComponentData(
-		resource::Id< render::Shader >(c_billboardShader),
-		resource::Id< render::ITexture >(billboard.albedoTexture),
-		resource::Id< render::ITexture >(billboard.normalTexture),
-		hlodData->getAngles(),
-		hlodData->getElevations(),
-		hlodData->getElevationFrom(),
-		hlodData->getElevationTo(),
-		billboard.size,
-		billboard.offset));
-	return billboardEntityData;
+	outHash = hash;
+	return true;
 }
 
 }

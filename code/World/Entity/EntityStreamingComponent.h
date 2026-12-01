@@ -61,6 +61,12 @@ public:
 
 	void setFocus(const Vector4& focus);
 
+	//! Remove entities of all cells from world and destroy them; cells are loaded again by next update or load.
+	void unload();
+
+	//! Add entities of loaded cells, which aren't in any world, back into world.
+	void restore();
+
 private:
 	enum class Level
 	{

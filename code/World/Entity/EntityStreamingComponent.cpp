@@ -149,6 +149,35 @@ void EntityStreamingComponent::setFocus(const Vector4& focus)
 	m_haveFocus = true;
 }
 
+void EntityStreamingComponent::unload()
+{
+	processPendingJob(-1);
+
+	for (auto& cell : m_cells)
+	{
+		for (auto entity : cell.entities)
+		{
+			if (m_world)
+				m_world->removeEntity(entity);
+			entity->destroy();
+		}
+		cell.entities.clear();
+		cell.removed.clear();
+		cell.level = Level::None;
+	}
+}
+
+void EntityStreamingComponent::restore()
+{
+	if (!m_world)
+		return;
+
+	for (auto& cell : m_cells)
+		for (auto entity : cell.entities)
+			if (entity->getWorld() == nullptr)
+				m_world->addEntity(entity);
+}
+
 EntityStreamingComponent::Level EntityStreamingComponent::wantedLevel(const Cell& cell, const Scalar& distance) const
 {
 	// Current level is kept until beyond its unload distance.

@@ -103,7 +103,7 @@ Ref< ISerializable > SolidComponentPipeline::buildProduct(
 	{
 		const world::EntityData* entityData = mandatory_non_null_type_cast< const world::EntityData* >(buildParams);
 
-		Ref< model::Model > outputModel = SolidComponentReplicator().createModel(pipelineBuilder, entityData, solidComponentData, world::IEntityReplicator::Usage::Visual, world::IEntityReplicator::Flags::Default);
+		Ref< const model::Model > outputModel = SolidComponentReplicator().createModel(pipelineBuilder, entityData, solidComponentData, world::IEntityReplicator::Usage::Visual, world::IEntityReplicator::Flags::Default);
 		if (!outputModel)
 			return nullptr;
 

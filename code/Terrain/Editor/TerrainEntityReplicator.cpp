@@ -44,7 +44,7 @@ TypeInfoSet TerrainEntityReplicator::getSupportedTypes() const
 }
 
 RefArray< const world::IEntityComponentData > TerrainEntityReplicator::getDependentComponents(
-	const world::EntityData* entityData,
+	const world::EntityData* /*entityData*/,
 	const world::IEntityComponentData* componentData) const
 {
 	RefArray< const world::IEntityComponentData > dependentComponentData;
@@ -52,9 +52,9 @@ RefArray< const world::IEntityComponentData > TerrainEntityReplicator::getDepend
 	return dependentComponentData;
 }
 
-Ref< model::Model > TerrainEntityReplicator::createModel(
+Ref< const model::Model > TerrainEntityReplicator::createModel(
 	editor::IPipelineCommon* pipelineCommon,
-	const world::EntityData* entityData,
+	const world::EntityData* /*entityData*/,
 	const world::IEntityComponentData* componentData,
 	Usage usage,
 	uint32_t flags) const

@@ -42,7 +42,7 @@ namespace traktor::world
 {
 
 class EntityData;
-class IEntityReplicator;
+class EntityReplicatorCache;
 
 }
 
@@ -106,7 +106,7 @@ private:
 	/*! Contact bounding boxes of already resolved external entities, keyed by their instance id. */
 	typedef SmallMap< Guid, Aabb3 > boundingBoxCache_t;
 
-	SmallMap< const TypeInfo*, Ref< const world::IEntityReplicator > > m_entityReplicators;
+	Ref< world::EntityReplicatorCache > m_entityReplicatorCache;
 	std::wstring m_heightfieldCachePath;
 
 	/*! Collect geometry, through entity replicators, of an entity in it's own local space.
