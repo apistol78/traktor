@@ -45,8 +45,8 @@
 			<id>{BC5474B4-4042-3B49-9219-CA69FAD40FD8}</id>
 			<comment/>
 			<position>
-				<first>-3050</first>
-				<second>1840</second>
+				<first>-3144</first>
+				<second>1847</second>
 			</position>
 			<name>Ground normal influence</name>
 			<optional>true</optional>
@@ -55,8 +55,8 @@
 			<id>{24594BF7-316C-B245-8360-179037623EA5}</id>
 			<comment/>
 			<position>
-				<first>-3050</first>
-				<second>2160</second>
+				<first>-2891</first>
+				<second>2194</second>
 			</position>
 			<name>Ground color influence</name>
 			<optional>true</optional>
@@ -92,8 +92,8 @@
 			<id>{33CFD70C-C95B-D24F-9FA9-7EED4247F8A2}</id>
 			<comment/>
 			<position>
-				<first>-3050</first>
-				<second>1910</second>
+				<first>-2992</first>
+				<second>1904</second>
 			</position>
 			<value>0.5</value>
 		</item>
@@ -101,8 +101,8 @@
 			<id>{32304170-17C1-1749-8D75-D86026E63A76}</id>
 			<comment/>
 			<position>
-				<first>-3050</first>
-				<second>2230</second>
+				<first>-2827</first>
+				<second>2258</second>
 			</position>
 			<value>0.5</value>
 		</item>
@@ -142,8 +142,8 @@
 			<id>{576D1BE7-23A3-7A43-90E7-C0C92B05E7C4}</id>
 			<comment/>
 			<position>
-				<first>-2800</first>
-				<second>2160</second>
+				<first>-2557</first>
+				<second>2180</second>
 			</position>
 		</item>
 		<item type="traktor.render.External" version="3,traktor.render.Node:1">
@@ -335,8 +335,8 @@
 			<id>{E97408D3-7118-1A41-89DA-40CD3DEDAFA6}</id>
 			<comment/>
 			<position>
-				<first>-1650</first>
-				<second>390</second>
+				<first>-1576</first>
+				<second>387</second>
 			</position>
 			<name>L_V</name>
 		</item>
@@ -389,8 +389,8 @@
 			<id>{D2E1C2BB-4F4B-8C4E-91F1-BA195D0F11ED}</id>
 			<comment/>
 			<position>
-				<first>-2150</first>
-				<second>660</second>
+				<first>-2257</first>
+				<second>708</second>
 			</position>
 			<parameterDeclaration>{AB66B1CE-C9F1-1743-946E-31F2B265BF99}</parameterDeclaration>
 		</item>
@@ -398,7 +398,7 @@
 			<id>{B1FEE232-DB04-5149-A20B-21F41B924CF6}</id>
 			<comment/>
 			<position>
-				<first>-1950</first>
+				<first>-2030</first>
 				<second>640</second>
 			</position>
 		</item>
@@ -406,8 +406,8 @@
 			<id>{3FB1BC42-E97C-8443-ABA7-DA5218397E7C}</id>
 			<comment/>
 			<position>
-				<first>-1800</first>
-				<second>640</second>
+				<first>-1825</first>
+				<second>645</second>
 			</position>
 			<swizzle>x0z</swizzle>
 		</item>
@@ -415,8 +415,8 @@
 			<id>{C7B2AF0F-BCA4-D940-A121-6C3FD803A3D7}</id>
 			<comment/>
 			<position>
-				<first>-1650</first>
-				<second>640</second>
+				<first>-1624</first>
+				<second>646</second>
 			</position>
 		</item>
 		<item type="traktor.render.Parameter" version="traktor.render.Node:1">
@@ -918,8 +918,8 @@
 			<id>{57D08A31-B56C-0B4B-BF0E-847636956920}</id>
 			<comment/>
 			<position>
-				<first>-2098</first>
-				<second>1385</second>
+				<first>-2086</first>
+				<second>1382</second>
 			</position>
 			<name>L_V</name>
 		</item>
@@ -927,8 +927,8 @@
 			<id>{679C4D3A-7201-1A42-86CE-395EF3AAFF0C}</id>
 			<comment/>
 			<position>
-				<first>-2098</first>
-				<second>1465</second>
+				<first>-2086</first>
+				<second>1446</second>
 			</position>
 			<name>L_U</name>
 		</item>
@@ -936,32 +936,32 @@
 			<id>{0E675325-220C-0C40-8886-7280552E9EE5}</id>
 			<comment/>
 			<position>
-				<first>-1917</first>
-				<second>1391</second>
+				<first>-1878</first>
+				<second>1388</second>
 			</position>
 		</item>
 		<item type="traktor.render.Normalize" version="traktor.render.Node:1">
 			<id>{88B429D0-A418-EB41-AFE7-560AF0D7998E}</id>
 			<comment/>
 			<position>
-				<first>-1712</first>
-				<second>1376</second>
+				<first>-1644</first>
+				<second>1388</second>
 			</position>
 		</item>
 		<item type="traktor.render.Dot" version="traktor.render.Node:1">
 			<id>{67B517D0-77C1-BD44-B299-6F66BD05BFBF}</id>
 			<comment/>
 			<position>
-				<first>-1476</first>
-				<second>1452</second>
+				<first>-1426</first>
+				<second>1280</second>
 			</position>
 		</item>
 		<item type="traktor.render.Scalar" version="traktor.render.Node:1">
 			<id>{C8A571F4-F832-B34D-B4D3-0E91DA248C5E}</id>
 			<comment/>
 			<position>
-				<first>-1476</first>
-				<second>1532</second>
+				<first>-1408</first>
+				<second>1382</second>
 			</position>
 			<value>0</value>
 		</item>
@@ -969,8 +969,8 @@
 			<id>{0FB2F320-FFC9-E441-BF64-38B02C4428F7}</id>
 			<comment/>
 			<position>
-				<first>-1545</first>
-				<second>1296</second>
+				<first>-1634</first>
+				<second>1480</second>
 			</position>
 			<value>-1</value>
 		</item>
@@ -978,16 +978,16 @@
 			<id>{C9D6B140-CED3-F847-9BBB-AF5DAF429A65}</id>
 			<comment/>
 			<position>
-				<first>-1395</first>
-				<second>1336</second>
+				<first>-1426</first>
+				<second>1446</second>
 			</position>
 		</item>
 		<item type="traktor.render.Conditional" version="1,traktor.render.Node:1">
 			<id>{4C9BE8DA-0514-F945-B620-386F894567BB}</id>
 			<comment/>
 			<position>
-				<first>-1176</first>
-				<second>1412</second>
+				<first>-1192</first>
+				<second>1331</second>
 			</position>
 			<branch>BrAuto</branch>
 			<operator>CoGreater</operator>
@@ -996,8 +996,8 @@
 			<id>{CD136C71-C080-224A-8F33-D0296AA1BB75}</id>
 			<comment/>
 			<position>
-				<first>-914</first>
-				<second>1412</second>
+				<first>-926</first>
+				<second>1365</second>
 			</position>
 			<name>L_WorldNormal</name>
 		</item>
@@ -1031,8 +1031,8 @@
 			<id>{8B4E716E-55A9-D54C-8AA0-A33DBB2C9EBF}</id>
 			<comment/>
 			<position>
-				<first>-2550</first>
-				<second>1780</second>
+				<first>-2599</first>
+				<second>1940</second>
 			</position>
 			<name>L_TexCoord</name>
 		</item>
@@ -1040,8 +1040,8 @@
 			<id>{CE8FE772-FF20-C045-B916-6C2489B02AD5}</id>
 			<comment/>
 			<position>
-				<first>-2400</first>
-				<second>1780</second>
+				<first>-2449</first>
+				<second>1940</second>
 			</position>
 			<swizzle>y</swizzle>
 		</item>
@@ -1049,8 +1049,8 @@
 			<id>{781F0992-5423-1541-BD36-8AB338BB66A0}</id>
 			<comment/>
 			<position>
-				<first>-2550</first>
-				<second>1980</second>
+				<first>-2435</first>
+				<second>1901</second>
 			</position>
 			<value>1</value>
 		</item>
@@ -1118,8 +1118,8 @@
 			<id>{F3B4037F-C948-9A40-8248-90A982CB600A}</id>
 			<comment/>
 			<position>
-				<first>-2550</first>
-				<second>2100</second>
+				<first>-3099</first>
+				<second>2332</second>
 			</position>
 			<name>L_TexCoord</name>
 		</item>
@@ -1127,8 +1127,8 @@
 			<id>{F30B0D28-5B57-0F43-B899-ACBE0E5D3FD0}</id>
 			<comment/>
 			<position>
-				<first>-2400</first>
-				<second>2100</second>
+				<first>-2832</first>
+				<second>2332</second>
 			</position>
 			<swizzle>y</swizzle>
 		</item>
@@ -1136,8 +1136,8 @@
 			<id>{B9AF4503-1C1F-9F4D-81B6-1977C5642E52}</id>
 			<comment/>
 			<position>
-				<first>-2550</first>
-				<second>2300</second>
+				<first>-2547</first>
+				<second>2298</second>
 			</position>
 			<value>1</value>
 		</item>
@@ -1145,16 +1145,16 @@
 			<id>{07BA055F-7CEC-054A-AE1D-ECF50554CCD7}</id>
 			<comment/>
 			<position>
-				<first>-2250</first>
-				<second>2170</second>
+				<first>-2331</first>
+				<second>2258</second>
 			</position>
 		</item>
 		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
 			<id>{9697D196-CDBC-054F-8FBF-8F0D627383EF}</id>
 			<comment/>
 			<position>
-				<first>-2017</first>
-				<second>2150</second>
+				<first>-2097</first>
+				<second>2276</second>
 			</position>
 			<name>L_GroundColorInfluence</name>
 		</item>
@@ -1365,8 +1365,8 @@
 			<id>{B5B61E45-6708-354E-93AC-92B03AF02433}</id>
 			<comment/>
 			<position>
-				<first>-2800</first>
-				<second>2350</second>
+				<first>-2845</first>
+				<second>2044</second>
 			</position>
 		</item>
 		<item type="traktor.render.Mul" version="traktor.render.Node:1">
@@ -1402,6 +1402,40 @@
 				<second>922</second>
 			</position>
 			<value>2</value>
+		</item>
+		<item type="traktor.render.Div" version="traktor.render.Node:1">
+			<id>{71AC6ED9-781A-1E4D-9BA3-06B0B965A012}</id>
+			<comment/>
+			<position>
+				<first>-1416</first>
+				<second>567</second>
+			</position>
+		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{C86668D0-F9DB-E04A-9F1F-5578AD000199}</id>
+			<comment/>
+			<position>
+				<first>-1199</first>
+				<second>599</second>
+			</position>
+			<name>L_FadeInfluence</name>
+		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{BA699484-7441-854C-BAFF-82AD9CB256A6}</id>
+			<comment/>
+			<position>
+				<first>-2840</first>
+				<second>2396</second>
+			</position>
+			<name>L_FadeInfluence</name>
+		</item>
+		<item type="traktor.render.Max" version="traktor.render.Node:1">
+			<id>{513984D6-9834-A24A-B5CB-61CD997276F9}</id>
+			<comment/>
+			<position>
+				<first>-2565</first>
+				<second>2362</second>
+			</position>
 		</item>
 	</nodes>
 	<edges>
@@ -2587,42 +2621,12 @@
 		</item>
 		<item type="traktor.render.Edge" version="1">
 			<source>
-				<node ref="/object/nodes/item[15]"/>
-				<id>{DBDA59DC-83A0-4619-BB51-792A017346DF}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[118]"/>
-				<id>{8760B263-C70C-46BA-9E97-A3D6B08941E9}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
 				<node ref="/object/nodes/item[117]"/>
 				<id>{D33F8931-C90C-4EBA-8A04-A31D3E08FAB7}</id>
 			</source>
 			<destination>
 				<node ref="/object/nodes/item[118]"/>
 				<id>{7ACEE4C2-A92D-4E50-BFAE-C1D744BEE5E0}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
-				<node ref="/object/nodes/item[116]"/>
-				<id>{ADB4FC1D-3726-4CC5-B4D5-1E2468274325}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[118]"/>
-				<id>{5A25771B-894F-4D92-8D1E-FBF8449850E8}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
-				<node ref="/object/nodes/item[118]"/>
-				<id>{0D78442F-AA88-4B95-A497-E86A86E07FB8}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[119]"/>
-				<id>{11585EBC-914D-4E6D-A10D-D01694FF9840}</id>
 			</destination>
 		</item>
 		<item type="traktor.render.Edge" version="1">
@@ -2823,6 +2827,86 @@
 			<destination>
 				<node ref="/object/nodes/item[135]"/>
 				<id>{1A674CC4-1D87-4859-AB19-4DDD06A12987}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[39]"/>
+				<id>{C55FBCBA-5E27-4B38-ACFE-831F8DB3CCA4}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[137]"/>
+				<id>{3E538F69-C85C-44E2-9320-73F876288BAE}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[40]"/>
+				<id>{D101AE9F-E124-4371-8603-15D187427DDA}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[137]"/>
+				<id>{C9CC095B-00C6-4A84-88B5-2455115CAF9C}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[137]"/>
+				<id>{3B01355D-9153-4864-9B56-7D55F801BFF3}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[138]"/>
+				<id>{11585EBC-914D-4E6D-A10D-D01694FF9840}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[15]"/>
+				<id>{DBDA59DC-83A0-4619-BB51-792A017346DF}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[118]"/>
+				<id>{8760B263-C70C-46BA-9E97-A3D6B08941E9}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[118]"/>
+				<id>{0D78442F-AA88-4B95-A497-E86A86E07FB8}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[119]"/>
+				<id>{11585EBC-914D-4E6D-A10D-D01694FF9840}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[139]"/>
+				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[140]"/>
+				<id>{EF189922-9B95-4572-B8C9-E5BE23606F9C}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[116]"/>
+				<id>{ADB4FC1D-3726-4CC5-B4D5-1E2468274325}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[140]"/>
+				<id>{1CD3B29D-693D-4635-B49F-EF53300CAA8A}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[140]"/>
+				<id>{D833DB7F-13CB-42D8-8135-48F35EB1288B}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[118]"/>
+				<id>{5A25771B-894F-4D92-8D1E-FBF8449850E8}</id>
 			</destination>
 		</item>
 	</edges>

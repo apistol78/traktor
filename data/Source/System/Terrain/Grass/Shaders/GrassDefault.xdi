@@ -78,7 +78,7 @@
 				<first>-69</first>
 				<second>-33</second>
 			</position>
-			<value>0.5</value>
+			<value>0.7</value>
 		</item>
 		<item type="traktor.render.Scalar" version="traktor.render.Node:1">
 			<id>{26F418B9-741B-DE41-ACC7-8519DD557470}</id>
