@@ -9,6 +9,7 @@
 #pragma once
 
 #include "Core/Containers/AlignedVector.h"
+#include "Core/Containers/SmallMap.h"
 #include "Core/Thread/Semaphore.h"
 #include "Scene/Editor/ISceneOperator.h"
 
@@ -73,11 +74,16 @@ private:
 		int32_t cellZ;
 	};
 
+	//! Sorted candidates of last scattering of a seed.
+	struct CachedCandidates
+	{
+		uint32_t hash = 0;	//!< Hash of heightfield and parameters which candidates are gathered from.
+		AlignedVector< Candidate > candidates;
+	};
+
 	std::wstring m_heightfieldCachePath;
 	mutable Semaphore m_candidatesLock;
-	mutable uint32_t m_candidatesHash = 0;	//!< Hash of heightfield and parameters which candidates are gathered from.
-	mutable bool m_haveCandidates = false;
-	mutable AlignedVector< Candidate > m_candidates;	//!< Sorted candidates of last scattering.
+	mutable SmallMap< uint32_t, CachedCandidates > m_candidates;	//!< Keyed by seed, thus each scattering keep its own.
 };
 
 }

@@ -21,6 +21,7 @@
 #include "Core/Thread/Acquire.h"
 #include "Database/Database.h"
 #include "Database/Instance.h"
+#include "Editor/IPipelineDepends.h"
 #include "Editor/IPipelineSettings.h"
 #include "Heightfield/Editor/HeightfieldAsset.h"
 #include "Heightfield/Editor/TileStorage.h"
@@ -135,6 +136,9 @@ void ScatterOnTerrainOperator::addDependencies(
 	editor::IPipelineDepends* pipelineDepends,
 	const ISerializable* operatorData) const
 {
+	// Scattered entities are external references to entity.
+	const ScatterOnTerrainOperationData* data = mandatory_non_null_type_cast< const ScatterOnTerrainOperationData* >(operatorData);
+	pipelineDepends->addDependency(data->getEntity(), editor::PdfBuild);
 }
 
 bool ScatterOnTerrainOperator::isGeometricTransform() const
@@ -221,9 +225,10 @@ bool ScatterOnTerrainOperator::transform(
 	bool haveCandidates = false;
 	{
 		T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_candidatesLock);
-		if (m_haveCandidates && m_candidatesHash == candidatesHash)
+		const auto it = m_candidates.find(seed);
+		if (it != m_candidates.end() && it->second.hash == candidatesHash)
 		{
-			candidates = m_candidates;
+			candidates = it->second.candidates;
 			haveCandidates = true;
 		}
 	}
@@ -284,9 +289,9 @@ bool ScatterOnTerrainOperator::transform(
 		});
 
 		T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_candidatesLock);
-		m_candidates = candidates;
-		m_candidatesHash = candidatesHash;
-		m_haveCandidates = true;
+		CachedCandidates& cached = m_candidates[seed];
+		cached.hash = candidatesHash;
+		cached.candidates = candidates;
 	}
 
 	// Find, or create, layer which entities are added to.

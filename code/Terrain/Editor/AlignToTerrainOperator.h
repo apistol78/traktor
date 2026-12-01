@@ -14,6 +14,7 @@
 #include "Core/Math/Aabb3.h"
 #include "Core/Math/Transform.h"
 #include "Core/Ref.h"
+#include "Core/Thread/Semaphore.h"
 #include "Scene/Editor/ISceneOperator.h"
 
 // import/export mechanism.
@@ -28,6 +29,13 @@ namespace traktor::editor
 {
 
 class IPipelineCommon;
+
+}
+
+namespace traktor::hf
+{
+
+class Heightfield;
 
 }
 
@@ -108,6 +116,10 @@ private:
 
 	Ref< world::EntityReplicatorCache > m_entityReplicatorCache;
 	std::wstring m_heightfieldCachePath;
+	mutable Semaphore m_tilesLock;
+	mutable Guid m_tilesHeightfieldId;						//!< Heightfield instance which tiles are read from.
+	mutable AlignedVector< uint32_t > m_tileStamps;			//!< Stamp of each tile, and its neighbours, when read.
+	mutable AlignedVector< Ref< const hf::Heightfield > > m_tiles;	//!< Tiles of last transform; null if not read.
 
 	/*! Collect geometry, through entity replicators, of an entity in it's own local space.
 	 * External entities are resolved into their cached contact bounding box instead of their models.

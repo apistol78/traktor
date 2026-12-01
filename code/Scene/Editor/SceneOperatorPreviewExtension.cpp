@@ -85,6 +85,37 @@ private:
 	world::World* m_world;
 };
 
+/*! Whether same entities, by id and transform, are streamed in same cells and at same distances. */
+bool sameDerived(const world::EntityStreamingComponentData* lh, const world::EntityStreamingComponentData* rh)
+{
+	if (lh == rh)
+		return true;
+	if (!lh || !rh)
+		return false;
+
+	if (lh->getLoadDistance() != rh->getLoadDistance() || lh->getUnloadDistance() != rh->getUnloadDistance())
+		return false;
+
+	const auto& lhCells = lh->getCells();
+	const auto& rhCells = rh->getCells();
+	if (lhCells.size() != rhCells.size())
+		return false;
+
+	for (size_t i = 0; i < lhCells.size(); ++i)
+	{
+		const RefArray< world::EntityData >& lhEntities = lhCells[i].entityData;
+		const RefArray< world::EntityData >& rhEntities = rhCells[i].entityData;
+		if (lhEntities.size() != rhEntities.size())
+			return false;
+
+		for (size_t j = 0; j < lhEntities.size(); ++j)
+			if (lhEntities[j]->getId() != rhEntities[j]->getId() || lhEntities[j]->getTransform() != rhEntities[j]->getTransform())
+				return false;
+	}
+
+	return true;
+}
+
 }
 
 T_IMPLEMENT_RTTI_CLASS(L"traktor.scene.SceneOperatorPreviewExtension", SceneOperatorPreviewExtension, ISceneEditorUIExtension)
@@ -120,6 +151,7 @@ void SceneOperatorPreviewExtension::handleDatabaseEvent(db::Database* database, 
 {
 	// Operators might read what changed, thus state is derived again.
 	m_cache.clear();
+	m_restream = true;
 	m_pending = true;
 	m_context->enqueueRedraw(nullptr);
 }
@@ -191,6 +223,11 @@ void SceneOperatorPreviewExtension::apply()
 		m_derived = createDerived(authored, derived);
 		cacheState(hash);
 	}
+
+	// Streamed entities are kept as long as operators derive same entities.
+	if (!m_restream && sameDerived(m_derived, m_streamed))
+		m_derived = m_streamed;
+	m_restream = false;
 
 	updateEntities();
 	updateStreaming();

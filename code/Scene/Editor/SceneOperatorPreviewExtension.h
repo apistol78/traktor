@@ -66,6 +66,7 @@ private:
 	Ref< world::EntityStreamingComponent > m_streaming;
 	AlignedVector< CachedState > m_cache;
 	bool m_pending = false;
+	bool m_restream = false;	//!< Streamed entities are created again even if same are derived, since what they're created from might have changed.
 
 	void apply();
 

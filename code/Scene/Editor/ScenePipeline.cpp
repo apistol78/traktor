@@ -204,6 +204,10 @@ bool ScenePipeline::buildDependencies(
 
 		spo->addDependencies(pipelineDepends, operationData);
 
+		// Geometric operators add dependencies of what their transform add, thus not transformed.
+		if (spo->isGeometricTransform())
+			continue;
+
 		if (!spo->transform(context, operationData, mutableSceneAsset))
 		{
 			log::error << L"Scene pipeline failed; operator transform failed." << Endl;

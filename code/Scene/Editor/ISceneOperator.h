@@ -91,7 +91,8 @@ public:
 
 	virtual TypeInfoSet getOperatorTypes() const = 0;
 
-	/*! Add dependencies which might get used by operator. */
+	/*! Add dependencies which might get used by operator.
+	 * Geometric operators also add dependencies of what their transform add, as it isn't run when scanning dependencies. */
 	virtual void addDependencies(
 		editor::IPipelineDepends* pipelineDepends,
 		const ISerializable* operatorData

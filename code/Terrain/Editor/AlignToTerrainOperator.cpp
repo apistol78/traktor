@@ -18,6 +18,7 @@
 #include "Core/Math/Vector4.h"
 #include "Core/Misc/SafeDestroy.h"
 #include "Core/Settings/PropertyString.h"
+#include "Core/Thread/Acquire.h"
 #include "Database/Database.h"
 #include "Database/Instance.h"
 #include "Editor/IPipelineCommon.h"
@@ -113,7 +114,7 @@ struct TerrainTiles
 	int32_t size = 0;
 	int32_t tileCount = 1;
 	bool tiled = false;
-	AlignedVector< Ref< hf::Heightfield > > tiles;
+	AlignedVector< Ref< const hf::Heightfield > > tiles;
 };
 
 //! Terrain height, and optionally normal, from loaded tile of instantiated terrain or else from source tile.
@@ -131,7 +132,7 @@ float sampleTerrain(const TerrainComponent* terrainComponent, TerrainTiles& terr
 	// Source tiles include a border so samples at tile edges are complete.
 	if (!heightfield)
 	{
-		Ref< hf::Heightfield >& tile = terrainTiles.tiles[tileX + tileZ * tileCount];
+		Ref< const hf::Heightfield >& tile = terrainTiles.tiles[tileX + tileZ * tileCount];
 		if (!tile)
 			tile = terrainTiles.tiled ? terrainTiles.storage->readHeightfieldTile(worldExtent, tileX, tileZ, 1) : terrainTiles.storage->readHeightfield(worldExtent);
 		heightfield = tile;
@@ -341,11 +342,7 @@ void AlignToTerrainOperator::gatherGeometry(
 		if (!componentData || is_a< TerrainComponentData >(componentData))
 			continue;
 
-		const world::IEntityReplicator* entityReplicator = m_entityReplicatorCache->getReplicator(type_of(componentData));
-		if (!entityReplicator)
-			continue;
-
-		const Ref< const model::Model > model = entityReplicator->createModel(
+		const Ref< const model::Model > model = m_entityReplicatorCache->createModel(
 			pipelineCommon,
 			entityData,
 			componentData,
@@ -459,6 +456,19 @@ bool AlignToTerrainOperator::transform(
 	terrainTiles.tiles.resize(terrainTiles.tileCount * terrainTiles.tileCount);
 	if (terrainTiles.size <= 0)
 		return true;
+
+	// Tiles read by earlier transforms are reused until tile, or neighbour within its border, change.
+	AlignedVector< uint32_t > tileStamps(terrainTiles.tiles.size());
+	for (int32_t tz = 0; tz < terrainTiles.tileCount; ++tz)
+		for (int32_t tx = 0; tx < terrainTiles.tileCount; ++tx)
+			tileStamps[tx + tz * terrainTiles.tileCount] = storage.readStamp(tx - 1, tz - 1, tx + 1, tz + 1);
+	{
+		T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_tilesLock);
+		if (m_tilesHeightfieldId == heightfieldInstance->getGuid() && m_tiles.size() == terrainTiles.tiles.size())
+			for (size_t i = 0; i < m_tiles.size(); ++i)
+				if (m_tileStamps[i] == tileStamps[i])
+					terrainTiles.tiles[i] = m_tiles[i];
+	}
 
 	// Loaded tiles of instantiated terrain are used if available, avoid reading them from database.
 	const TerrainComponent* terrainComponent = nullptr;
@@ -577,6 +587,13 @@ bool AlignToTerrainOperator::transform(
 				rotation));
 			++aligned;
 		}
+	}
+
+	{
+		T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_tilesLock);
+		m_tilesHeightfieldId = heightfieldInstance->getGuid();
+		m_tileStamps = tileStamps;
+		m_tiles = terrainTiles.tiles;
 	}
 
 	log::debug << L"AlignToTerrain; aligned " << aligned << L" entities to terrain." << Endl;
