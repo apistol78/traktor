@@ -53,6 +53,8 @@ public:
 
 	virtual bool haveMask() const override final;
 
+	virtual uint32_t getChannels() const override final;
+
 	virtual void serialize(ISerializer& s) override final;
 
 private:

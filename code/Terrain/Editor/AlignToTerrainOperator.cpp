@@ -16,7 +16,9 @@
 #include "Core/Math/Random.h"
 #include "Core/Math/Transform.h"
 #include "Core/Math/Vector4.h"
+#include "Core/Misc/Murmur3.h"
 #include "Core/Misc/SafeDestroy.h"
+#include "Core/Serialization/DeepHash.h"
 #include "Core/Settings/PropertyString.h"
 #include "Core/Thread/Acquire.h"
 #include "Database/Database.h"
@@ -41,6 +43,8 @@
 #include "World/EntityData.h"
 #include "World/World.h"
 
+#include <algorithm>
+
 namespace traktor::terrain
 {
 namespace
@@ -57,6 +61,9 @@ constexpr float c_minUpY = 0.001f;
 
 /*! Maximum entity nesting depth traversed when measuring bounding boxes. */
 constexpr int32_t c_maxEntityDepth = 8;
+
+/*! Number of operations which aligned entities are kept for. */
+constexpr uint32_t c_maxMemos = 16;
 
 /*! Pipeline common interface backed by a scene operator transform context.
  * Lets entity replicators generate models both at pipeline time and from editor preview.
@@ -113,17 +120,22 @@ struct TerrainTiles
 	Vector4 worldExtent = Vector4::zero();
 	int32_t size = 0;
 	int32_t tileCount = 1;
-	bool tiled = false;
 	AlignedVector< Ref< const hf::Heightfield > > tiles;
 };
+
+//! Tile of terrain at world coordinate, clamped onto terrain.
+int32_t terrainTile(float world, float worldExtent, int32_t tileCount)
+{
+	return clamp((int32_t)((world / worldExtent + 0.5f) * tileCount), 0, tileCount - 1);
+}
 
 //! Terrain height, and optionally normal, from loaded tile of instantiated terrain or else from source tile.
 float sampleTerrain(const TerrainComponent* terrainComponent, TerrainTiles& terrainTiles, float worldX, float worldZ, Vector4* outNormal)
 {
 	const Vector4& worldExtent = terrainTiles.worldExtent;
 	const int32_t tileCount = terrainTiles.tileCount;
-	const int32_t tileX = clamp((int32_t)((worldX / worldExtent.x() + 0.5f) * tileCount), 0, tileCount - 1);
-	const int32_t tileZ = clamp((int32_t)((worldZ / worldExtent.z() + 0.5f) * tileCount), 0, tileCount - 1);
+	const int32_t tileX = terrainTile(worldX, worldExtent.x(), tileCount);
+	const int32_t tileZ = terrainTile(worldZ, worldExtent.z(), tileCount);
 
 	const hf::Heightfield* heightfield = nullptr;
 	if (terrainComponent && terrainComponent->getTileCount() == tileCount * tileCount)
@@ -134,7 +146,7 @@ float sampleTerrain(const TerrainComponent* terrainComponent, TerrainTiles& terr
 	{
 		Ref< const hf::Heightfield >& tile = terrainTiles.tiles[tileX + tileZ * tileCount];
 		if (!tile)
-			tile = terrainTiles.tiled ? terrainTiles.storage->readHeightfieldTile(worldExtent, tileX, tileZ, 1) : terrainTiles.storage->readHeightfield(worldExtent);
+			tile = terrainTiles.storage->readHeightfieldTile(worldExtent, tileX, tileZ, 1);
 		heightfield = tile;
 	}
 
@@ -246,6 +258,58 @@ float resolveHeight(
 	default:
 		return lowest;
 	}
+}
+
+/*! Key of everything alignment of entity depends on, terrain by stamps of tiles under its footprint.
+ * Tiles of instantiated terrain aren't stamped, thus no key if any of them is sampled.
+ */
+bool alignmentKey(
+	const TerrainComponent* terrainComponent,
+	const TerrainTiles& terrainTiles,
+	const AlignedVector< uint32_t >& tileStamps,
+	const Transform& transform,
+	const Aabb3& boundingBox,
+	float heading,
+	uint64_t& outKey)
+{
+	const Vector4& worldExtent = terrainTiles.worldExtent;
+	const int32_t tileCount = terrainTiles.tileCount;
+	const bool instantiated = terrainComponent && terrainComponent->getTileCount() == tileCount * tileCount;
+
+	// Footprint in any orientation is within bounding box radius from entity origin.
+	const Vector4 position = transform.translation();
+	const float radius = boundingBox.empty() ? 0.0f : (float)max(boundingBox.mn.absolute(), boundingBox.mx.absolute()).xyz0().length();
+	const int32_t tileX0 = terrainTile(position.x() - radius, worldExtent.x(), tileCount);
+	const int32_t tileX1 = terrainTile(position.x() + radius, worldExtent.x(), tileCount);
+	const int32_t tileZ0 = terrainTile(position.z() - radius, worldExtent.z(), tileCount);
+	const int32_t tileZ1 = terrainTile(position.z() + radius, worldExtent.z(), tileCount);
+
+	Murmur3 hashes[] = { 0u, 1u };
+	for (auto& hash : hashes)
+	{
+		hash.begin();
+		hash.feedBuffer(&transform, sizeof(transform));
+		hash.feedBuffer(&boundingBox, sizeof(boundingBox));
+		hash.feedBuffer(&heading, sizeof(heading));
+	}
+
+	for (int32_t tz = tileZ0; tz <= tileZ1; ++tz)
+	{
+		for (int32_t tx = tileX0; tx <= tileX1; ++tx)
+		{
+			const int32_t tile = tx + tz * tileCount;
+			if (instantiated && terrainComponent->getTileHeightfield(tile) != nullptr)
+				return false;
+			for (auto& hash : hashes)
+				hash.feedBuffer(&tileStamps[tile], sizeof(uint32_t));
+		}
+	}
+
+	for (auto& hash : hashes)
+		hash.end();
+
+	outKey = ((uint64_t)hashes[1].get() << 32) | hashes[0].get();
+	return true;
 }
 
 const world::EntityData* findTerrainInScene(scene::SceneAsset* sceneAsset)
@@ -451,8 +515,7 @@ bool AlignToTerrainOperator::transform(
 	terrainTiles.storage = &storage;
 	terrainTiles.worldExtent = heightfieldAsset->getWorldExtent();
 	terrainTiles.size = storage.readSize();
-	terrainTiles.tileCount = std::max(heightfieldAsset->getTileCount(), 1);
-	terrainTiles.tiled = (heightfieldAsset->getTileCount() > 0);
+	terrainTiles.tileCount = heightfieldAsset->getTileCount();
 	terrainTiles.tiles.resize(terrainTiles.tileCount * terrainTiles.tileCount);
 	if (terrainTiles.size <= 0)
 		return true;
@@ -478,6 +541,25 @@ bool AlignToTerrainOperator::transform(
 		terrainComponent = terrainEntity ? terrainEntity->getComponent< TerrainComponent >() : nullptr;
 	}
 
+	// Entities aligned by last transform of same operation are reused as long as everything they're aligned from is the same.
+	const uint32_t dataHash = DeepHash(data).get();
+	const Guid heightfieldId = heightfieldInstance->getGuid();
+	Murmur3 memoHash;
+	memoHash.begin();
+	memoHash.feedBuffer(&dataHash, sizeof(dataHash));
+	memoHash.feedBuffer((const uint8_t*)heightfieldId, 16);
+	memoHash.end();
+	const uint32_t memoKey = memoHash.get();
+
+	AlignedVector< Aligned > lastMemo;
+	{
+		T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_memosLock);
+		const auto it = m_memos.find(memoKey);
+		if (it != m_memos.end())
+			lastMemo.swap(it->second.aligned);
+	}
+	AlignedVector< Aligned > memo;
+
 	const AlignedVector< std::wstring >& layerFilters = data->getLayers();
 	const AlignToTerrainOperationData::GroundFit groundFit = data->getGroundFit();
 
@@ -488,6 +570,7 @@ bool AlignToTerrainOperator::transform(
 	Vector4 sampleNormals[c_maxFootprintSamplesTotal];
 
 	uint32_t aligned = 0;
+	uint32_t reused = 0;
 	for (auto layer : inoutSceneAsset->getLayers())
 	{
 		if (!layer)
@@ -519,6 +602,26 @@ bool AlignToTerrainOperator::transform(
 			Aabb3 boundingBox;
 			if (groundFit != AlignToTerrainOperationData::GroundFit::Center)
 				boundingBox = calculateContactBoundingBox(&pipelineCommon, entityData, data->getContactRatio(), boundingBoxCache, 0);
+
+			// Heading is drawn in order of entities in layer, thus part of key.
+			const float heading = data->getRandomHeadingAngle() ? rndm.nextFloat() * TWO_PI : 0.0f;
+
+			uint64_t key = 0;
+			const bool keyed = alignmentKey(terrainComponent, terrainTiles, tileStamps, current, boundingBox, heading, key);
+			if (keyed)
+			{
+				const auto it = std::lower_bound(lastMemo.begin(), lastMemo.end(), key, [](const Aligned& lh, uint64_t rh) {
+					return lh.key < rh;
+				});
+				if (it != lastMemo.end() && it->key == key)
+				{
+					entityData->setTransform(it->transform);
+					memo.push_back(*it);
+					++aligned;
+					++reused;
+					continue;
+				}
+			}
 
 			Vector4 footprintMin = Vector4::zero();
 			Vector4 footprintMax = Vector4::zero();
@@ -554,10 +657,7 @@ bool AlignToTerrainOperator::transform(
 			}
 
 			if (data->getRandomHeadingAngle())
-			{
-				const float rnd = rndm.nextFloat() * TWO_PI;
-				rotation = rotation * Quaternion::fromEulerAngles(rnd, 0.0f, 0.0f);
-			}
+				rotation = rotation * Quaternion::fromEulerAngles(heading, 0.0f, 0.0f);
 
 			// Footprint depends on the final orientation, hence projected again.
 			if (!boundingBox.empty())
@@ -582,9 +682,10 @@ bool AlignToTerrainOperator::transform(
 									 count) +
 				data->getOffset();
 
-			entityData->setTransform(Transform(
-				Vector4(worldX, worldY, worldZ, 1.0f),
-				rotation));
+			const Transform transform(Vector4(worldX, worldY, worldZ, 1.0f), rotation);
+			entityData->setTransform(transform);
+			if (keyed)
+				memo.push_back({ key, transform });
 			++aligned;
 		}
 	}
@@ -596,7 +697,27 @@ bool AlignToTerrainOperator::transform(
 		m_tiles = terrainTiles.tiles;
 	}
 
-	log::debug << L"AlignToTerrain; aligned " << aligned << L" entities to terrain." << Endl;
+	std::sort(memo.begin(), memo.end(), [](const Aligned& lh, const Aligned& rh) {
+		return lh.key < rh.key;
+	});
+	{
+		T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_memosLock);
+		Memo& stored = m_memos[memoKey];
+		stored.aligned.swap(memo);
+		stored.lastUsed = ++m_memoCounter;
+
+		// Least recently used memo is dropped, since operations which are edited leave theirs behind.
+		if (m_memos.size() > c_maxMemos)
+		{
+			auto oldest = m_memos.begin();
+			for (auto it = m_memos.begin(); it != m_memos.end(); ++it)
+				if (it->second.lastUsed < oldest->second.lastUsed)
+					oldest = it;
+			m_memos.erase(oldest);
+		}
+	}
+
+	log::debug << L"AlignToTerrain; aligned " << aligned << L" entities to terrain, " << reused << L" unchanged." << Endl;
 	return true;
 }
 

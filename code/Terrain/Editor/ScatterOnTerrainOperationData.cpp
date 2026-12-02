@@ -12,6 +12,8 @@
 #include "Core/Serialization/AttributeUnit.h"
 #include "Core/Serialization/ISerializer.h"
 #include "Core/Serialization/Member.h"
+#include "Core/Serialization/MemberAlignedVector.h"
+#include "Core/Serialization/MemberComposite.h"
 #include "Heightfield/Heightfield.h"
 #include "Resource/Member.h"
 #include "World/EntityData.h"
@@ -19,15 +21,34 @@
 namespace traktor::terrain
 {
 
-T_IMPLEMENT_RTTI_EDIT_CLASS(L"traktor.terrain.ScatterOnTerrainOperationData", 0, ScatterOnTerrainOperationData, scene::ISceneOperationData)
+T_IMPLEMENT_RTTI_EDIT_CLASS(L"traktor.terrain.ScatterOnTerrainOperationData", 1, ScatterOnTerrainOperationData, scene::ISceneOperationData)
 
 void ScatterOnTerrainOperationData::serialize(ISerializer& s)
 {
-	s >> resource::Member< world::EntityData >(L"entity", m_entity);
-	s >> Member< int32_t >(L"count", m_count, AttributeRange(0.0f));
-	s >> Member< int32_t >(L"attribute", m_attribute, AttributeRange(0.0f, (float)(hf::Heightfield::MaxAttributes - 1)));
-	s >> Member< std::wstring >(L"layer", m_layer);
-	s >> Member< float >(L"spacing", m_spacing, AttributeRange(1.0f) | AttributeUnit(UnitType::Metres));
+	if (s.getVersion< ScatterOnTerrainOperationData >() >= 1)
+	{
+		s >> MemberAlignedVector< Layer, MemberComposite< Layer > >(L"layers", m_layers);
+		return;
+	}
+
+	// Single entity scattered before layers.
+	Layer layer;
+	s >> resource::Member< world::EntityData >(L"entity", layer.entity);
+	s >> Member< int32_t >(L"count", layer.count, AttributeRange(0.0f));
+	s >> Member< int32_t >(L"attribute", layer.attribute, AttributeRange(0.0f, (float)(hf::Heightfield::MaxAttributes - 1)));
+	s >> Member< std::wstring >(L"layer", layer.targetLayer);
+	s >> Member< float >(L"spacing", layer.spacing, AttributeRange(1.0f) | AttributeUnit(UnitType::Metres));
+	m_layers.clear();
+	m_layers.push_back(layer);
+}
+
+void ScatterOnTerrainOperationData::Layer::serialize(ISerializer& s)
+{
+	s >> resource::Member< world::EntityData >(L"entity", entity);
+	s >> Member< int32_t >(L"count", count, AttributeRange(0.0f));
+	s >> Member< int32_t >(L"attribute", attribute, AttributeRange(0.0f, (float)(hf::Heightfield::MaxAttributes - 1)));
+	s >> Member< std::wstring >(L"targetLayer", targetLayer);
+	s >> Member< float >(L"spacing", spacing, AttributeRange(1.0f) | AttributeUnit(UnitType::Metres));
 }
 
 }

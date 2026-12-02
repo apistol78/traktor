@@ -117,6 +117,11 @@ bool SplatLayer::haveMask() const
 	return true;
 }
 
+uint32_t SplatLayer::getChannels() const
+{
+	return !m_rules.empty() ? Heightfield::LySplat : 0;
+}
+
 void SplatLayer::serialize(ISerializer& s)
 {
 	HeightfieldAssetLayer::serialize(s);

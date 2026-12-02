@@ -58,7 +58,7 @@ bool TerrainEditData::create(const db::Instance* heightfieldInstance, const hf::
 	m_storage = new hf::TileStorage(m_heightfieldInstance, heightfieldAsset, cachePath);
 
 	m_worldExtent = heightfieldAsset->getWorldExtent();
-	m_tileCount = std::max(heightfieldAsset->getTileCount(), 1);
+	m_tileCount = heightfieldAsset->getTileCount();
 
 	m_size = m_storage->readSize();
 	if (m_size <= 0)

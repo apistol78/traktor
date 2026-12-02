@@ -66,10 +66,6 @@
 			<second>{0} x {0} tiles</second>
 		</item>
 		<item>
-			<first>HEIGHTFIELD_ASSET_UNTILED</first>
-			<second>Untiled</second>
-		</item>
-		<item>
 			<first>IMPORT_HEIGHTFIELD_WIZARDTOOL_DESCRIPTION</first>
 			<second>Import heightfield...</second>
 		</item>

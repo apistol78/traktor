@@ -72,10 +72,20 @@ struct CachedTile
 	uint64_t lastUsed;
 };
 
+struct CachedStamp
+{
+	uint64_t lastWriteTime; //!< When stored stream was written; zero if not stored.
+	uint64_t stamp;
+	bool written; //!< Written through storage, thus read from instance until stored stream change.
+};
+
 Semaphore s_cacheLock;
 SmallMap< std::wstring, CachedTile > s_cache;
 int64_t s_cacheBytes = 0;
 uint64_t s_cacheUseCounter = 0;
+
+Semaphore s_stampsLock;
+SmallMap< std::wstring, CachedStamp > s_stamps;
 
 //! Compressed data stream of instance, closed when destroyed.
 struct ReadStream
@@ -115,6 +125,61 @@ struct ReadStream
 		return Reader(inflate).read(block, bytes) == bytes;
 	}
 };
+
+//! Stamp of stream, or when it was written if stored before stamps; zero if missing.
+uint64_t readStreamStamp(const db::Instance* instance, const std::wstring& name)
+{
+	ReadStream stream;
+	int32_t size;
+	uint64_t stamp;
+	if (stream.open(instance, name, size, stamp) && stamp != 0)
+		return stamp;
+
+	DateTime lastWriteTime;
+	if (stream.data && instance->getDataLastWriteTime(name, lastWriteTime))
+		return lastWriteTime.getSecondsSinceEpoch();
+
+	return 0;
+}
+
+//! When stored stream was written; zero if not stored.
+uint64_t readLastWriteTime(const db::Instance* instance, const std::wstring& name)
+{
+	DateTime lastWriteTime;
+	return instance->getDataLastWriteTime(name, lastWriteTime) ? lastWriteTime.getSecondsSinceEpoch() : 0;
+}
+
+//! Stamp of stream through cache shared by all storages; pending writes might be reverted, thus written streams aren't cached until stored.
+uint64_t readCachedStreamStamp(const db::Instance* instance, const std::wstring& name, bool stored)
+{
+	const std::wstring key = instance->getGuid().format() + L"/" + name;
+	const uint64_t lastWriteTime = stored ? readLastWriteTime(instance, name) : 0;
+
+	bool written = false;
+	{
+		T_ANONYMOUS_VAR(Acquire< Semaphore >)(s_stampsLock);
+		const auto it = s_stamps.find(key);
+		if (it == s_stamps.end())
+		{
+			if (lastWriteTime == 0)
+				return 0;
+		}
+		else if (it->second.lastWriteTime == lastWriteTime)
+		{
+			if (!it->second.written)
+				return it->second.stamp;
+			written = true;
+		}
+	}
+
+	const uint64_t stamp = readStreamStamp(instance, name);
+	if (!written && lastWriteTime != 0)
+	{
+		T_ANONYMOUS_VAR(Acquire< Semaphore >)(s_stampsLock);
+		s_stamps[key] = { lastWriteTime, stamp, false };
+	}
+	return stamp;
+}
 
 std::wstring getStreamName(int32_t stream)
 {
@@ -317,15 +382,18 @@ TileStorage::TileStorage(db::Instance* instance, const HeightfieldAsset* asset, 
 	const float base[] = { asset->getWorldExtent().x(), asset->getWorldExtent().y(), asset->getWorldExtent().z(), (float)m_tileCount };
 	m_baseStamp = hash64(base, sizeof(base));
 
-	const int32_t count = std::max(m_tileCount, 1);
-	const int32_t tiles = count * count;
+	const int32_t tiles = m_tileCount * m_tileCount;
 	m_ownStamps.resize(m_layers.size() * tiles, 0);
 	m_stamps.resize(m_layers.size() * tiles, 0);
 	m_globalStamps.resize(m_layers.size(), 0);
 
+	AlignedVector< std::wstring > storedNames;
+	m_instance->getDataNames(storedNames);
+	std::sort(storedNames.begin(), storedNames.end());
+
 	for (int32_t layer = 0; layer < (int32_t)m_layers.size(); ++layer)
 		for (int32_t i = 0; i < tiles; ++i)
-			m_ownStamps[layer * tiles + i] = readOwnStamp(layer, i % count, i / count);
+			m_ownStamps[layer * tiles + i] = readOwnStamp(layer, i % m_tileCount, i / m_tileCount, &storedNames);
 
 	calculateStamps(true);
 
@@ -334,7 +402,7 @@ TileStorage::TileStorage(db::Instance* instance, const HeightfieldAsset* asset, 
 	{
 		int32_t size;
 		uint32_t channels;
-		if (m_layers[i / tiles]->haveData() && readHeader(i / tiles, (i % tiles) % count, (i % tiles) / count, size, channels))
+		if (m_layers[i / tiles]->haveData() && readHeader(i / tiles, (i % tiles) % m_tileCount, (i % tiles) / m_tileCount, size, channels))
 			m_tileSize = size;
 	}
 }
@@ -361,8 +429,7 @@ std::wstring TileStorage::getCacheKey(int32_t layer) const
 
 uint64_t TileStorage::getStamp(int32_t layer, int32_t tileX, int32_t tileZ) const
 {
-	const int32_t count = std::max(m_tileCount, 1);
-	return m_stamps[layer * count * count + tileX + tileZ * count];
+	return m_stamps[layer * m_tileCount * m_tileCount + tileX + tileZ * m_tileCount];
 }
 
 uint64_t TileStorage::getGlobalStamp(int32_t layer) const
@@ -372,18 +439,18 @@ uint64_t TileStorage::getGlobalStamp(int32_t layer) const
 
 int32_t TileStorage::readSize() const
 {
-	return m_tileSize * std::max(m_tileCount, 1);
+	return m_tileSize * m_tileCount;
 }
 
 uint32_t TileStorage::readChannels() const
 {
-	const int32_t count = std::max(m_tileCount, 1);
 	uint32_t channels = 0;
 	for (int32_t layer = 0; layer < (int32_t)m_layers.size(); ++layer)
 	{
-		for (int32_t tz = 0; tz < count && channels != Heightfield::LyAll; ++tz)
+		channels |= m_layers[layer]->getChannels();
+		for (int32_t tz = 0; tz < m_tileCount && channels != Heightfield::LyAll; ++tz)
 		{
-			for (int32_t tx = 0; tx < count && channels != Heightfield::LyAll; ++tx)
+			for (int32_t tx = 0; tx < m_tileCount && channels != Heightfield::LyAll; ++tx)
 			{
 				int32_t size;
 				uint32_t tileChannels;
@@ -404,7 +471,7 @@ Ref< Heightfield > TileStorage::readHeightfield(const Vector4& worldExtent, uint
 		return nullptr;
 	}
 
-	return readHeightfieldRegion(-1, worldExtent, size / std::max(m_tileCount, 1), 0, 0, size, 1, channels);
+	return readHeightfieldRegion(-1, worldExtent, size / m_tileCount, 0, 0, size, 1, channels);
 }
 
 Ref< Heightfield > TileStorage::readHeightfieldTile(const Vector4& worldExtent, int32_t tileX, int32_t tileZ, int32_t border, uint32_t channels) const
@@ -416,7 +483,7 @@ Ref< Heightfield > TileStorage::readHeightfieldTile(const Vector4& worldExtent, 
 		return nullptr;
 	}
 
-	const int32_t tileSize = size / std::max(m_tileCount, 1);
+	const int32_t tileSize = size / m_tileCount;
 	return readHeightfieldRegion(-1, worldExtent, tileSize, tileX * tileSize - border, tileZ * tileSize - border, tileSize + 1 + 2 * border, 1, channels);
 }
 
@@ -429,7 +496,7 @@ Ref< Heightfield > TileStorage::readHeightfieldOverview(const Vector4& worldExte
 		return nullptr;
 	}
 
-	return readHeightfieldRegion(-1, worldExtent, fullSize / std::max(m_tileCount, 1), 0, 0, fullSize, fullSize / size, channels);
+	return readHeightfieldRegion(-1, worldExtent, fullSize / m_tileCount, 0, 0, fullSize, fullSize / size, channels);
 }
 
 Ref< Heightfield > TileStorage::readHeightfieldOverview(const Vector4& worldExtent) const
@@ -446,14 +513,13 @@ Ref< Heightfield > TileStorage::readHeightfieldOverview(const Vector4& worldExte
 
 uint32_t TileStorage::readStamp(int32_t tileX0, int32_t tileZ0, int32_t tileX1, int32_t tileZ1) const
 {
-	const int32_t count = std::max(m_tileCount, 1);
 	const int32_t top = (int32_t)m_layers.size() - 1;
 
 	Murmur3 hash;
 	hash.begin();
-	for (int32_t tz = std::max(tileZ0, 0); tz <= std::min(tileZ1, count - 1); ++tz)
+	for (int32_t tz = std::max(tileZ0, 0); tz <= std::min(tileZ1, m_tileCount - 1); ++tz)
 	{
-		for (int32_t tx = std::max(tileX0, 0); tx <= std::min(tileX1, count - 1); ++tx)
+		for (int32_t tx = std::max(tileX0, 0); tx <= std::min(tileX1, m_tileCount - 1); ++tx)
 		{
 			const uint64_t stamp = getStamp(top, tx, tz);
 			hash.feedBuffer(&stamp, sizeof(stamp));
@@ -476,9 +542,8 @@ Ref< Heightfield > TileStorage::readMergedTile(const Vector4& worldExtent, int32
 	}
 
 	// Output of layer is read from cache, or evaluated from output of layer below, or from an empty tile if base, which is also cached.
-	const int32_t count = std::max(m_tileCount, 1);
 	const std::wstring name = m_instance->getGuid().format() + L"_" + toString(m_layers[layer]->getId()) + L"_" + toString(tileX) + L"_" + toString(tileZ);
-	return HeightfieldCache::getInstance().get(m_cachePath, name, getStamp(layer, tileX, tileZ), getTileExtent(worldExtent, count), getTileCenter(worldExtent, count, tileX, tileZ), [&]() -> Ref< Heightfield > {
+	return HeightfieldCache::getInstance().get(m_cachePath, name, getStamp(layer, tileX, tileZ), getTileExtent(worldExtent, m_tileCount), getTileCenter(worldExtent, m_tileCount, tileX, tileZ), [&]() -> Ref< Heightfield > {
 		Ref< Heightfield > merged = (layer > 0) ? readMergedTile(worldExtent, tileX, tileZ, layer) : createTile(worldExtent, tileX, tileZ);
 		if (!merged || !m_layers[layer]->apply(this, layer, worldExtent, tileX, tileZ, merged))
 			return nullptr;
@@ -501,7 +566,6 @@ bool TileStorage::writeLayerTiles(int32_t layer, int32_t tileX0, int32_t tileZ0,
 		int32_t which;
 	};
 
-	const int32_t count = std::max(m_tileCount, 1);
 	const int32_t width = tileX1 - tileX0 + 1;
 
 	const bool haveData = m_layers[layer]->haveData();
@@ -553,6 +617,10 @@ bool TileStorage::writeLayerTiles(int32_t layer, int32_t tileX0, int32_t tileZ0,
 				return false;
 			}
 			writes.push_back({ stream, i, w });
+
+			const uint64_t lastWriteTime = readLastWriteTime(m_instance, name);
+			T_ANONYMOUS_VAR(Acquire< Semaphore >)(s_stampsLock);
+			s_stamps[m_instance->getGuid().format() + L"/" + name] = { lastWriteTime, 0, true };
 		}
 
 		stamps.push_back(createStamp());
@@ -582,7 +650,7 @@ bool TileStorage::writeLayerTiles(int32_t layer, int32_t tileX0, int32_t tileZ0,
 	{
 		const int32_t tileX = tileX0 + i % width;
 		const int32_t tileZ = tileZ0 + i / width;
-		m_ownStamps[layer * count * count + tileX + tileZ * count] = readOwnStamp(layer, tileX, tileZ);
+		m_ownStamps[layer * m_tileCount * m_tileCount + tileX + tileZ * m_tileCount] = readOwnStamp(layer, tileX, tileZ, nullptr);
 	}
 
 	// Global layers aren't evaluated again for each write through storage, thus their outputs are unique to storage.
@@ -610,8 +678,7 @@ Ref< Heightfield > TileStorage::readLayerHeightfield(int32_t layer, const Vector
 		return nullptr;
 	}
 
-	const int32_t count = std::max(m_tileCount, 1);
-	const int32_t tileSize = size / count;
+	const int32_t tileSize = size / m_tileCount;
 
 	Ref< Heightfield > heightfield = readHeightfieldRegion(layer, worldExtent, tileSize, 0, 0, size, 1, Heightfield::LyAll);
 	if (!heightfield)
@@ -622,18 +689,18 @@ Ref< Heightfield > TileStorage::readLayerHeightfield(int32_t layer, const Vector
 		outMask->resize((size_t)size * size);
 
 		// Masks are read through layer, since layer decide mask of tiles; tiles of a row are read in parallel.
-		for (int32_t tz = 0; tz < count; ++tz)
+		for (int32_t tz = 0; tz < m_tileCount; ++tz)
 		{
-			AlignedVector< AlignedVector< uint16_t > > masks(count);
+			AlignedVector< AlignedVector< uint16_t > > masks(m_tileCount);
 			AlignedVector< Job::task_t > tasks;
-			for (int32_t tx = 0; tx < count; ++tx)
+			for (int32_t tx = 0; tx < m_tileCount; ++tx)
 				tasks.push_back([&, tx]() {
 					if (!readLayerTile(layer, worldExtent, tx, tz, &masks[tx]))
 						masks[tx].clear();
 				});
 			JobManager::getInstance().fork(tasks.c_ptr(), tasks.size());
 
-			for (int32_t tx = 0; tx < count; ++tx)
+			for (int32_t tx = 0; tx < m_tileCount; ++tx)
 			{
 				if (masks[tx].size() != (size_t)tileSize * tileSize)
 				{
@@ -652,23 +719,22 @@ Ref< Heightfield > TileStorage::readLayerHeightfield(int32_t layer, const Vector
 
 bool TileStorage::writeLayerHeightfield(int32_t layer, const Heightfield* heightfield, const AlignedVector< uint16_t >* mask) const
 {
-	const int32_t count = std::max(m_tileCount, 1);
 	const int32_t size = heightfield->getSize();
-	if ((size % count) != 0)
+	if ((size % m_tileCount) != 0)
 	{
-		log::error << L"Unable to write heightfield; size " << size << L" not divisible into " << count << L" tiles." << Endl;
+		log::error << L"Unable to write heightfield; size " << size << L" not divisible into " << m_tileCount << L" tiles." << Endl;
 		return false;
 	}
 
-	const int32_t tileSize = size / count;
+	const int32_t tileSize = size / m_tileCount;
 
 	// Tiles of a row are written together so they're encoded in parallel.
-	for (int32_t tz = 0; tz < count; ++tz)
+	for (int32_t tz = 0; tz < m_tileCount; ++tz)
 	{
 		RefArray< const Heightfield > tiles;
 		AlignedVector< AlignedVector< uint16_t > > masks;
 
-		for (int32_t tx = 0; tx < count; ++tx)
+		for (int32_t tx = 0; tx < m_tileCount; ++tx)
 		{
 			const int32_t x0 = tx * tileSize;
 			const int32_t z0 = tz * tileSize;
@@ -715,7 +781,7 @@ bool TileStorage::writeLayerHeightfield(int32_t layer, const Heightfield* height
 			tiles.push_back(tile);
 		}
 
-		if (!writeLayerTiles(layer, 0, tz, count - 1, tz, tiles, mask ? &masks : nullptr))
+		if (!writeLayerTiles(layer, 0, tz, m_tileCount - 1, tz, tiles, mask ? &masks : nullptr))
 			return false;
 	}
 
@@ -724,15 +790,14 @@ bool TileStorage::writeLayerHeightfield(int32_t layer, const Heightfield* height
 
 Ref< Heightfield > TileStorage::createTile(const Vector4& worldExtent, int32_t tileX, int32_t tileZ) const
 {
-	const int32_t count = std::max(m_tileCount, 1);
-	const int32_t size = readSize() / count;
+	const int32_t size = readSize() / m_tileCount;
 	if (size <= 0)
 	{
 		log::error << L"Unable to create heightfield tile; no data in instance." << Endl;
 		return nullptr;
 	}
 
-	Ref< Heightfield > tile = new Heightfield(size, getTileExtent(worldExtent, count), getTileCenter(worldExtent, count, tileX, tileZ));
+	Ref< Heightfield > tile = new Heightfield(size, getTileExtent(worldExtent, m_tileCount), getTileCenter(worldExtent, m_tileCount, tileX, tileZ));
 	tile->setGridHeight(0, 0, 0.5f);
 	std::fill_n(tile->getHeights(), (size_t)size * size, tile->getHeights()[0]);
 	std::memset(tile->getCuts(), 0xff, ((size_t)size * size + 7) / 8);
@@ -742,9 +807,8 @@ Ref< Heightfield > TileStorage::createTile(const Vector4& worldExtent, int32_t t
 
 Ref< Heightfield > TileStorage::readStoredTile(int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ) const
 {
-	const int32_t count = std::max(m_tileCount, 1);
-	const Vector4 tileExtent = getTileExtent(worldExtent, count);
-	const Vector4 tileCenter = getTileCenter(worldExtent, count, tileX, tileZ);
+	const Vector4 tileExtent = getTileExtent(worldExtent, m_tileCount);
+	const Vector4 tileCenter = getTileCenter(worldExtent, m_tileCount, tileX, tileZ);
 
 	ReadStream heights;
 	int32_t size;
@@ -758,16 +822,9 @@ Ref< Heightfield > TileStorage::readStoredTile(int32_t layer, const Vector4& wor
 		if (!stream)
 			return nullptr;
 
-		Ref< Heightfield > tile;
-		if (m_tileCount > 0)
-		{
-			Ref< IStream > inflate = new compress::InflateStreamZip(stream, c_zipBufferSize);
-			tile = HeightfieldFormat().read(inflate, tileExtent, tileCenter);
-			inflate->close();
-		}
-		else
-			tile = HeightfieldFormat().read(stream, tileExtent, tileCenter);
-
+		Ref< IStream > inflate = new compress::InflateStreamZip(stream, c_zipBufferSize);
+		Ref< Heightfield > tile = HeightfieldFormat().read(inflate, tileExtent, tileCenter);
+		inflate->close();
 		stream->close();
 
 		if (!tile)
@@ -836,36 +893,23 @@ std::wstring TileStorage::getChannelName(int32_t layer, const std::wstring& chan
 {
 	// Negative layer is unprefixed, as data was named before layers.
 	const std::wstring name = (layer >= 0) ? L"L" + toString(m_layers[layer]->getId()) + L"_" + channel : channel;
-	return (m_tileCount > 0) ? name + L"_" + toString(tileX) + L"_" + toString(tileZ) : name;
+	return name + L"_" + toString(tileX) + L"_" + toString(tileZ);
 }
 
-uint64_t TileStorage::readOwnStamp(int32_t layer, int32_t tileX, int32_t tileZ) const
+uint64_t TileStorage::readOwnStamp(int32_t layer, int32_t tileX, int32_t tileZ, const AlignedVector< std::wstring >* storedNames) const
 {
-	const std::wstring names[] = {
-		getChannelName(layer, c_streamNames[StHeights], tileX, tileZ),
-		getChannelName(layer, c_streamNames[StMask], tileX, tileZ),
-		getChannelName(-1, L"Data", tileX, tileZ)
-	};
+	const int32_t layers[] = { layer, layer, -1 };
+	const wchar_t* channels[] = { c_streamNames[StHeights], c_streamNames[StMask], L"Data" };
 	const bool stored[] = { m_layers[layer]->haveData(), m_layers[layer]->haveMask() && layer > 0, layer == 0 && m_layers[layer]->haveData() };
 
-	uint64_t stamps[sizeof_array(names)] = { 0 };
-	for (int32_t i = 0; i < sizeof_array(names); ++i)
+	uint64_t stamps[sizeof_array(stored)] = { 0 };
+	for (int32_t i = 0; i < sizeof_array(stored); ++i)
 	{
 		if (!stored[i])
 			continue;
 
-		ReadStream stream;
-		int32_t size;
-		uint64_t stamp;
-		if (stream.open(m_instance, names[i], size, stamp) && stamp != 0)
-		{
-			stamps[i] = stamp;
-			continue;
-		}
-
-		DateTime lastWriteTime;
-		if (stream.data && m_instance->getDataLastWriteTime(names[i], lastWriteTime))
-			stamps[i] = lastWriteTime.getSecondsSinceEpoch();
+		const std::wstring name = getChannelName(layers[i], channels[i], tileX, tileZ);
+		stamps[i] = readCachedStreamStamp(m_instance, name, !storedNames || std::binary_search(storedNames->begin(), storedNames->end(), name));
 	}
 
 	return hash64(stamps, sizeof(stamps));
@@ -873,8 +917,7 @@ uint64_t TileStorage::readOwnStamp(int32_t layer, int32_t tileX, int32_t tileZ) 
 
 void TileStorage::calculateStamps(bool global) const
 {
-	const int32_t count = std::max(m_tileCount, 1);
-	const int32_t tiles = count * count;
+	const int32_t tiles = m_tileCount * m_tileCount;
 
 	// Output of global layer depend on entire output of layer below.
 	for (int32_t layer = 0; layer < (int32_t)m_layers.size(); ++layer)
@@ -916,14 +959,9 @@ bool TileStorage::readHeader(int32_t layer, int32_t tileX, int32_t tileZ, int32_
 	if (!stream)
 		return false;
 
-	Ref< IStream > source = stream;
-	if (m_tileCount > 0)
-		source = new compress::InflateStreamZip(stream, 4096);
-
-	const bool result = HeightfieldFormat().readHeader(source, outSize, outChannels);
-
-	if (source != stream)
-		source->close();
+	Ref< IStream > inflate = new compress::InflateStreamZip(stream, 4096);
+	const bool result = HeightfieldFormat().readHeader(inflate, outSize, outChannels);
+	inflate->close();
 	stream->close();
 
 	return result;
@@ -976,8 +1014,7 @@ Ref< const Heightfield > TileStorage::readCachedTile(int32_t layer, const Vector
 
 Ref< Heightfield > TileStorage::readHeightfieldRegion(int32_t layer, const Vector4& worldExtent, int32_t tileSize, int32_t x0, int32_t z0, int32_t width, int32_t step, uint32_t channels) const
 {
-	const int32_t count = std::max(m_tileCount, 1);
-	const int32_t size = tileSize * count;
+	const int32_t size = tileSize * m_tileCount;
 	const int32_t outSize = width / step;
 	const float cellX = worldExtent.x() / size;
 	const float cellZ = worldExtent.z() / size;
@@ -985,7 +1022,7 @@ Ref< Heightfield > TileStorage::readHeightfieldRegion(int32_t layer, const Vecto
 	const Vector4 extent = (width == size) ? worldExtent : Vector4(cellX * width, worldExtent.y(), cellZ * width, 0.0f);
 	Ref< Heightfield > heightfield = new Heightfield(outSize, extent, Vector4::zero());
 
-	// Optional channels are only read if stored; tiles without channel contribute the channel's default.
+	// Optional channels are only read if stored or added by a layer; tiles without channel contribute the channel's default.
 	const uint32_t optionalChannels = (channels != 0) ? (channels & readChannels()) : 0;
 	Ref< Heightfield > defaults = new Heightfield(1, worldExtent, Vector4::zero());
 	defaults->createIndices();
@@ -1067,7 +1104,7 @@ Ref< Heightfield > TileStorage::readHeightfieldRegion(int32_t layer, const Vecto
 		}
 
 		int32_t iz0, iz1;
-		regionRange(tz, count, tileSize, z0, width, iz0, iz1);
+		regionRange(tz, m_tileCount, tileSize, z0, width, iz0, iz1);
 
 		// Bands of whole output rows are accumulated in parallel.
 		tasks.resize(0);
@@ -1104,7 +1141,7 @@ Ref< Heightfield > TileStorage::readHeightfieldRegion(int32_t layer, const Vecto
 					const size_t tileIndexStride = tile->getIndices() ? 4 : 0;
 
 					int32_t ix0, ix1;
-					regionRange(tx, count, tileSize, x0, width, ix0, ix1);
+					regionRange(tx, m_tileCount, tileSize, x0, width, ix0, ix1);
 
 					for (int32_t iz = bz0; iz < bz1; ++iz)
 					{

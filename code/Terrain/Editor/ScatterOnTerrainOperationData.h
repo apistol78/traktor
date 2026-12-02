@@ -8,6 +8,7 @@
  */
 #pragma once
 
+#include "Core/Containers/AlignedVector.h"
 #include "Resource/Id.h"
 #include "Scene/Editor/ISceneOperationData.h"
 
@@ -31,9 +32,10 @@ class EntityData;
 namespace traktor::terrain
 {
 
-/*! Operation data for scattering instances of an entity over terrain, by density of a heightfield attribute.
+/*! Operation data for scattering instances of entities over terrain, by density of heightfield attributes.
  * \ingroup Terrain
  *
+ * Layers are scattered in order; entities keep their space from entities scattered by earlier layers.
  * Must be placed before operations which should include scattered entities, such as align to terrain.
  */
 class T_DLLCLASS ScatterOnTerrainOperationData : public scene::ISceneOperationData
@@ -41,29 +43,24 @@ class T_DLLCLASS ScatterOnTerrainOperationData : public scene::ISceneOperationDa
 	T_RTTI_CLASS;
 
 public:
-	//! Entity which is scattered.
-	const resource::Id< world::EntityData >& getEntity() const { return m_entity; }
+	/*! Entity scattered into a scene layer. */
+	struct Layer
+	{
+		resource::Id< world::EntityData > entity; //!< Entity which is scattered.
+		int32_t count = 1000;					  //!< Number of entities scattered over entire terrain.
+		int32_t attribute = 0;					  //!< Heightfield attribute which density control where entities are scattered.
+		std::wstring targetLayer = L"Trees";	  //!< Name of scene layer which entities are added to; created if not in scene.
+		float spacing = 4.0f;					  //!< Minimum distance between entities, and to entities already in target layer; entities of different layers keep average of their spacings.
 
-	//! Number of entities scattered over entire terrain.
-	int32_t getCount() const { return m_count; }
+		void serialize(ISerializer& s);
+	};
 
-	//! Heightfield attribute which density control where entities are scattered.
-	int32_t getAttribute() const { return m_attribute; }
-
-	//! Name of layer which entities are added to; created if not in scene.
-	const std::wstring& getLayer() const { return m_layer; }
-
-	//! Minimum distance between scattered entities, and to entities already in layer.
-	float getSpacing() const { return m_spacing; }
+	const AlignedVector< Layer >& getLayers() const { return m_layers; }
 
 	virtual void serialize(ISerializer& s) override final;
 
 private:
-	resource::Id< world::EntityData > m_entity;
-	int32_t m_count = 1000;
-	int32_t m_attribute = 0;
-	std::wstring m_layer = L"Trees";
-	float m_spacing = 4.0f;
+	AlignedVector< Layer > m_layers;
 };
 
 }

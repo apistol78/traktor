@@ -10,6 +10,7 @@
 
 #include "Core/Containers/AlignedVector.h"
 #include "Core/Containers/SmallMap.h"
+#include "Core/Math/Vector4.h"
 #include "Core/Thread/Semaphore.h"
 #include "Scene/Editor/ISceneOperator.h"
 
@@ -23,14 +24,22 @@
 #	define T_DLLCLASS T_DLLIMPORT
 #endif
 
+namespace traktor::hf
+{
+
+class TileStorage;
+
+}
+
 namespace traktor::terrain
 {
 
-/*! Scene operator which scatter instances of an entity over terrain, by density of a heightfield attribute.
+/*! Scene operator which scatter instances of entities over terrain, by density of heightfield attributes.
  * \ingroup Terrain
  *
  * Each cell of a grid, as large as spacing, has one candidate position; the requested number of candidates
- * are picked in order of random value divided by density, skipping those too close to picked ones.
+ * are picked in order of random value divided by density, skipping those too close to picked ones,
+ * to entities already in target layer or to entities scattered by earlier layers.
  */
 class T_DLLCLASS ScatterOnTerrainOperator : public scene::ISceneOperator
 {
@@ -74,16 +83,30 @@ private:
 		int32_t cellZ;
 	};
 
-	//! Sorted candidates of last scattering of a seed.
+	//! Sorted candidates of last scattering of a layer.
 	struct CachedCandidates
 	{
-		uint32_t hash = 0;	//!< Hash of heightfield and parameters which candidates are gathered from.
+		uint32_t hash = 0;	//!< Hash of heightfield which candidates are gathered from.
 		AlignedVector< Candidate > candidates;
 	};
 
 	std::wstring m_heightfieldCachePath;
 	mutable Semaphore m_candidatesLock;
-	mutable SmallMap< uint32_t, CachedCandidates > m_candidates;	//!< Keyed by seed, thus each scattering keep its own.
+	mutable SmallMap< uint32_t, CachedCandidates > m_candidates;	//!< Keyed by seed and spacing, thus each layer keep its own.
+
+	/*! Sorted candidates of a layer, gathered from heightfield tiles unless kept from last scattering.
+	 * \param heightfieldHash Hash of heightfield and its stored tiles.
+	 */
+	bool getCandidates(
+		const hf::TileStorage& storage,
+		const Vector4& worldExtent,
+		int32_t tileCount,
+		uint32_t heightfieldHash,
+		uint32_t seed,
+		uint8_t attribute,
+		float spacing,
+		AlignedVector< Candidate >& outCandidates
+	) const;
 };
 
 }

@@ -44,7 +44,7 @@ class HeightfieldAssetLayer;
  *
  * Each channel of a layer's tile, heights, cuts, splats, colors, each attribute
  * and mask, is stored as a separate compressed instance data stream,
- * "L<id>_<channel>" or, when tiled, "L<id>_<channel>_<x>_<z>".
+ * "L<id>_<channel>_<x>_<z>".
  * Merged reads start from base layer, as stored or applied onto an empty
  * tile if it doesn't store data, then let each layer above modify output of
  * layer below. Size of tiles is read from first tile stored by any layer
@@ -52,7 +52,8 @@ class HeightfieldAssetLayer;
  *
  * Each stream carry a stamp, written along with it, so outputs of layers can be
  * cached outside of instance, in HeightfieldCache, keyed by stamps of everything
- * they're evaluated from.
+ * they're evaluated from. Stamps are read through a cache shared by all storages,
+ * valid as long as stored stream isn't written again.
  */
 class T_DLLCLASS TileStorage : public Object
 {
@@ -65,7 +66,7 @@ public:
 	/*! \param cachePath Directory where outputs of layers are cached; not cached if empty. */
 	explicit TileStorage(const db::Instance* instance, const HeightfieldAsset* asset, const Path& cachePath = Path());
 
-	/*! \param tileCount Number of tiles along each side, instead of asset's, 0 for a single untiled channel. */
+	/*! \param tileCount Number of tiles along each side, instead of asset's. */
 	explicit TileStorage(db::Instance* instance, const HeightfieldAsset* asset, int32_t tileCount);
 
 	//! Size of overview; heightfield is downsampled by largest power of two which keep samples within overview sample distance, or until within maximum overview size.
@@ -74,7 +75,7 @@ public:
 	//! Release decoded tiles kept by region reads.
 	static void flushCache();
 
-	/*! Number of tiles along each side; 0 if data is stored as a single, untiled, channel. */
+	//! Number of tiles along each side.
 	int32_t getTileCount() const { return m_tileCount; }
 
 	//! Key of layer, or of merged layers if -1, unique among all storages; for caches shared by storages.
@@ -89,7 +90,7 @@ public:
 	//! Number of samples along each side of the whole heightfield; 0 if no layer store any tile.
 	int32_t readSize() const;
 
-	//! Optional channels, Heightfield::Layers, stored by any tile of any layer.
+	//! Optional channels, Heightfield::Layers, stored by any tile of any layer or added by any layer.
 	uint32_t readChannels() const;
 
 	/*! Read merged heightfield.
@@ -155,8 +156,10 @@ private:
 	//! Name of channel of layer, or of data stored before layers if layer is -1.
 	std::wstring getChannelName(int32_t layer, const std::wstring& channel, int32_t tileX, int32_t tileZ) const;
 
-	//! Read stamp of tile of layer from its streams; streams stored before stamps are stamped by when they were written.
-	uint64_t readOwnStamp(int32_t layer, int32_t tileX, int32_t tileZ) const;
+	/*! Read stamp of tile of layer from its streams; streams stored before stamps are stamped by when they were written.
+	 * \param storedNames Sorted names of streams stored in instance; all are assumed stored if null.
+	 */
+	uint64_t readOwnStamp(int32_t layer, int32_t tileX, int32_t tileZ, const AlignedVector< std::wstring >* storedNames) const;
 
 	//! Calculate stamps of each layer's output from stamps of stored tiles; stamps of entire outputs are only calculated if global.
 	void calculateStamps(bool global) const;

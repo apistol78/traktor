@@ -33,6 +33,11 @@ bool HeightfieldAssetLayer::haveMask() const
 	return false;
 }
 
+uint32_t HeightfieldAssetLayer::getChannels() const
+{
+	return 0;
+}
+
 void HeightfieldAssetLayer::serialize(ISerializer& s)
 {
 	s >> Member< int32_t >(L"id", m_id, AttributePrivate());

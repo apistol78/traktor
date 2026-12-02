@@ -66,6 +66,9 @@ public:
 	//! True if mask of layer's tiles is stored.
 	virtual bool haveMask() const;
 
+	//! Optional channels, Heightfield::Layers, which apply() may add to tiles, beside channels layer store.
+	virtual uint32_t getChannels() const;
+
 	virtual void serialize(ISerializer& s) override;
 
 	//! Unique identifier, names layer's data channels; never reused.

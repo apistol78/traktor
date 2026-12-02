@@ -51,7 +51,7 @@ public:
 
 	void setTileCount(int32_t tileCount) { m_tileCount = tileCount; }
 
-	/*! Number of tiles along each side; 0 if data is stored as a single, untiled, channel. */
+	//! Number of tiles along each side.
 	int32_t getTileCount() const { return m_tileCount; }
 
 	//! Add layer on top, with an unused identifier.
@@ -65,7 +65,7 @@ public:
 
 private:
 	Vector4 m_worldExtent = Vector4::zero();
-	int32_t m_tileCount = 0;
+	int32_t m_tileCount = 1;
 	int32_t m_nextLayerId = 1;
 	RefArray< HeightfieldAssetLayer > m_layers;
 };

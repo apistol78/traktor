@@ -173,7 +173,7 @@ bool readTerrainHeightfield(editor::IPipelineBuilder* pipelineBuilder, const Gui
 void getTerrainTileRange(const hf::HeightfieldAsset* heightfieldAsset, const Aabb3& localBounds, int32_t outRange[4])
 {
 	const Vector4& worldExtent = heightfieldAsset->getWorldExtent();
-	const int32_t tileCount = std::max(heightfieldAsset->getTileCount(), 1);
+	const int32_t tileCount = heightfieldAsset->getTileCount();
 	const float c_epsilon = 0.01f;
 
 	outRange[0] = outRange[1] = 0;
@@ -216,13 +216,13 @@ bool createTerrainModels(editor::IPipelineBuilder* pipelineBuilder, const std::w
 
 	const Vector4& worldExtent = heightfieldAsset->getWorldExtent();
 	const hf::TileStorage tileStorage(heightfieldInstance, heightfieldAsset, heightfieldCachePath);
-	const int32_t tileCount = std::max(heightfieldAsset->getTileCount(), 1);
+	const int32_t tileCount = heightfieldAsset->getTileCount();
 
 	int32_t range[4];
 	getTerrainTileRange(heightfieldAsset, bounds.empty() ? bounds : bounds.transform(terrain.transform.inverse()), range);
 
 	int32_t borderSamples = 0;
-	if (border > 0.0f && heightfieldAsset->getTileCount() > 0)
+	if (border > 0.0f)
 	{
 		const int32_t size = tileStorage.readSize();
 		if (size <= 0)
@@ -243,9 +243,7 @@ bool createTerrainModels(editor::IPipelineBuilder* pipelineBuilder, const std::w
 			selected[tile] = true;
 
 			Ref< Job > job = JobManager::getInstance().add([&, tx, tz, tile]() {
-				Ref< hf::Heightfield > heightfield = (heightfieldAsset->getTileCount() > 0) ?
-					tileStorage.readHeightfieldTile(worldExtent, tx, tz, borderSamples) :
-					tileStorage.readHeightfield(worldExtent);
+				Ref< hf::Heightfield > heightfield = tileStorage.readHeightfieldTile(worldExtent, tx, tz, borderSamples);
 				if (heightfield)
 					models[tile] = hf::ConvertHeightfield().convert(heightfield, 1, c_heightfieldMaxError);
 			});

@@ -204,7 +204,7 @@ void addTileDependencies(
 	int32_t overviewSize)
 {
 	const uint32_t flags = editor::PdfBuild | editor::PdfResource;
-	const int32_t tileCount = std::max(heightfieldAsset->getTileCount(), 1);
+	const int32_t tileCount = heightfieldAsset->getTileCount();
 	const hf::TileStorage tileStorage(heightfieldInstance, heightfieldAsset);
 	const std::wstring path = (tileX >= 0) ? outputPath + L"/Tiles/" + toString(tileX) + L"_" + toString(tileZ) : outputPath + L"/Overview";
 	const uint32_t assetHash = DeepHash(heightfieldAsset).get();
@@ -318,11 +318,11 @@ bool TerrainPipeline::buildDependencies(
 	for (const Guid& materialInterface : c_materialInterfaces)
 		pipelineDepends->addDependency(materialInterface, editor::PdfUse);
 
-	// Resources for each tile, untiled terrains are a single tile, and a low resolution overview of entire terrain.
+	// Resources for each tile, and a low resolution overview of entire terrain.
 	Ref< const hf::HeightfieldAsset > heightfieldAsset = pipelineDepends->getObjectReadOnly< hf::HeightfieldAsset >(terrainAsset->getHeightfield());
 	if (heightfieldAsset)
 	{
-		const int32_t tileCount = std::max(heightfieldAsset->getTileCount(), 1);
+		const int32_t tileCount = heightfieldAsset->getTileCount();
 
 		Ref< db::Instance > heightfieldInstance = pipelineDepends->getSourceDatabase()->getInstance(terrainAsset->getHeightfield());
 		const int32_t size = heightfieldInstance ? hf::TileStorage(heightfieldInstance, heightfieldAsset).readSize() : 0;
@@ -535,7 +535,7 @@ bool TerrainPipeline::buildOutput(
 		terrainResource->m_surfaceShader = resource::Id< render::Shader >(surfaceShaderGuid);
 
 		// Tile resources are built as dependencies; only their ids are needed here.
-		const int32_t tileCount = std::max(heightfieldAsset->getTileCount(), 1);
+		const int32_t tileCount = heightfieldAsset->getTileCount();
 		terrainResource->m_tileCount = tileCount;
 		terrainResource->m_tileSize = size / tileCount;
 		for (int32_t tz = 0; tz < tileCount; ++tz)

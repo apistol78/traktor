@@ -191,7 +191,7 @@ bool ErosionLayer::readEroded(const TileStorage* storage, int32_t layer, const V
 		return false;
 	}
 
-	const int32_t count = std::max(storage->getTileCount(), 1);
+	const int32_t count = storage->getTileCount();
 	const int32_t tileSize = fullSize / count;
 	const int32_t size = (m_resolution > 0.0f) ? clamp((int32_t)(worldExtent.x() / m_resolution + 0.5f), 2, fullSize) : fullSize;
 

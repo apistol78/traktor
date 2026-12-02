@@ -1,0 +1,1146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Heightfield Tile Storage</title>
+<style>
+/* Layout: masthead, sticky contents rail, one reading column with wide figures; same vocabulary as the Vulkan renderer document. */
+:root {
+	color-scheme: light;
+	--paper: #f3f6f4;
+	--surface: #ffffff;
+	--surface-2: #ebf1ed;
+	--ink: #16241d;
+	--ink-2: #3d5247;
+	--muted: #66786e;
+	--rule: #d3ddd7;
+	--rule-strong: #b3c4ba;
+	--accent: #2f6b3f;
+	--accent-soft: #e1efe4;
+	--code-bg: #e7efea;
+	--wr: #a3620a;
+	--wr-fill: #fbecd4;
+	--rd: #2c63c6;
+	--rd-fill: #dde7fa;
+	--st: #7446be;
+	--st-fill: #ece3f8;
+	--hd: #5b6d75;
+	--hd-fill: #e2e9ec;
+	--pl: #0e8347;
+	--pl-fill: #d8f0e2;
+	--warn: #8d5a00;
+	--warn-bg: #fbf0dc;
+	--info: #1f5d8c;
+	--info-bg: #e3eef8;
+	--hazard: #b3261e;
+	--hazard-bg: #fbe7e5;
+	--font-display: "Bahnschrift", "DIN Alternate", "Barlow", "Roboto Condensed", "Segoe UI", system-ui, sans-serif;
+	--font-text: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", "Noto Sans", Arial, sans-serif;
+	--font-mono: "Cascadia Mono", "Cascadia Code", "JetBrains Mono", "SF Mono", Consolas, "DejaVu Sans Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme="light"]) {
+		color-scheme: dark;
+		--paper: #0e1512;
+		--surface: #141d18;
+		--surface-2: #1a2620;
+		--ink: #e0eae4;
+		--ink-2: #afc2b7;
+		--muted: #899d92;
+		--rule: #283a31;
+		--rule-strong: #3a4f44;
+		--accent: #7fcf93;
+		--accent-soft: #17321f;
+		--code-bg: #1b2821;
+		--wr: #eeb257;
+		--wr-fill: #372912;
+		--rd: #7ea8ff;
+		--rd-fill: #1b2b4a;
+		--st: #b699f3;
+		--st-fill: #2a2140;
+		--hd: #94a7ae;
+		--hd-fill: #23313a;
+		--pl: #52cf8c;
+		--pl-fill: #163426;
+		--warn: #f0bf66;
+		--warn-bg: #33270f;
+		--info: #8ec3ee;
+		--info-bg: #14283a;
+		--hazard: #ff8a80;
+		--hazard-bg: #3a1b1a;
+	}
+}
+:root[data-theme="dark"] {
+	color-scheme: dark;
+	--paper: #0e1512;
+	--surface: #141d18;
+	--surface-2: #1a2620;
+	--ink: #e0eae4;
+	--ink-2: #afc2b7;
+	--muted: #899d92;
+	--rule: #283a31;
+	--rule-strong: #3a4f44;
+	--accent: #7fcf93;
+	--accent-soft: #17321f;
+	--code-bg: #1b2821;
+	--wr: #eeb257;
+	--wr-fill: #372912;
+	--rd: #7ea8ff;
+	--rd-fill: #1b2b4a;
+	--st: #b699f3;
+	--st-fill: #2a2140;
+	--hd: #94a7ae;
+	--hd-fill: #23313a;
+	--pl: #52cf8c;
+	--pl-fill: #163426;
+	--warn: #f0bf66;
+	--warn-bg: #33270f;
+	--info: #8ec3ee;
+	--info-bg: #14283a;
+	--hazard: #ff8a80;
+	--hazard-bg: #3a1b1a;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+	margin: 0;
+	background: var(--paper);
+	color: var(--ink);
+	font: 16px/1.6 var(--font-text);
+}
+a { color: var(--accent); text-underline-offset: 2px; }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+code { font-family: var(--font-mono); font-size: .86em; }
+p code, li code, dd code, figcaption code, .note code, h3 code, td code {
+	background: var(--code-bg);
+	padding: .06em .32em;
+	border-radius: 3px;
+	overflow-wrap: anywhere;
+}
+
+.wrap { max-width: 86rem; margin-inline: auto; padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); }
+@media (max-width: 520px) { .wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); } }
+
+/* Masthead */
+.masthead { background: var(--surface); border-bottom: 1px solid var(--rule); }
+.masthead .wrap { padding-block: 40px 30px; }
+.eyebrow { margin: 0 0 14px; font: 600 .76rem/1.2 var(--font-text); letter-spacing: .09em; text-transform: uppercase; color: var(--accent); }
+.eyebrow code { font-size: 1em; text-transform: none; letter-spacing: 0; background: none; padding: 0; }
+h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: clamp(2rem, 4.4vw, 3rem); line-height: 1.08; letter-spacing: -.005em; text-wrap: balance; }
+.lede { margin: 14px 0 0; max-width: 46rem; font-size: 1.14rem; color: var(--ink-2); }
+.meta { margin: 14px 0 0; max-width: 46rem; font-size: .85rem; color: var(--muted); }
+
+/* Layout */
+.layout { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 56px; align-items: start; padding-block: 32px 72px; }
+.toc { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; font-size: .9rem; }
+.toc summary { cursor: pointer; padding-block: 4px; font: 600 .76rem/1.2 var(--font-text); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+.toc ol { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 1px; }
+.toc a { display: grid; grid-template-columns: 1.7rem 1fr; gap: 4px; padding: 4px 8px; border-radius: 4px; color: var(--ink-2); text-decoration: none; }
+.toc a:hover { background: var(--surface-2); color: var(--ink); }
+.toc .n { font-family: var(--font-mono); font-size: .82em; color: var(--muted); padding-top: .12em; }
+main.doc { min-width: 0; max-width: 64rem; }
+@media (max-width: 1080px) {
+	.layout { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+	.toc { position: static; max-height: none; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 10px 14px; }
+}
+
+/* Text */
+.doc section { border-top: 1px solid var(--rule); margin-top: 28px; padding-top: 6px; }
+.doc section:first-of-type { border-top: 0; margin-top: 0; padding-top: 0; }
+h2 { display: flex; gap: 14px; align-items: baseline; margin: 22px 0 12px; font-family: var(--font-display); font-weight: 600; font-size: 1.7rem; line-height: 1.2; text-wrap: balance; }
+h2 .n { min-width: 1.7rem; font-family: var(--font-mono); font-size: .88rem; font-weight: 600; color: var(--accent); }
+h3 { margin: 28px 0 8px; font-family: var(--font-display); font-weight: 600; font-size: 1.18rem; line-height: 1.3; text-wrap: balance; }
+.doc p, .doc ul, .doc ol { max-width: 46rem; }
+.doc p { margin: 0 0 14px; }
+.doc ul, .doc ol { margin: 0 0 16px; padding-left: 1.35rem; }
+.doc li { margin: 5px 0; }
+ol.steps > li::marker { font-family: var(--font-mono); font-weight: 600; color: var(--accent); }
+
+/* At a glance */
+.glance { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr); max-width: 54rem; margin: 18px 0 22px; border-top: 1px solid var(--rule); }
+.glance dt, .glance dd { margin: 0; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.glance dt { padding-right: 16px; font-weight: 600; }
+.glance dd { color: var(--ink-2); }
+@media (max-width: 620px) {
+	.glance { grid-template-columns: minmax(0, 1fr); }
+	.glance dt { border-bottom: 0; padding-bottom: 0; }
+}
+
+/* Notes */
+.note { max-width: 46rem; margin: 18px 0; padding: 12px 16px; background: var(--surface); border: 1px solid var(--rule-strong); border-radius: 6px; }
+.note p { margin: 0 0 8px; }
+.note p:last-child { margin-bottom: 0; }
+.tag { display: inline-block; margin-bottom: 8px; padding: 4px 7px; border-radius: 3px; font: 700 .68rem/1 var(--font-text); letter-spacing: .09em; text-transform: uppercase; }
+.note.inv .tag { background: var(--accent-soft); color: var(--accent); }
+.note.perf .tag { background: var(--warn-bg); color: var(--warn); }
+.note.beh .tag { background: var(--info-bg); color: var(--info); }
+
+/* Tables */
+.tbl { overflow-x: auto; margin: 16px 0 24px; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; }
+table { width: 100%; border-collapse: collapse; font-size: .875rem; line-height: 1.45; }
+th, td { padding: 9px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--rule); }
+th { background: var(--surface-2); font-weight: 600; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.c { text-align: center; white-space: nowrap; }
+tr.grp td { background: var(--surface-2); font-weight: 600; font-size: .8rem; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+table.narrow { min-width: 36rem; }
+table.wide { min-width: 52rem; }
+
+/* Figures */
+figure { margin: 22px 0 30px; }
+.fig { overflow-x: auto; padding: 14px 16px; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; }
+.fig svg.dg { min-width: 780px; }
+.fig-title { margin: 0 0 6px; font: 600 .76rem/1.3 var(--font-text); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+figcaption { max-width: 46rem; margin-top: 10px; font-size: .88rem; color: var(--ink-2); }
+figcaption b { color: var(--ink); font-weight: 600; }
+
+/* SVG diagram vocabulary */
+svg.dg { display: block; width: 100%; height: auto; font-family: var(--font-text); }
+.dg text { fill: var(--ink); font-size: 12px; }
+.dg .nm { font-size: 13px; font-weight: 600; fill: var(--ink); }
+.dg .tb { font-size: 12px; font-weight: 600; fill: var(--ink); }
+.dg .it { font-style: italic; }
+.dg .sm { font-size: 11px; fill: var(--ink-2); }
+.dg .grp { font-size: 9.5px; font-weight: 700; letter-spacing: .06em; fill: var(--muted); }
+.dg .mono { font-family: var(--font-mono); font-size: 11px; fill: var(--ink); }
+.dg .mono13 { font-family: var(--font-mono); font-size: 13px; font-weight: 600; fill: var(--ink); }
+.dg .halo { paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.dg .body { fill: var(--surface); }
+.dg .head { fill: var(--surface-2); }
+.dg .keyhead { fill: var(--accent-soft); }
+.dg .frame { fill: none; stroke: var(--ink-2); stroke-width: 1.2; }
+.dg .keyframe { fill: none; stroke: var(--accent); stroke-width: 2; }
+.dg .sep { stroke: var(--ink-2); stroke-width: 1; }
+.dg .pkg { fill: var(--surface-2); stroke: var(--rule-strong); stroke-width: 1.2; }
+.dg .pkgtab { fill: var(--surface-2); stroke: var(--rule-strong); stroke-width: 1.2; }
+.dg .note { fill: var(--warn-bg); stroke: var(--warn); stroke-width: 1; }
+.dg .assoc { fill: none; stroke: var(--ink-2); stroke-width: 1.3; }
+.dg .depl { fill: none; stroke: var(--ink-2); stroke-width: 1.2; stroke-dasharray: 5 3; }
+.dg .wr { fill: none; stroke: var(--wr); stroke-width: 2; }
+.dg .rd { fill: none; stroke: var(--rd); stroke-width: 2; }
+.dg .flow { fill: none; stroke: var(--ink-2); stroke-width: 1.2; }
+.dg .life { stroke: var(--rule-strong); stroke-width: 1.2; stroke-dasharray: 4 4; }
+.dg .ret { fill: none; stroke: var(--ink-2); stroke-width: 1.2; stroke-dasharray: 5 3; }
+.dg .mko { fill: none; stroke: var(--ink-2); stroke-width: 1.4; }
+.dg .mkh { fill: var(--surface); stroke: var(--ink-2); stroke-width: 1.3; }
+.dg .mkd { fill: var(--ink-2); }
+.dg .mkw { fill: var(--wr); }
+.dg .mkr { fill: var(--rd); }
+.dg .f-hd { fill: var(--hd-fill); stroke: var(--hd); stroke-width: 1; }
+.dg .f-st { fill: var(--st-fill); stroke: var(--st); stroke-width: 1; }
+.dg .f-rd { fill: var(--rd-fill); stroke: var(--rd); stroke-width: 1; }
+.dg .f-pl { fill: var(--pl-fill); stroke: var(--pl); stroke-width: 1; }
+.dg .f-wr { fill: var(--wr-fill); stroke: var(--wr); stroke-width: 1; }
+.dg .cell { fill: var(--surface-2); stroke: var(--ink-2); stroke-width: 1; }
+.dg .cellg { fill: var(--st-fill); stroke: var(--st); stroke-width: 1.2; }
+
+/* Legend */
+.legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 12px 0 8px; padding: 10px 14px; font-size: .84rem; color: var(--ink-2); background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.legend svg { width: 40px; height: 14px; flex: none; }
+
+/* Observations */
+.obs { list-style: none; margin: 16px 0; padding: 0; display: grid; gap: 12px; max-width: 54rem; }
+.obs > li { margin: 0; padding: 12px 16px; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; }
+.obs h4 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 6px; font-family: var(--font-text); font-size: 1rem; font-weight: 600; }
+.obs p { margin: 0 0 6px; }
+.obs .where { margin: 6px 0 0; font-size: .82rem; color: var(--muted); }
+.chip { padding: 4px 7px; border-radius: 3px; font: 700 .66rem/1 var(--font-text); letter-spacing: .08em; text-transform: uppercase; }
+.chip.gp { background: var(--hazard-bg); color: var(--hazard); }
+.chip.pf { background: var(--warn-bg); color: var(--warn); }
+.chip.bh { background: var(--info-bg); color: var(--info); }
+.chip.iv { background: var(--accent-soft); color: var(--accent); }
+
+footer { border-top: 1px solid var(--rule); color: var(--muted); font-size: .85rem; }
+footer .wrap { padding-block: 20px 36px; }
+
+@media print {
+	.toc { display: none; }
+	.layout { display: block; }
+	body { background: #fff; }
+	.fig, .tbl, .note, .obs > li { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+
+<header class="masthead">
+	<div class="wrap">
+		<p class="eyebrow">Traktor engine · <code>code/Heightfield/Editor</code></p>
+		<h1>Heightfield Tile Storage</h1>
+		<p class="lede">How <code>TileStorage</code> keeps a heightfield asset's layers as tiled data streams, evaluates the layer stack into merged tiles, tracks change with stamps, and which editor tools, pipelines and operators read and write through it.</p>
+		<p class="meta">Describes <code>master</code> at <code>a4848f0fd</code> with the working-tree changes of 2 December 2026. Paths are relative to the repository root. References name classes and functions rather than line numbers.</p>
+	</div>
+</header>
+
+<div class="wrap layout">
+
+<nav class="toc" aria-label="Contents">
+	<details open>
+		<summary>Contents</summary>
+		<ol>
+			<li><a href="#overview"><span class="n">1</span><span>Overview</span></a></li>
+			<li><a href="#model"><span class="n">2</span><span>Class model</span></a></li>
+			<li><a href="#streams"><span class="n">3</span><span>Data streams</span></a></li>
+			<li><a href="#evaluation"><span class="n">4</span><span>Evaluating the layer stack</span></a></li>
+			<li><a href="#stamps"><span class="n">5</span><span>Stamps</span></a></li>
+			<li><a href="#caches"><span class="n">6</span><span>Caches</span></a></li>
+			<li><a href="#reading"><span class="n">7</span><span>Reading</span></a></li>
+			<li><a href="#writing"><span class="n">8</span><span>Writing</span></a></li>
+			<li><a href="#threads"><span class="n">9</span><span>Threads</span></a></li>
+			<li><a href="#usages"><span class="n">10</span><span>Usages</span></a></li>
+			<li><a href="#notes"><span class="n">11</span><span>Observations</span></a></li>
+			<li><a href="#sources"><span class="n">A</span><span>Source map</span></a></li>
+		</ol>
+	</details>
+</nav>
+
+<main class="doc">
+
+<!-- 1 -->
+<section id="overview">
+<h2><span class="n">1</span>Overview</h2>
+
+<p>A heightfield asset is a database instance. Its object, <code>HeightfieldAsset</code>, holds the world extent, the number of tiles along each side and a stack of layers. The samples are stored next to the object as named binary data streams of the same instance. With the local database provider each stream is a file beside the <code>.xdi</code>, such as <code>Heightfield_L0_Heights_0_0.xdd</code>.</p>
+
+<p><code>TileStorage</code> is the only code that knows how those streams are named and encoded. It reads and writes the data of single layers, evaluates the layer stack into merged tiles, derives stamps that change whenever the output of a tile changes, and caches evaluated output. Editors, wizards, pipelines, scene operators, the navmesh pipeline, physics and the MCP server all go through it. It lives in <code>Traktor.Heightfield.Editor</code>: the runtime never sees it, only the <code>Heightfield</code> resources that pipelines build from its output.</p>
+
+<dl class="glance">
+	<dt>Files</dt>
+	<dd><code>code/Heightfield/Editor/TileStorage.h</code>, <code>TileStorage.cpp</code></dd>
+	<dt>Grid</dt>
+	<dd><code>tileCount</code> × <code>tileCount</code> tiles of <code>tileSize</code> × <code>tileSize</code> samples. The tile count comes from the asset, or from a constructor argument. The tile size is read from the first tile that any layer has stored.</dd>
+	<dt>State</dt>
+	<dd>A reference to the instance, a const snapshot of the asset's layers, and stamps for every tile of every layer, all taken when the storage is constructed.</dd>
+	<dt>Lifetime</dt>
+	<dd>Usually a stack value for one operation. <code>TerrainEditData</code> keeps one for a whole scene-editor edit session.</dd>
+	<dt>Concurrency</dt>
+	<dd>Reads can run from many jobs at once and fork jobs of their own. Writes update the stamp arrays without a lock, so they need the storage to themselves.</dd>
+	<dt>Caches</dt>
+	<dd>Layer outputs on disk (<code>HeightfieldCache</code>), decoded tiles in memory (up to 4 GiB, shared by all storages), and the eroded heightfield of each erosion layer.</dd>
+</dl>
+</section>
+
+<!-- 2 -->
+<section id="model">
+<h2><span class="n">2</span>Class model</h2>
+
+<p>The asset owns its layers. A storage is built from the asset and the instance, keeps a const snapshot of the layers, and calls into them to evaluate tiles. Layers call back into the storage for their own stored data and for the output of layers below. This two-way dependency is the core of the design: <code>TileStorage</code> knows the stream format and the stamps, the layers know what to do with a tile.</p>
+
+<figure>
+	<p class="fig-title">Figure 1 · Classes around TileStorage</p>
+	<div class="fig">
+		<svg class="dg" viewBox="0 0 1000 720" role="img" aria-label="UML class diagram. HeightfieldAsset composes an ordered list of HeightfieldAssetLayer. TileStorage reads the asset when constructed, references a db::Instance through m_instance, keeps a const snapshot of the layers in m_layers, uses HeightfieldCache and creates Heightfield tiles. HeightfieldAssetLayer calls back into TileStorage. Eight layer classes derive from HeightfieldAssetLayer: EditLayer, ErosionLayer, NoiseLayer, MountainLayer, ShapeLayer, TerraceLayer, SplatLayer and AttributeLayer.">
+			<defs>
+				<marker id="f1o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L9,5 L1,9" class="mko"/></marker>
+			</defs>
+
+			<!-- HeightfieldAsset -->
+			<rect x="20" y="40" width="230" height="169" class="body"/>
+			<rect x="20" y="40" width="230" height="40" class="head"/>
+			<rect x="20" y="40" width="230" height="169" class="frame"/>
+			<line x1="20" y1="80" x2="250" y2="80" class="sep"/>
+			<line x1="20" y1="137" x2="250" y2="137" class="sep"/>
+			<text x="135" y="58" text-anchor="middle" class="nm">HeightfieldAsset</text>
+			<text x="135" y="73" text-anchor="middle" class="sm">ISerializable · .xdi object</text>
+			<text x="30" y="97" class="mono">m_worldExtent : Vector4</text>
+			<text x="30" y="112" class="mono">m_tileCount : int32</text>
+			<text x="30" y="127" class="mono">m_nextLayerId : int32</text>
+			<text x="30" y="154" class="mono">getWorldExtent()</text>
+			<text x="30" y="169" class="mono">getTileCount()</text>
+			<text x="30" y="184" class="mono">getLayers()</text>
+			<text x="30" y="199" class="mono">addLayer(layer)</text>
+
+			<!-- TileStorage -->
+			<rect x="310" y="40" width="380" height="304" class="body"/>
+			<rect x="310" y="40" width="380" height="40" class="keyhead"/>
+			<rect x="310" y="40" width="380" height="304" class="keyframe"/>
+			<line x1="310" y1="80" x2="690" y2="80" class="sep"/>
+			<line x1="310" y1="212" x2="690" y2="212" class="sep"/>
+			<text x="500" y="58" text-anchor="middle" class="nm">TileStorage</text>
+			<text x="500" y="73" text-anchor="middle" class="sm">Object · Traktor.Heightfield.Editor</text>
+			<text x="320" y="97" class="mono">m_layerHashes : uint64[layers]</text>
+			<text x="320" y="112" class="mono">m_cachePath : Path</text>
+			<text x="320" y="127" class="mono">m_tileCount : int32</text>
+			<text x="320" y="142" class="mono">m_tileSize : int32</text>
+			<text x="320" y="157" class="mono">m_baseStamp : uint64</text>
+			<text x="320" y="172" class="mono">m_ownStamps, m_stamps : uint64[layers×tiles]</text>
+			<text x="320" y="187" class="mono">m_globalStamps : uint64[layers]</text>
+			<text x="320" y="202" class="mono">m_written : bool</text>
+			<text x="320" y="229" class="grp">MERGED</text>
+			<text x="378" y="229" class="mono">readHeightfield · readHeightfieldTile</text>
+			<text x="378" y="244" class="mono">readHeightfieldOverview · readMergedTile</text>
+			<text x="320" y="259" class="grp">LAYER</text>
+			<text x="378" y="259" class="mono">readLayerTile · readLayerHeightfield</text>
+			<text x="378" y="274" class="mono">writeLayerTiles · writeLayerHeightfield</text>
+			<text x="320" y="289" class="grp">STORED</text>
+			<text x="378" y="289" class="mono">readStoredTile · readStoredMask · createTile</text>
+			<text x="320" y="304" class="grp">STAMPS</text>
+			<text x="378" y="304" class="mono">getStamp · getGlobalStamp · readStamp</text>
+			<text x="320" y="319" class="grp">META</text>
+			<text x="378" y="319" class="mono">readSize · readChannels · getCacheKey</text>
+			<text x="320" y="334" class="grp">STATIC</text>
+			<text x="378" y="334" class="mono">calculateOverviewSize · flushCache</text>
+
+			<!-- db::Instance -->
+			<rect x="770" y="40" width="215" height="127" class="body"/>
+			<rect x="770" y="40" width="215" height="40" class="head"/>
+			<rect x="770" y="40" width="215" height="127" class="frame"/>
+			<line x1="770" y1="80" x2="985" y2="80" class="sep"/>
+			<text x="877" y="58" text-anchor="middle" class="nm">db::Instance</text>
+			<text x="877" y="73" text-anchor="middle" class="sm">Traktor.Database</text>
+			<text x="780" y="97" class="mono">readData(name)</text>
+			<text x="780" y="112" class="mono">writeData(name)</text>
+			<text x="780" y="127" class="mono">getDataLastWriteTime(name)</text>
+			<text x="780" y="142" class="mono">removeAllData()</text>
+			<text x="780" y="157" class="mono">getGuid()</text>
+
+			<!-- HeightfieldCache -->
+			<rect x="770" y="195" width="215" height="82" class="body"/>
+			<rect x="770" y="195" width="215" height="40" class="head"/>
+			<rect x="770" y="195" width="215" height="82" class="frame"/>
+			<line x1="770" y1="235" x2="985" y2="235" class="sep"/>
+			<text x="877" y="213" text-anchor="middle" class="nm">HeightfieldCache</text>
+			<text x="877" y="228" text-anchor="middle" class="sm">ISingleton · files on disk</text>
+			<text x="780" y="252" class="mono">get(cachePath, name, stamp,</text>
+			<text x="780" y="267" class="mono">    extent, center, create)</text>
+
+			<!-- Heightfield -->
+			<rect x="770" y="305" width="215" height="127" class="body"/>
+			<rect x="770" y="305" width="215" height="40" class="head"/>
+			<rect x="770" y="305" width="215" height="127" class="frame"/>
+			<line x1="770" y1="345" x2="985" y2="345" class="sep"/>
+			<text x="877" y="323" text-anchor="middle" class="nm">Heightfield</text>
+			<text x="877" y="338" text-anchor="middle" class="sm">Traktor.Heightfield · runtime</text>
+			<text x="780" y="362" class="mono">heights : uint16 × size²</text>
+			<text x="780" y="377" class="mono">cuts : 1 bit × size²</text>
+			<text x="780" y="392" class="mono">splats, colors : 4 × uint8</text>
+			<text x="780" y="407" class="mono">indices : 4 × uint8</text>
+			<text x="780" y="422" class="mono">attributes[16] : uint8</text>
+
+			<!-- TileStorage relations, right -->
+			<line x1="690" y1="110" x2="768" y2="110" class="assoc" marker-end="url(#f1o)"/>
+			<text x="730" y="103" text-anchor="middle" class="sm">m_instance</text>
+			<line x1="690" y1="236" x2="768" y2="236" class="depl" marker-end="url(#f1o)"/>
+			<text x="730" y="229" text-anchor="middle" class="sm">«use»</text>
+			<line x1="690" y1="326" x2="768" y2="326" class="depl" marker-end="url(#f1o)"/>
+			<text x="730" y="319" text-anchor="middle" class="sm">«create»</text>
+
+			<!-- TileStorage reads asset -->
+			<line x1="310" y1="120" x2="252" y2="120" class="depl" marker-end="url(#f1o)"/>
+			<text x="281" y="113" text-anchor="middle" class="sm">«read»</text>
+
+			<!-- Static cache note -->
+			<path d="M540,380 H738 L750,392 V442 H540 Z" class="note"/>
+			<path d="M738,380 V392 H750" class="sep"/>
+			<line x1="580" y1="344" x2="580" y2="380" class="depl"/>
+			<text x="550" y="400" class="mono">static s_cache</text>
+			<text x="550" y="416" class="sm">decoded tiles, LRU, up to 4 GiB</text>
+			<text x="550" y="432" class="sm">shared by all storages</text>
+
+			<!-- Composition asset -> layers -->
+			<polygon points="135,209 141,218 135,227 129,218" class="mkd"/>
+			<line x1="135" y1="227" x2="135" y2="440" class="assoc"/>
+			<text x="143" y="300" class="mono">m_layers</text>
+			<text x="143" y="316" class="sm">{ordered, bottom first}</text>
+			<text x="143" y="432" class="sm">1..*</text>
+
+			<!-- TileStorage -> layers (snapshot) -->
+			<path d="M400,344 V470 H312" class="assoc" marker-end="url(#f1o)"/>
+			<text x="356" y="463" text-anchor="middle" class="mono">m_layers</text>
+			<text x="394" y="400" text-anchor="end" class="sm">const snapshot</text>
+
+			<!-- Layers -> TileStorage (callback) -->
+			<path d="M310,540 H470 V347" class="depl" marker-end="url(#f1o)"/>
+			<text x="390" y="533" text-anchor="middle" class="sm">«use» const TileStorage*</text>
+
+			<!-- HeightfieldAssetLayer -->
+			<rect x="20" y="440" width="290" height="154" class="body"/>
+			<rect x="20" y="440" width="290" height="40" class="head"/>
+			<rect x="20" y="440" width="290" height="154" class="frame"/>
+			<line x1="20" y1="480" x2="310" y2="480" class="sep"/>
+			<line x1="20" y1="522" x2="310" y2="522" class="sep"/>
+			<text x="165" y="458" text-anchor="middle" class="nm it">HeightfieldAssetLayer</text>
+			<text x="165" y="473" text-anchor="middle" class="sm">ISerializable · abstract</text>
+			<text x="30" y="497" class="mono">m_id : int32   stream prefix L&lt;id&gt;</text>
+			<text x="30" y="512" class="mono">m_name : wstring</text>
+			<text x="30" y="539" class="mono it">apply(storage, layer, ext, tx, tz, io)</text>
+			<text x="30" y="554" class="mono it">read(storage, layer, ext, tx, tz, mask)</text>
+			<text x="30" y="569" class="mono">isGlobal() · haveData() · haveMask()</text>
+			<text x="30" y="584" class="mono">getChannels() : Heightfield::Layers</text>
+
+			<!-- Generalization -->
+			<polygon points="165,594 173,608 157,608" class="mkh"/>
+			<line x1="165" y1="608" x2="165" y2="620" class="assoc"/>
+			<line x1="76.5" y1="620" x2="923.5" y2="620" class="assoc"/>
+			<g class="assoc">
+				<line x1="76.5" y1="620" x2="76.5" y2="632"/>
+				<line x1="197.5" y1="620" x2="197.5" y2="632"/>
+				<line x1="318.5" y1="620" x2="318.5" y2="632"/>
+				<line x1="439.5" y1="620" x2="439.5" y2="632"/>
+				<line x1="560.5" y1="620" x2="560.5" y2="632"/>
+				<line x1="681.5" y1="620" x2="681.5" y2="632"/>
+				<line x1="802.5" y1="620" x2="802.5" y2="632"/>
+				<line x1="923.5" y1="620" x2="923.5" y2="632"/>
+			</g>
+
+			<!-- Layer subclasses -->
+			<g>
+				<rect x="20" y="632" width="113" height="70" class="body"/><rect x="20" y="632" width="113" height="24" class="head"/><rect x="20" y="632" width="113" height="70" class="frame"/><line x1="20" y1="656" x2="133" y2="656" class="sep"/>
+				<text x="76.5" y="649" text-anchor="middle" class="tb">EditLayer</text>
+				<text x="76.5" y="673" text-anchor="middle" class="mono">data · mask</text>
+				<text x="76.5" y="690" text-anchor="middle" class="sm">stored, blended</text>
+
+				<rect x="141" y="632" width="113" height="70" class="body"/><rect x="141" y="632" width="113" height="24" class="head"/><rect x="141" y="632" width="113" height="70" class="frame"/><line x1="141" y1="656" x2="254" y2="656" class="sep"/>
+				<text x="197.5" y="649" text-anchor="middle" class="tb">ErosionLayer</text>
+				<text x="197.5" y="673" text-anchor="middle" class="mono">global · mask</text>
+				<text x="197.5" y="690" text-anchor="middle" class="sm">erodes all below</text>
+
+				<rect x="262" y="632" width="113" height="70" class="body"/><rect x="262" y="632" width="113" height="24" class="head"/><rect x="262" y="632" width="113" height="70" class="frame"/><line x1="262" y1="656" x2="375" y2="656" class="sep"/>
+				<text x="318.5" y="649" text-anchor="middle" class="tb">NoiseLayer</text>
+				<text x="318.5" y="673" text-anchor="middle" class="mono">mask</text>
+				<text x="318.5" y="690" text-anchor="middle" class="sm">fractal noise</text>
+
+				<rect x="383" y="632" width="113" height="70" class="body"/><rect x="383" y="632" width="113" height="24" class="head"/><rect x="383" y="632" width="113" height="70" class="frame"/><line x1="383" y1="656" x2="496" y2="656" class="sep"/>
+				<text x="439.5" y="649" text-anchor="middle" class="tb">MountainLayer</text>
+				<text x="439.5" y="673" text-anchor="middle" class="mono">mask</text>
+				<text x="439.5" y="690" text-anchor="middle" class="sm">ridged noise</text>
+
+				<rect x="504" y="632" width="113" height="70" class="body"/><rect x="504" y="632" width="113" height="24" class="head"/><rect x="504" y="632" width="113" height="70" class="frame"/><line x1="504" y1="656" x2="617" y2="656" class="sep"/>
+				<text x="560.5" y="649" text-anchor="middle" class="tb">ShapeLayer</text>
+				<text x="560.5" y="673" text-anchor="middle" class="mono">no streams</text>
+				<text x="560.5" y="690" text-anchor="middle" class="sm">SVG shapes</text>
+
+				<rect x="625" y="632" width="113" height="70" class="body"/><rect x="625" y="632" width="113" height="24" class="head"/><rect x="625" y="632" width="113" height="70" class="frame"/><line x1="625" y1="656" x2="738" y2="656" class="sep"/>
+				<text x="681.5" y="649" text-anchor="middle" class="tb">TerraceLayer</text>
+				<text x="681.5" y="673" text-anchor="middle" class="mono">mask</text>
+				<text x="681.5" y="690" text-anchor="middle" class="sm">terraced heights</text>
+
+				<rect x="746" y="632" width="113" height="70" class="body"/><rect x="746" y="632" width="113" height="24" class="head"/><rect x="746" y="632" width="113" height="70" class="frame"/><line x1="746" y1="656" x2="859" y2="656" class="sep"/>
+				<text x="802.5" y="649" text-anchor="middle" class="tb">SplatLayer</text>
+				<text x="802.5" y="673" text-anchor="middle" class="mono">mask · LySplat</text>
+				<text x="802.5" y="690" text-anchor="middle" class="sm">splat rules</text>
+
+				<rect x="867" y="632" width="113" height="70" class="body"/><rect x="867" y="632" width="113" height="24" class="head"/><rect x="867" y="632" width="113" height="70" class="frame"/><line x1="867" y1="656" x2="980" y2="656" class="sep"/>
+				<text x="923.5" y="649" text-anchor="middle" class="tb">AttributeLayer</text>
+				<text x="923.5" y="673" text-anchor="middle" class="mono">mask</text>
+				<text x="923.5" y="690" text-anchor="middle" class="sm">attribute rules</text>
+			</g>
+		</svg>
+	</div>
+	<div class="legend" role="list">
+		<span role="listitem"><svg viewBox="0 0 40 14" aria-hidden="true"><polygon points="2,7 8,3 14,7 8,11" fill="var(--ink-2)"/><line x1="14" y1="7" x2="38" y2="7" stroke="var(--ink-2)" stroke-width="1.3"/></svg>Composition</span>
+		<span role="listitem"><svg viewBox="0 0 40 14" aria-hidden="true"><line x1="2" y1="7" x2="36" y2="7" stroke="var(--ink-2)" stroke-width="1.3"/><path d="M30,3 L37,7 L30,11" fill="none" stroke="var(--ink-2)" stroke-width="1.4"/></svg>Association (held reference)</span>
+		<span role="listitem"><svg viewBox="0 0 40 14" aria-hidden="true"><line x1="2" y1="7" x2="36" y2="7" stroke="var(--ink-2)" stroke-width="1.2" stroke-dasharray="5 3"/><path d="M30,3 L37,7 L30,11" fill="none" stroke="var(--ink-2)" stroke-width="1.4"/></svg>Dependency (call, no ownership)</span>
+		<span role="listitem"><svg viewBox="0 0 40 14" aria-hidden="true"><line x1="2" y1="7" x2="28" y2="7" stroke="var(--ink-2)" stroke-width="1.3"/><polygon points="38,7 28,2 28,12" fill="var(--surface)" stroke="var(--ink-2)" stroke-width="1.3"/></svg>Generalization</span>
+	</div>
+	<figcaption><b>Italic</b> names are abstract. The second line of each layer box tells what the layer stores in the instance: <code>data</code> is a full set of channel streams, <code>mask</code> is a coverage stream, <code>global</code> means each tile depends on the whole output below.</figcaption>
+</figure>
+
+<div class="tbl">
+<table class="wide">
+	<thead><tr><th>Class</th><th>Module</th><th>Responsibility</th></tr></thead>
+	<tbody>
+		<tr><td><code>HeightfieldAsset</code></td><td>Heightfield.Editor</td><td>Source object. World extent, tile count, layers bottom first. <code>addLayer</code> hands out ids from <code>m_nextLayerId</code>, and ids are never reused, so a new layer never picks up streams of a removed one. The default base layer is an <code>EditLayer</code> named Base with id 0.</td></tr>
+		<tr><td><code>HeightfieldAssetLayer</code></td><td>Heightfield.Editor</td><td>One step of the stack. <code>apply</code> modifies the output of the layers below in place. <code>read</code> returns the layer alone with its mask, for editors. <code>haveData</code>, <code>haveMask</code> and <code>isGlobal</code> tell the storage what is stored and how stamps propagate. <code>getChannels</code> names the optional channels <code>apply</code> may add.</td></tr>
+		<tr><td><code>TileStorage</code></td><td>Heightfield.Editor</td><td>Stream names and encoding, layer reads and writes, merged evaluation, stamps, overview sizing, the decoded-tile cache.</td></tr>
+		<tr><td><code>HeightfieldCache</code></td><td>Heightfield.Editor</td><td>Singleton disk cache of evaluated layer outputs, one file per layer and tile, valid while its stamp matches.</td></tr>
+		<tr><td><code>db::Instance</code></td><td>Database</td><td>Holds the asset object and the named data streams. The caller owns the checkout and commit around writes.</td></tr>
+		<tr><td><code>Heightfield</code></td><td>Heightfield</td><td>Sample container used for tiles and for every read result. Heights and cuts always exist; splats, colors, indices and up to 16 attributes are optional. A tile carries its world extent and center.</td></tr>
+	</tbody>
+</table>
+</div>
+</section>
+
+<!-- 3 -->
+<section id="streams">
+<h2><span class="n">3</span>Data streams</h2>
+
+<p>Each channel of a layer's tile is its own data stream named <code>L&lt;layerId&gt;_&lt;Channel&gt;_&lt;tileX&gt;_&lt;tileZ&gt;</code>. Naming by layer id, not by index, lets layers be reordered without touching data. Naming by tile coordinate means a change of tile count rewrites every stream (<code>HeightfieldAssetEditor::redistributeTiles</code> starts with <code>removeAllData</code>).</p>
+
+<div class="tbl">
+<table class="wide">
+	<thead><tr><th>Channel</th><th>Payload</th><th>Written when</th></tr></thead>
+	<tbody>
+		<tr><td><code>Heights</code></td><td><code>uint16</code> per sample. The header adds which optional channels and attributes the tile has.</td><td>Data layers, every tile.</td></tr>
+		<tr><td><code>Cuts</code></td><td>1 bit per sample, packed, set where the surface is present.</td><td>Data layers, every tile.</td></tr>
+		<tr><td><code>Splats</code></td><td>4 × <code>uint8</code> material weights.</td><td>The tile has splats.</td></tr>
+		<tr><td><code>Colors</code></td><td>4 × <code>uint8</code> color.</td><td>The tile has colors.</td></tr>
+		<tr><td><code>Indices</code></td><td>4 × <code>uint8</code>, the material of each splat weight.</td><td>The tile has indices.</td></tr>
+		<tr><td><code>Attribute&lt;n&gt;</code></td><td><code>uint8</code> density, <code>n</code> below 16.</td><td>Attribute <code>n</code> has any density in the tile.</td></tr>
+		<tr><td><code>Mask</code></td><td><code>uint16</code> coverage, 0 to 65535. Version 1 and 2 streams hold <code>uint8</code>, scaled by 257 on read.</td><td>The layer has a mask, is above the base, and masks are passed to the write.</td></tr>
+		<tr><td><code>Data_&lt;x&gt;_&lt;z&gt;</code></td><td>Whole tile in <code>HeightfieldFormat</code>, no layer prefix.</td><td>Never written. Read as the base layer's tile when the base has no <code>Heights</code> stream, for assets stored before layers existed.</td></tr>
+	</tbody>
+</table>
+</div>
+
+<figure>
+	<p class="fig-title">Figure 2 · Stream contents after inflate</p>
+	<div class="fig">
+		<svg class="dg" viewBox="0 0 1000 196" role="img" aria-label="Byte layout of streams. Every stream starts with int32 version, int32 size and uint64 stamp. The Heights stream follows with uint32 channels and uint32 attributes, then the heights. Other streams follow the stamp with their payload.">
+			<text x="20" y="64" class="tb">Heights</text>
+			<text x="20" y="79" class="sm">table of contents</text>
+			<rect x="150" y="46" width="70" height="44" class="f-hd"/>
+			<rect x="220" y="46" width="70" height="44" class="f-hd"/>
+			<rect x="290" y="46" width="140" height="44" class="f-st"/>
+			<rect x="430" y="46" width="80" height="44" class="f-rd"/>
+			<rect x="510" y="46" width="80" height="44" class="f-rd"/>
+			<rect x="590" y="46" width="390" height="44" class="f-pl"/>
+			<text x="185" y="64" text-anchor="middle" class="tb">version</text><text x="185" y="80" text-anchor="middle" class="mono">int32</text>
+			<text x="255" y="64" text-anchor="middle" class="tb">size</text><text x="255" y="80" text-anchor="middle" class="mono">int32</text>
+			<text x="360" y="64" text-anchor="middle" class="tb">stamp</text><text x="360" y="80" text-anchor="middle" class="mono">uint64</text>
+			<text x="470" y="64" text-anchor="middle" class="tb">channels</text><text x="470" y="80" text-anchor="middle" class="mono">uint32</text>
+			<text x="550" y="64" text-anchor="middle" class="tb">attributes</text><text x="550" y="80" text-anchor="middle" class="mono">uint32</text>
+			<text x="785" y="64" text-anchor="middle" class="tb">heights</text><text x="785" y="80" text-anchor="middle" class="mono">uint16 × size²</text>
+			<text x="360" y="38" text-anchor="middle" class="sm">version 2 and later</text>
+			<text x="510" y="38" text-anchor="middle" class="sm">Heightfield::Layers bits · attribute bits</text>
+
+			<text x="20" y="128" class="tb">Other channels</text>
+			<text x="20" y="143" class="sm">one per stream</text>
+			<rect x="150" y="110" width="70" height="44" class="f-hd"/>
+			<rect x="220" y="110" width="70" height="44" class="f-hd"/>
+			<rect x="290" y="110" width="140" height="44" class="f-st"/>
+			<rect x="430" y="110" width="550" height="44" class="f-pl"/>
+			<text x="185" y="128" text-anchor="middle" class="tb">version</text><text x="185" y="144" text-anchor="middle" class="mono">int32</text>
+			<text x="255" y="128" text-anchor="middle" class="tb">size</text><text x="255" y="144" text-anchor="middle" class="mono">int32</text>
+			<text x="360" y="128" text-anchor="middle" class="tb">stamp</text><text x="360" y="144" text-anchor="middle" class="mono">uint64</text>
+			<text x="705" y="128" text-anchor="middle" class="tb">payload</text><text x="705" y="144" text-anchor="middle" class="mono">Cuts · Splats · Colors · Indices · Mask · Attribute&lt;n&gt;</text>
+
+			<text x="150" y="182" class="sm">Whole stream deflate (zip) compressed with a 64 KiB buffer. All streams of one tile written together share one stamp.</text>
+		</svg>
+	</div>
+	<figcaption>Readers accept versions 1 to 3; writers always write version 3. <b>Version 1</b> streams have no stamp; their stamp is taken from the stream's last write time. <b>Version 2</b> adds the stamp. <b>Version 3</b> widens masks to 16 bits. Old streams are converted the next time their tile is written.</figcaption>
+</figure>
+
+<p>The <code>Heights</code> header doubles as the tile's table of contents. <code>readStoredTile</code> opens <code>Heights</code> first and then only the streams its header lists, and <code>readHeader</code> answers size and channels from that header alone. <code>readSize</code> and <code>readChannels</code> are built on it.</p>
+</section>
+
+<!-- 4 -->
+<section id="evaluation">
+<h2><span class="n">4</span>Evaluating the layer stack</h2>
+
+<p>The merged output of a tile is built bottom up. The base layer's stored tile is the start, or an empty tile if the base stores no data. Each layer above then modifies the output of the one below. <code>readMergedTile(worldExtent, tileX, tileZ, layerCount)</code> evaluates the lowest <code>layerCount</code> layers, all of them when it is -1.</p>
+
+<ol class="steps">
+	<li>If only the base is evaluated and it stores data, its stored tile is returned directly.</li>
+	<li>Otherwise the output of the top evaluated layer is asked for from <code>HeightfieldCache</code>, named <code>&lt;guid&gt;_&lt;layerId&gt;_&lt;x&gt;_&lt;z&gt;</code> and keyed by the layer's stamp for that tile.</li>
+	<li>On a miss the cache calls back into the storage, which reads the merged tile one layer down (recursing through steps 1 to 3), or creates an empty tile for the base. Then it calls the layer's <code>apply</code> and updates cell bounds.</li>
+	<li>The cache writes the new output to disk and returns it.</li>
+</ol>
+
+<figure>
+	<p class="fig-title">Figure 3 · readMergedTile with three layers, layer 2 stale, layer 1 cached</p>
+	<div class="fig">
+		<svg class="dg" viewBox="0 0 1000 562" role="img" aria-label="Sequence diagram. The caller asks TileStorage for a merged tile. TileStorage asks HeightfieldCache for the output of layer 2, which is stale, so the cache calls create back into TileStorage. TileStorage recursively reads the merged tile of two layers, which the cache returns from disk. TileStorage then calls apply on layer 2, which reads its stored mask through TileStorage from the instance. The tile is returned to the cache, written to disk, and returned to the caller.">
+			<defs>
+				<marker id="f3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="mkd"/></marker>
+				<marker id="f3o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L9,5 L1,9" class="mko"/></marker>
+			</defs>
+
+			<line x1="80" y1="56" x2="80" y2="552" class="life"/>
+			<line x1="290" y1="56" x2="290" y2="552" class="life"/>
+			<line x1="500" y1="56" x2="500" y2="552" class="life"/>
+			<line x1="710" y1="56" x2="710" y2="552" class="life"/>
+			<line x1="900" y1="56" x2="900" y2="552" class="life"/>
+
+			<rect x="5" y="16" width="150" height="40" class="head"/><rect x="5" y="16" width="150" height="40" class="frame"/>
+			<text x="80" y="33" text-anchor="middle" class="tb">caller</text><text x="80" y="48" text-anchor="middle" class="sm">pipeline · editor</text>
+			<rect x="215" y="16" width="150" height="40" class="keyhead"/><rect x="215" y="16" width="150" height="40" class="keyframe"/>
+			<text x="290" y="33" text-anchor="middle" class="tb">TileStorage</text><text x="290" y="48" text-anchor="middle" class="sm">cachePath set</text>
+			<rect x="425" y="16" width="150" height="40" class="head"/><rect x="425" y="16" width="150" height="40" class="frame"/>
+			<text x="500" y="33" text-anchor="middle" class="tb">HeightfieldCache</text><text x="500" y="48" text-anchor="middle" class="sm">singleton</text>
+			<rect x="635" y="16" width="150" height="40" class="head"/><rect x="635" y="16" width="150" height="40" class="frame"/>
+			<text x="710" y="33" text-anchor="middle" class="tb">layers[2]</text><text x="710" y="48" text-anchor="middle" class="sm">NoiseLayer</text>
+			<rect x="825" y="16" width="150" height="40" class="head"/><rect x="825" y="16" width="150" height="40" class="frame"/>
+			<text x="900" y="33" text-anchor="middle" class="tb">db::Instance</text><text x="900" y="48" text-anchor="middle" class="sm">data streams</text>
+
+			<line x1="80" y1="84" x2="288" y2="84" class="flow" marker-end="url(#f3a)"/>
+			<text x="185" y="78" text-anchor="middle" class="mono halo">readMergedTile(ext, x, z)</text>
+
+			<line x1="290" y1="116" x2="498" y2="116" class="flow" marker-end="url(#f3a)"/>
+			<text x="395" y="110" text-anchor="middle" class="mono halo">get("…_&lt;id₂&gt;_x_z", s[2])</text>
+
+			<path d="M500,140 H530 V156 H502" class="flow" marker-end="url(#f3a)"/>
+			<text x="538" y="153" class="sm halo">file stamp ≠ s[2]: miss</text>
+
+			<line x1="500" y1="180" x2="292" y2="180" class="flow" marker-end="url(#f3a)"/>
+			<text x="395" y="174" text-anchor="middle" class="mono halo">create()</text>
+
+			<path d="M290,204 H320 V220 H292" class="flow" marker-end="url(#f3a)"/>
+			<text x="328" y="217" class="mono halo">readMergedTile(ext, x, z, 2)</text>
+
+			<line x1="290" y1="244" x2="498" y2="244" class="flow" marker-end="url(#f3a)"/>
+			<text x="395" y="238" text-anchor="middle" class="mono halo">get("…_&lt;id₁&gt;_x_z", s[1])</text>
+
+			<line x1="500" y1="276" x2="292" y2="276" class="ret" marker-end="url(#f3o)"/>
+			<text x="395" y="270" text-anchor="middle" class="sm halo">tile, read from disk</text>
+
+			<line x1="290" y1="308" x2="708" y2="308" class="flow" marker-end="url(#f3a)"/>
+			<text x="500" y="302" text-anchor="middle" class="mono halo">apply(storage, 2, ext, x, z, tile)</text>
+
+			<line x1="710" y1="340" x2="292" y2="340" class="flow" marker-end="url(#f3a)"/>
+			<text x="500" y="334" text-anchor="middle" class="mono halo">readStoredMask(2, x, z, size)</text>
+
+			<line x1="290" y1="372" x2="898" y2="372" class="flow" marker-end="url(#f3a)"/>
+			<text x="595" y="366" text-anchor="middle" class="mono halo">readData("L&lt;id₂&gt;_Mask_x_z")</text>
+
+			<path d="M710,396 H740 V412 H712" class="flow" marker-end="url(#f3a)"/>
+			<text x="748" y="409" class="sm halo">add noise × mask in place</text>
+
+			<line x1="290" y1="436" x2="498" y2="436" class="ret" marker-end="url(#f3o)"/>
+			<text x="395" y="430" text-anchor="middle" class="sm halo">tile (create returns)</text>
+
+			<path d="M500,460 H530 V476 H502" class="flow" marker-end="url(#f3a)"/>
+			<text x="538" y="473" class="sm halo">write &lt;name&gt;.tile via temporary file</text>
+
+			<line x1="500" y1="500" x2="292" y2="500" class="ret" marker-end="url(#f3o)"/>
+			<text x="395" y="494" text-anchor="middle" class="sm halo">tile</text>
+
+			<line x1="290" y1="532" x2="82" y2="532" class="ret" marker-end="url(#f3o)"/>
+			<text x="185" y="526" text-anchor="middle" class="sm halo">tile</text>
+		</svg>
+	</div>
+	<figcaption>Without a cache path, <code>HeightfieldCache::get</code> calls <code>create()</code> directly, so every layer of the tile is evaluated on every read. Storages built for edits (<code>HeightfieldAssetEditor::modifyTiles</code>) and for stamps only (dependency passes) have no cache path.</figcaption>
+</figure>
+
+<h3>Layer contract</h3>
+<ul>
+	<li><code>apply(storage, layer, worldExtent, tileX, tileZ, inoutTile)</code> changes the merged tile of the layers below in place. It returns false only when the layer cannot read its own data.</li>
+	<li><code>read(storage, layer, worldExtent, tileX, tileZ, outMask)</code> returns the layer alone, positioned in world, and optionally its mask (0 to 65535 per sample) of where it modifies the layers below. Editors use it to show and edit one layer.</li>
+	<li><code>getChannels()</code> names the optional channels that <code>apply</code> may add to tiles which store none. <code>SplatLayer</code> returns <code>LySplat</code> while it has rules; other layers return 0.</li>
+	<li>Layers use only the storage's public API: <code>readStoredTile</code>, <code>readStoredMask</code> and <code>createTile</code> for their own data; <code>readMergedTile</code> for the output below (<code>ErosionLayer</code>, <code>EditLayer::convertHeights</code>); <code>getCacheKey</code>, <code>getGlobalStamp</code>, <code>readSize</code> and <code>getTileCount</code> for whole-heightfield work.</li>
+	<li>A layer that stores a mask but has none for a tile covers the whole tile, except edit layers above the base, which cover nothing there. The base layer's mask is never stored; it covers everything.</li>
+</ul>
+
+<div class="tbl">
+<table class="wide">
+	<thead><tr><th>Layer</th><th class="c">Data</th><th class="c">Mask</th><th class="c">Global</th><th><code>apply</code></th><th><code>read</code> returns</th></tr></thead>
+	<tbody>
+		<tr><td><code>EditLayer</code></td><td class="c">yes</td><td class="c">yes</td><td class="c"></td><td>Blends the stored tile over the tile below by mask. Delta layers add <code>stored − ZeroDelta</code> instead. Splats blend per material, colors and attributes per component, cuts are taken where the mask is at least half.</td><td>Stored tile, or an empty tile above the base; stored mask.</td></tr>
+		<tr><td><code>ErosionLayer</code></td><td class="c"></td><td class="c">yes</td><td class="c">yes</td><td>Erodes the whole heightfield below at the layer's resolution once, then upsamples the change (bicubic) onto the tile by mask.</td><td>Empty tile; mask.</td></tr>
+		<tr><td><code>NoiseLayer</code></td><td class="c"></td><td class="c">yes</td><td class="c"></td><td>Adds fractal noise, offset plus amplitude times noise, by mask.</td><td>Empty tile; mask.</td></tr>
+		<tr><td><code>MountainLayer</code></td><td class="c"></td><td class="c">yes</td><td class="c"></td><td>Adds ridged mountains inside an SVG footprint, by mask.</td><td>Empty tile; mask.</td></tr>
+		<tr><td><code>ShapeLayer</code></td><td class="c"></td><td class="c"></td><td class="c"></td><td>Rasterizes imported SVG shapes and blends their heights by coverage.</td><td>Shapes on an empty tile; coverage as mask.</td></tr>
+		<tr><td><code>TerraceLayer</code></td><td class="c"></td><td class="c">yes</td><td class="c"></td><td>Shapes heights into terraces, by mask.</td><td>Empty tile; mask.</td></tr>
+		<tr><td><code>SplatLayer</code></td><td class="c"></td><td class="c">yes</td><td class="c"></td><td>Rewrites material weights from height and slope rules, by mask.</td><td>Empty tile; mask.</td></tr>
+		<tr><td><code>AttributeLayer</code></td><td class="c"></td><td class="c">yes</td><td class="c"></td><td>Rewrites attribute densities from height and slope rules, by mask.</td><td>Empty tile; mask.</td></tr>
+	</tbody>
+</table>
+</div>
+
+<p><code>createTile</code> makes the empty tile: same size as stored tiles, heights at world zero, no sample cut, positioned at the tile's place in the world. Tile extent is the world extent divided by the tile count in X and Z, with the full Y range.</p>
+</section>
+
+<!-- 5 -->
+<section id="stamps">
+<h2><span class="n">5</span>Stamps</h2>
+
+<p>A stamp is a 64-bit value that changes whenever the output of a layer at a tile could have changed. Stamps key every cache and tell consumers what to rebuild. The constructor reads the stamp of each layer's stored streams per tile (its own stamp), through the stamp cache, and computes the rest. Nothing is evaluated to compute them.</p>
+
+<figure>
+	<p class="fig-title">Figure 4 · How stamps propagate through three layers and four tiles</p>
+	<div class="fig">
+		<svg class="dg" viewBox="0 0 1000 384" role="img" aria-label="Stamp propagation. Each tile stamp of a layer is derived from the stamp of the same tile in the layer below, starting from the base stamp plus tile index. The erosion layer is global, so its global stamp is computed from all tile stamps of the layer below and fed into every tile stamp of the erosion layer. readStamp hashes top-layer stamps over a tile range into a 32-bit value.">
+			<defs>
+				<marker id="f4a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="mkd"/></marker>
+			</defs>
+
+			<rect x="200" y="12" width="420" height="32" rx="3" class="f-rd"/>
+			<text x="410" y="33" text-anchor="middle" class="mono">readStamp(range) = Murmur3(s[2][i] in range) : uint32</text>
+
+			<text x="20" y="97" class="tb">layers[2] · NoiseLayer</text>
+			<text x="20" y="112" class="sm">tile-local</text>
+			<text x="20" y="197" class="tb">layers[1] · ErosionLayer</text>
+			<text x="20" y="212" class="sm">global</text>
+			<text x="20" y="297" class="tb">layers[0] · EditLayer</text>
+			<text x="20" y="312" class="sm">base</text>
+
+			<g>
+				<rect x="200" y="80" width="90" height="40" rx="3" class="cell"/><text x="245" y="105" text-anchor="middle" class="mono13">s[2][0]</text>
+				<rect x="310" y="80" width="90" height="40" rx="3" class="cell"/><text x="355" y="105" text-anchor="middle" class="mono13">s[2][1]</text>
+				<rect x="420" y="80" width="90" height="40" rx="3" class="cell"/><text x="465" y="105" text-anchor="middle" class="mono13">s[2][2]</text>
+				<rect x="530" y="80" width="90" height="40" rx="3" class="cell"/><text x="575" y="105" text-anchor="middle" class="mono13">s[2][3]</text>
+				<rect x="200" y="180" width="90" height="40" rx="3" class="cellg"/><text x="245" y="205" text-anchor="middle" class="mono13">s[1][0]</text>
+				<rect x="310" y="180" width="90" height="40" rx="3" class="cellg"/><text x="355" y="205" text-anchor="middle" class="mono13">s[1][1]</text>
+				<rect x="420" y="180" width="90" height="40" rx="3" class="cellg"/><text x="465" y="205" text-anchor="middle" class="mono13">s[1][2]</text>
+				<rect x="530" y="180" width="90" height="40" rx="3" class="cellg"/><text x="575" y="205" text-anchor="middle" class="mono13">s[1][3]</text>
+				<rect x="200" y="280" width="90" height="40" rx="3" class="cell"/><text x="245" y="305" text-anchor="middle" class="mono13">s[0][0]</text>
+				<rect x="310" y="280" width="90" height="40" rx="3" class="cell"/><text x="355" y="305" text-anchor="middle" class="mono13">s[0][1]</text>
+				<rect x="420" y="280" width="90" height="40" rx="3" class="cell"/><text x="465" y="305" text-anchor="middle" class="mono13">s[0][2]</text>
+				<rect x="530" y="280" width="90" height="40" rx="3" class="cell"/><text x="575" y="305" text-anchor="middle" class="mono13">s[0][3]</text>
+			</g>
+
+			<g class="flow">
+				<line x1="245" y1="78" x2="245" y2="46" marker-end="url(#f4a)"/>
+				<line x1="355" y1="78" x2="355" y2="46" marker-end="url(#f4a)"/>
+				<line x1="465" y1="78" x2="465" y2="46" marker-end="url(#f4a)"/>
+				<line x1="575" y1="78" x2="575" y2="46" marker-end="url(#f4a)"/>
+				<line x1="245" y1="178" x2="245" y2="122" marker-end="url(#f4a)"/>
+				<line x1="355" y1="178" x2="355" y2="122" marker-end="url(#f4a)"/>
+				<line x1="465" y1="178" x2="465" y2="122" marker-end="url(#f4a)"/>
+				<line x1="575" y1="178" x2="575" y2="122" marker-end="url(#f4a)"/>
+				<line x1="245" y1="278" x2="245" y2="222" marker-end="url(#f4a)"/>
+				<line x1="355" y1="278" x2="355" y2="222" marker-end="url(#f4a)"/>
+				<line x1="465" y1="278" x2="465" y2="222" marker-end="url(#f4a)"/>
+				<line x1="575" y1="278" x2="575" y2="222" marker-end="url(#f4a)"/>
+				<line x1="245" y1="350" x2="245" y2="322" marker-end="url(#f4a)"/>
+				<line x1="355" y1="350" x2="355" y2="322" marker-end="url(#f4a)"/>
+				<line x1="465" y1="350" x2="465" y2="322" marker-end="url(#f4a)"/>
+				<line x1="575" y1="350" x2="575" y2="322" marker-end="url(#f4a)"/>
+			</g>
+			<text x="410" y="368" text-anchor="middle" class="mono">m_baseStamp + i,  m_baseStamp = H(worldExtent, tileCount)</text>
+
+			<rect x="660" y="180" width="200" height="40" rx="3" class="f-st"/>
+			<text x="760" y="205" text-anchor="middle" class="mono">g[1] = H(H(s[0][*]), lh[1])</text>
+			<path d="M620,300 H760 V224" class="flow" marker-end="url(#f4a)"/>
+			<text x="768" y="266" class="sm">all tiles of layer 0</text>
+			<line x1="660" y1="200" x2="624" y2="200" class="flow" marker-end="url(#f4a)"/>
+
+			<rect x="660" y="60" width="325" height="92" rx="3" class="head"/>
+			<rect x="660" y="60" width="325" height="92" rx="3" class="frame"/>
+			<text x="672" y="82" class="mono">s[L][i] = H(below, lh[L], own[L][i], g)</text>
+			<text x="672" y="100" class="mono">below = L &gt; 0 ? s[L-1][i] : base + i</text>
+			<text x="672" y="118" class="mono">g = isGlobal ? g[L] : 0</text>
+			<text x="672" y="136" class="mono">lh[L] = lh[L-1]·31 + DeepHash(layer)</text>
+		</svg>
+	</div>
+	<figcaption><b>H</b> is a 64-bit Murmur3 pair. <b>own[L][i]</b> hashes the stamps of the layer's stored streams for the tile (<code>Heights</code>, <code>Mask</code>, legacy <code>Data</code>); a stream without a stamp contributes its last write time. <b>lh[L]</b> chains the deep hash of the layer and every layer below it, so editing a layer's parameters invalidates it and everything above. A layer's name is excluded from its hash.</figcaption>
+</figure>
+
+<h3>Stamps after a write</h3>
+<p><code>writeLayerTiles</code> gives every written tile a new random stamp, shared by all its streams, marks the streams as written in the stamp cache, then re-reads the own stamps of those tiles and recomputes the per-tile stamps of all layers. Global stamps are not recomputed from the new data, because that would re-run a global layer, such as erosion over the whole heightfield, for every brush stroke.</p>
+
+<div class="note beh">
+	<span class="tag">Behaviour</span>
+	<p>On its first write a storage salts every global stamp with a unique value, once. A global layer is therefore evaluated once more against the data current at its next read, and then held for the remaining writes through that storage, while tile-local layers above still follow every write. A new storage computes global stamps from the stored data again.</p>
+</div>
+
+<h3>Stamp accessors</h3>
+<div class="tbl">
+<table class="wide">
+	<thead><tr><th>Function</th><th>Returns</th><th>Used by</th></tr></thead>
+	<tbody>
+		<tr><td><code>getStamp(layer, tileX, tileZ)</code></td><td>64-bit output stamp of a layer at a tile.</td><td><code>HeightfieldAssetEditor</code> previews re-read only tiles whose stamp changed.</td></tr>
+		<tr><td><code>getGlobalStamp(layer)</code></td><td>64-bit stamp of a layer and the whole output below it.</td><td><code>ErosionLayer</code> keys its eroded heightfield.</td></tr>
+		<tr><td><code>readStamp(tileX0, tileZ0, tileX1, tileZ1)</code></td><td>32-bit Murmur3 of the top layer's stamps over an inclusive range, clamped to the grid.</td><td>Pipelines and operators fold it into build hashes and tile reuse.</td></tr>
+		<tr><td><code>getCacheKey(layer)</code></td><td><code>&lt;guid&gt;/&lt;tileCount&gt;/&lt;layerId&gt;</code>, or <code>-1</code> for merged output.</td><td>Keys of in-memory caches shared by storages; includes the tile count so storages over different grids never collide.</td></tr>
+	</tbody>
+</table>
+</div>
+</section>
+
+<!-- 6 -->
+<section id="caches">
+<h2><span class="n">6</span>Caches</h2>
+
+<p>Four caches sit below the API. Three are validated by stamps and the stamp cache by write times, so none needs explicit invalidation.</p>
+
+<div class="tbl">
+<table class="wide">
+	<thead><tr><th>Cache</th><th>Key and validity</th><th>Holds</th><th>Scope</th></tr></thead>
+	<tbody>
+		<tr><td><code>HeightfieldCache</code><br>disk</td><td>File <code>&lt;cachePath&gt;/&lt;guid&gt;_&lt;layerId&gt;_&lt;x&gt;_&lt;z&gt;.tile</code>. Valid while its stamp equals the layer's stamp for the tile and the cache version matches.</td><td>Output of one layer at one tile, <code>HeightfieldFormat</code> compressed with LZF.</td><td>Persistent and shared by processes, so the editor and <code>Traktor.Pipeline.App</code> reuse each other's work. Written to a temporary file and moved into place, so no reader sees a partial tile. Concurrent requests for one file wait for the first.</td></tr>
+		<tr><td><code>s_cache</code><br>memory</td><td><code>getCacheKey(layer)/x_z</code>, valid while its stamp matches.</td><td>Decoded merged tiles, or tiles of one layer, used by region reads.</td><td>Process-wide, up to 4 GiB of decoded samples, least recently used evicted first. <code>HeightfieldPipeline::destroy</code> calls <code>flushCache</code>.</td></tr>
+		<tr><td><code>s_stamps</code><br>memory</td><td><code>&lt;guid&gt;/&lt;stream&gt;</code>, valid while the stored stream's last write time, in seconds, matches. Existence comes from the instance's data names, so missing streams are never opened.</td><td>Stamp of one stored stream.</td><td>Process-wide. A stream written through any storage is pending until its transaction is committed and might be reverted, so it is read from the instance, and not cached, until its stored write time changes.</td></tr>
+		<tr><td><code>s_eroded</code><br>memory</td><td><code>getCacheKey(layer)</code>, valid while <code>getGlobalStamp(layer)</code> matches.</td><td>The heightfield below an erosion layer and its eroded result, at the layer's resolution.</td><td>Process-wide, in <code>ErosionLayer.cpp</code>. One reader erodes while others for the same layer wait.</td></tr>
+	</tbody>
+</table>
+</div>
+
+<p>The cache path comes from the setting <code>Pipeline.HeightfieldCache.Path</code>, <code>data/Temp/Caches/Heightfield</code> by default. Pipelines, operators, the MCP tool, editor previews and the scene editor pass it. Consumers keep their own stamp-keyed state on top: editor previews per tile, <code>AlignToTerrainOperator</code> decoded tiles and aligned transforms between transforms, and the build hashes of <code>TerrainPipeline</code> and <code>NavMeshPipeline</code>.</p>
+</section>
+
+<!-- 7 -->
+<section id="reading">
+<h2><span class="n">7</span>Reading</h2>
+
+<div class="tbl">
+<table class="wide">
+	<thead><tr><th>Function</th><th>Result</th></tr></thead>
+	<tbody>
+		<tr class="grp"><td colspan="2">Merged output, through the decoded-tile cache</td></tr>
+		<tr><td><code>readHeightfield(worldExtent, channels)</code></td><td>Whole heightfield at full resolution.</td></tr>
+		<tr><td><code>readHeightfieldTile(worldExtent, x, z, border, channels)</code></td><td><code>tileSize + 1 + 2·border</code> samples per side: the tile, one row and column of its +X and +Z neighbours so adjacent tiles share edge samples, and <code>border</code> extra samples on every side. Samples beyond the heightfield repeat the edge.</td></tr>
+		<tr><td><code>readHeightfieldOverview(worldExtent, size, channels)</code></td><td>Whole heightfield box filtered to <code>size</code> samples per side. The full size must be divisible by <code>size</code>.</td></tr>
+		<tr><td><code>readHeightfieldOverview(worldExtent)</code></td><td>Same, at <code>calculateOverviewSize</code>.</td></tr>
+		<tr class="grp"><td colspan="2">Single tiles</td></tr>
+		<tr><td><code>readMergedTile(worldExtent, x, z, layerCount)</code></td><td>One tile with all channels, the lowest <code>layerCount</code> layers merged, through <code>HeightfieldCache</code>.</td></tr>
+		<tr><td><code>readLayerTile(layer, worldExtent, x, z, outMask)</code></td><td>One layer alone, through the layer's <code>read</code>.</td></tr>
+		<tr><td><code>readLayerHeightfield(layer, worldExtent, outMask)</code></td><td>One layer alone, assembled from all tiles, with its mask.</td></tr>
+		<tr class="grp"><td colspan="2">Primitives for layers</td></tr>
+		<tr><td><code>readStoredTile(layer, worldExtent, x, z)</code></td><td>A layer's tile as stored, or null. The base falls back on the legacy <code>Data</code> stream.</td></tr>
+		<tr><td><code>readStoredMask(layer, x, z, size, outMask)</code></td><td>A layer's stored mask; false if missing or of another size.</td></tr>
+		<tr><td><code>createTile(worldExtent, x, z)</code></td><td>An empty tile.</td></tr>
+		<tr class="grp"><td colspan="2">Metadata</td></tr>
+		<tr><td><code>readSize()</code></td><td><code>tileSize × tileCount</code>, or 0 when nothing is stored.</td></tr>
+		<tr><td><code>readChannels()</code></td><td>Optional channels (<code>LySplat</code>, <code>LyColor</code>, <code>LyIndex</code>) listed in any stored <code>Heights</code> header of any layer, plus <code>getChannels()</code> of every layer.</td></tr>
+	</tbody>
+</table>
+</div>
+
+<h3>Overview size</h3>
+<p><code>calculateOverviewSize(size, worldSize)</code> halves the sample count while it stays divisible, while the result is at least 2048, and while either the current size is above 4096 or the halved spacing stays within 2 m. A 4096 m heightfield of 8 × 1024 samples (0.5 m spacing) becomes a 2048 overview at 2 m. The editor's status bar shows the result, and <code>TerrainPipeline</code> uses it for the overview it builds.</p>
+
+<h3>Region reads</h3>
+<p>All merged reads, and <code>readLayerHeightfield</code>, are one private function, <code>readHeightfieldRegion(layer, worldExtent, tileSize, x0, z0, width, step, channels)</code>, which reads <code>width</code> samples per side from <code>x0, z0</code> and box filters them by <code>step</code>.</p>
+<ol class="steps">
+	<li>Requested optional channels are intersected with <code>readChannels()</code>. Tiles without a channel contribute its default through a one-sample heightfield read with stride 0.</li>
+	<li>For each row of tiles the region overlaps, the tiles are decoded in parallel through <code>readCachedTile</code>.</li>
+	<li>Bands of 64 output rows are filled in parallel. 64 is a multiple of 8, so bands never share a byte of packed cut bits.</li>
+	<li>With <code>step</code> above 1, sums are normalized: heights and attributes are averaged with rounding, a sample is cut when at least half its source samples are, colors average per component, and splats accumulate per material through their indices before being written with <code>setGridMaterials</code>.</li>
+	<li>Indices are copied only at full resolution, and only once a tile has them.</li>
+	<li>The world center is set so output samples line up with source samples, including the border.</li>
+</ol>
+</section>
+
+<!-- 8 -->
+<section id="writing">
+<h2><span class="n">8</span>Writing</h2>
+
+<p><code>writeLayerTiles(layer, x0, z0, x1, z1, tiles, masks)</code> writes a rectangle of tiles, row major, for one layer.</p>
+<ol class="steps">
+	<li>It refuses layers that store neither data nor a mask, and masks whose size doesn't match their tile.</li>
+	<li>Data layers write <code>Heights</code>, <code>Cuts</code>, every optional channel the tile has and every attribute with density. Layers above the base also write <code>Mask</code> when masks are passed.</li>
+	<li>All streams are created on the calling thread, since it owns the instance's checkout, then encoded in parallel, one job per stream.</li>
+	<li>Every tile gets one new stamp for all its streams. The tile size is set if it was unknown, own stamps of the written tiles are re-read, and stamps are recomputed as in <a href="#stamps">section 5</a>.</li>
+</ol>
+<p><code>writeLayerHeightfield(layer, heightfield, mask)</code> splits a whole heightfield into tiles (its size must be divisible by the tile count) and writes one row at a time, so each row encodes in parallel. Wizards use it for whole layers; editors and the scene editor write rectangles of tiles directly.</p>
+
+<div class="note inv">
+	<span class="tag">Invariant</span>
+	<p>The storage never checks out or commits. Callers open the instance for writing, write through the storage and commit, as the wizards and the asset editor's document do.</p>
+</div>
+<div class="note beh">
+	<span class="tag">Behaviour</span>
+	<p>A write replaces the streams it writes and leaves the others. A channel or attribute a tile no longer has keeps its old stream, which is ignored because the new <code>Heights</code> header no longer lists it. Only <code>redistributeTiles</code> removes all data.</p>
+</div>
+</section>
+
+<!-- 9 -->
+<section id="threads">
+<h2><span class="n">9</span>Threads</h2>
+<ul>
+	<li>Reads are const and fork jobs through <code>JobManager</code>: tiles of a row and bands of rows in region reads, tiles of a row for layer masks. Writes fork one job per stream.</li>
+	<li>Callers also read in parallel through one storage: <code>HeightfieldAssetEditor</code> reads previews 32 tiles at a time and modifies tiles of a row in parallel, <code>NavMeshPipeline</code> converts one tile per job, <code>ErosionLayer</code> reads tiles on pool threads.</li>
+	<li><code>ErosionLayer</code> reads tiles on <code>ThreadPool</code> threads instead of jobs, because it often runs inside a job that other workers wait on, and a nested fork would block that worker.</li>
+	<li>Locks: <code>HeightfieldCache</code> has one lock per file; <code>s_cache</code> one lock for the map (tiles decode outside it); <code>s_eroded</code> one lock per erosion layer.</li>
+	<li>Writes change <code>m_tileSize</code>, <code>m_ownStamps</code>, <code>m_stamps</code> and <code>m_globalStamps</code> without a lock. A write must not overlap reads or other writes on the same storage.</li>
+</ul>
+</section>
+
+<!-- 10 -->
+<section id="usages">
+<h2><span class="n">10</span>Usages</h2>
+
+<p>Two groups write layers: the heightfield asset editor with its wizards, and the scene editor's terrain painting. Everything else reads merged output, and several readers use stamps alone in their dependency pass.</p>
+
+<figure>
+	<p class="fig-title">Figure 5 · Who uses TileStorage</p>
+	<div class="fig">
+		<svg class="dg" viewBox="0 0 1000 604" role="img" aria-label="Usage diagram. Above TileStorage, the Heightfield.Editor package with HeightfieldAssetEditor, EditLayer and four wizard tools, and the Terrain.Editor package with TerrainEditModifier, TerrainEditData and eight brushes, both read and write layers. Below TileStorage, five build pipelines, four scene operators and replicators, and the MCP HeightfieldQueryTool read merged output.">
+			<defs>
+				<marker id="f5w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="mkw"/></marker>
+				<marker id="f5r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="mkr"/></marker>
+				<marker id="f5o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L9,5 L1,9" class="mko"/></marker>
+			</defs>
+
+			<!-- Package A -->
+			<rect x="20" y="10" width="210" height="18" class="pkgtab"/>
+			<rect x="20" y="28" width="470" height="170" class="pkg"/>
+			<text x="30" y="23" class="tb">Heightfield.Editor · editing</text>
+			<g>
+				<rect x="34" y="40" width="215" height="40" class="body"/><rect x="34" y="40" width="215" height="40" class="frame"/>
+				<text x="141.5" y="57" text-anchor="middle" class="tb">HeightfieldAssetEditor</text><text x="141.5" y="72" text-anchor="middle" class="sm">layer edits, previews, retiling</text>
+				<rect x="34" y="88" width="215" height="40" class="body"/><rect x="34" y="88" width="215" height="40" class="frame"/>
+				<text x="141.5" y="105" text-anchor="middle" class="tb">EditLayer</text><text x="141.5" y="120" text-anchor="middle" class="sm">convertHeights on delta toggle</text>
+				<rect x="34" y="136" width="215" height="40" class="body"/><rect x="34" y="136" width="215" height="40" class="frame"/>
+				<text x="141.5" y="153" text-anchor="middle" class="tb">CropHeightfieldWizardTool</text><text x="141.5" y="168" text-anchor="middle" class="sm">every layer, cropped</text>
+				<rect x="261" y="40" width="215" height="40" class="body"/><rect x="261" y="40" width="215" height="40" class="frame"/>
+				<text x="368.5" y="57" text-anchor="middle" class="tb">NewHeightfieldWizardTool</text><text x="368.5" y="72" text-anchor="middle" class="sm">writes the base layer</text>
+				<rect x="261" y="88" width="215" height="40" class="body"/><rect x="261" y="88" width="215" height="40" class="frame"/>
+				<text x="368.5" y="105" text-anchor="middle" class="tb">ImportHeightfieldWizardTool</text><text x="368.5" y="120" text-anchor="middle" class="sm">writes the base layer</text>
+				<rect x="261" y="136" width="215" height="40" class="body"/><rect x="261" y="136" width="215" height="40" class="frame"/>
+				<text x="368.5" y="153" text-anchor="middle" class="tb">SplitHeightfieldWizardTool</text><text x="368.5" y="168" text-anchor="middle" class="sm">every layer, new tile count</text>
+			</g>
+
+			<!-- Package B -->
+			<rect x="510" y="10" width="270" height="18" class="pkgtab"/>
+			<rect x="510" y="28" width="470" height="170" class="pkg"/>
+			<text x="520" y="23" class="tb">Terrain.Editor · scene editor painting</text>
+			<g>
+				<rect x="524" y="40" width="200" height="40" class="body"/><rect x="524" y="40" width="200" height="40" class="frame"/>
+				<text x="624" y="57" text-anchor="middle" class="tb">TerrainEditModifier</text><text x="624" y="72" text-anchor="middle" class="sm">edit session in scene editor</text>
+				<rect x="764" y="40" width="200" height="40" class="body"/><rect x="764" y="40" width="200" height="40" class="frame"/>
+				<text x="864" y="57" text-anchor="middle" class="tb">TerrainEditData</text><text x="864" y="72" text-anchor="middle" class="sm">holds Ref&lt; TileStorage &gt;</text>
+				<rect x="524" y="112" width="200" height="60" class="body"/><rect x="524" y="112" width="200" height="60" class="frame"/>
+				<text x="624" y="129" text-anchor="middle" class="tb">8 brush classes</text>
+				<text x="624" y="145" text-anchor="middle" class="sm">Elevate, Flatten, Smooth, Noise,</text>
+				<text x="624" y="160" text-anchor="middle" class="sm">Cut, Material, Color, Attribute</text>
+			</g>
+			<line x1="724" y1="60" x2="762" y2="60" class="assoc" marker-end="url(#f5o)"/>
+			<path d="M724,142 H800 V82" class="assoc" marker-end="url(#f5o)"/>
+
+			<!-- TileStorage -->
+			<rect x="400" y="256" width="200" height="60" class="keyhead"/>
+			<rect x="400" y="256" width="200" height="60" class="keyframe"/>
+			<text x="500" y="282" text-anchor="middle" class="nm">TileStorage</text>
+			<text x="500" y="299" text-anchor="middle" class="sm">Heightfield.Editor</text>
+
+			<!-- Writers -->
+			<path d="M255,198 V230 H460 V253" class="wr" marker-end="url(#f5w)"/>
+			<text x="357" y="223" text-anchor="middle" class="sm">«read» «write»</text>
+			<path d="M900,80 V230 H540 V253" class="wr" marker-end="url(#f5w)"/>
+			<text x="720" y="223" text-anchor="middle" class="sm">«read» «write»</text>
+
+			<!-- Readers -->
+			<path d="M300,390 V350 H470 V319" class="rd" marker-end="url(#f5r)"/>
+			<text x="385" y="343" text-anchor="middle" class="sm">«read»</text>
+			<path d="M800,390 V350 H530 V319" class="rd" marker-end="url(#f5r)"/>
+			<text x="665" y="343" text-anchor="middle" class="sm">«read»</text>
+			<path d="M510,565 H500 V319" class="rd" marker-end="url(#f5r)"/>
+
+			<!-- Package C -->
+			<rect x="20" y="372" width="140" height="18" class="pkgtab"/>
+			<rect x="20" y="390" width="470" height="200" class="pkg"/>
+			<text x="30" y="385" class="tb">Build pipelines</text>
+			<g>
+				<rect x="34" y="404" width="215" height="44" class="body"/><rect x="34" y="404" width="215" height="44" class="frame"/>
+				<text x="141.5" y="422" text-anchor="middle" class="tb">HeightfieldPipeline</text><text x="141.5" y="438" text-anchor="middle" class="sm">Heightfield.Editor · tiles, overview</text>
+				<rect x="261" y="404" width="215" height="44" class="body"/><rect x="261" y="404" width="215" height="44" class="frame"/>
+				<text x="368.5" y="422" text-anchor="middle" class="tb">HeightfieldTexturePipeline</text><text x="368.5" y="438" text-anchor="middle" class="sm">Heightfield.Editor · textures</text>
+				<rect x="34" y="456" width="215" height="44" class="body"/><rect x="34" y="456" width="215" height="44" class="frame"/>
+				<text x="141.5" y="474" text-anchor="middle" class="tb">OcclusionTexturePipeline</text><text x="141.5" y="490" text-anchor="middle" class="sm">Heightfield.Editor · occlusion</text>
+				<rect x="261" y="456" width="215" height="44" class="body"/><rect x="261" y="456" width="215" height="44" class="frame"/>
+				<text x="368.5" y="474" text-anchor="middle" class="tb">TerrainPipeline</text><text x="368.5" y="490" text-anchor="middle" class="sm">Terrain.Editor · tile deps, splat maps</text>
+				<rect x="34" y="508" width="215" height="44" class="body"/><rect x="34" y="508" width="215" height="44" class="frame"/>
+				<text x="141.5" y="526" text-anchor="middle" class="tb">NavMeshPipeline</text><text x="141.5" y="542" text-anchor="middle" class="sm">Ai.Editor · navmesh source</text>
+			</g>
+
+			<!-- Package D -->
+			<rect x="510" y="372" width="240" height="18" class="pkgtab"/>
+			<rect x="510" y="390" width="470" height="114" class="pkg"/>
+			<text x="520" y="385" class="tb">Scene operators and replicators</text>
+			<g>
+				<rect x="524" y="404" width="215" height="44" class="body"/><rect x="524" y="404" width="215" height="44" class="frame"/>
+				<text x="631.5" y="422" text-anchor="middle" class="tb">AlignToTerrainOperator</text><text x="631.5" y="438" text-anchor="middle" class="sm">Terrain.Editor · snap entities</text>
+				<rect x="751" y="404" width="215" height="44" class="body"/><rect x="751" y="404" width="215" height="44" class="frame"/>
+				<text x="858.5" y="422" text-anchor="middle" class="tb">ScatterOnTerrainOperator</text><text x="858.5" y="438" text-anchor="middle" class="sm">Terrain.Editor · scatter</text>
+				<rect x="524" y="452" width="215" height="44" class="body"/><rect x="524" y="452" width="215" height="44" class="frame"/>
+				<text x="631.5" y="470" text-anchor="middle" class="tb">TerrainEntityReplicator</text><text x="631.5" y="486" text-anchor="middle" class="sm">Terrain.Editor · terrain model</text>
+				<rect x="751" y="452" width="215" height="44" class="body"/><rect x="751" y="452" width="215" height="44" class="frame"/>
+				<text x="858.5" y="470" text-anchor="middle" class="tb">PhysicsEntityReplicator</text><text x="858.5" y="486" text-anchor="middle" class="sm">Physics.Editor · collision model</text>
+			</g>
+
+			<!-- Package E -->
+			<rect x="510" y="522" width="100" height="18" class="pkgtab"/>
+			<rect x="510" y="540" width="470" height="50" class="pkg"/>
+			<text x="520" y="535" class="tb">MCP.Editor</text>
+			<rect x="524" y="546" width="215" height="38" class="body"/><rect x="524" y="546" width="215" height="38" class="frame"/>
+			<text x="631.5" y="562" text-anchor="middle" class="tb">HeightfieldQueryTool</text><text x="631.5" y="577" text-anchor="middle" class="sm">query_heightfield</text>
+		</svg>
+	</div>
+	<div class="legend" role="list">
+		<span role="listitem"><svg viewBox="0 0 40 14" aria-hidden="true"><line x1="2" y1="7" x2="32" y2="7" stroke="var(--wr)" stroke-width="2"/><path d="M30,2 L39,7 L30,12 z" fill="var(--wr)"/></svg>Reads and writes layers</span>
+		<span role="listitem"><svg viewBox="0 0 40 14" aria-hidden="true"><line x1="2" y1="7" x2="32" y2="7" stroke="var(--rd)" stroke-width="2"/><path d="M30,2 L39,7 L30,12 z" fill="var(--rd)"/></svg>Reads merged output or stamps</span>
+		<span role="listitem"><svg viewBox="0 0 40 14" aria-hidden="true"><line x1="2" y1="7" x2="36" y2="7" stroke="var(--ink-2)" stroke-width="1.3"/><path d="M30,3 L37,7 L30,11" fill="none" stroke="var(--ink-2)" stroke-width="1.4"/></svg>Uses</span>
+	</div>
+	<figcaption>Package boxes group consumers by role; the module of each reader is on its second line. Only <code>TerrainEditData</code> keeps a storage across calls; every other consumer builds one per operation.</figcaption>
+</figure>
+
+<p>In the table, <code>tile(b)</code> means <code>readHeightfieldTile</code> with border <code>b</code>, and <code>overview</code> means <code>readHeightfieldOverview</code>. The constructor column tells whether the storage gets a cache path, or an explicit tile count.</p>
+
+<div class="tbl">
+<table class="wide">
+	<thead><tr><th>Consumer</th><th>Constructed with</th><th>Calls</th><th>Why</th></tr></thead>
+	<tbody>
+		<tr class="grp"><td colspan="4">Writers</td></tr>
+		<tr><td><code>HeightfieldAssetEditor</code></td><td>no cache for edits; cache path for previews; two storages with explicit tile counts when retiling</td><td><code>readLayerTile</code> → <code>writeLayerTiles</code>, <code>readMergedTile</code>, <code>getStamp</code>, <code>readStoredMask</code>, <code>readSize</code>, <code>calculateOverviewSize</code></td><td>Tool edits on the selected layer (<code>modifyTiles</code>), raw import, resolution change (<code>resampleTiles</code>), tile count change (<code>redistributeTiles</code>: old grid read through one storage, new grid written through another). Previews re-read only tiles whose stamp changed.</td></tr>
+		<tr><td><code>EditLayer::convertHeights</code></td><td>the editor's storage</td><td><code>readStoredTile</code>, <code>readMergedTile(…, layer)</code>, <code>writeLayerTiles</code></td><td>Rewrites stored heights between absolute and delta when the delta option changes, so the layer's output stays the same.</td></tr>
+		<tr><td><code>NewHeightfieldWizardTool</code>, <code>ImportHeightfieldWizardTool</code></td><td>no cache</td><td><code>writeLayerHeightfield(0, …)</code></td><td>Create a heightfield, new or imported, and store it as the base layer.</td></tr>
+		<tr><td><code>CropHeightfieldWizardTool</code></td><td>no cache</td><td><code>readSize</code>, <code>readLayerHeightfield</code> → <code>writeLayerHeightfield</code></td><td>Crops every layer with data or mask, masks included.</td></tr>
+		<tr><td><code>SplitHeightfieldWizardTool</code></td><td>source, plus a target with the new tile count</td><td><code>readSize</code>, <code>readLayerHeightfield</code> → <code>writeLayerHeightfield</code></td><td>Splits every layer into a new tile grid.</td></tr>
+		<tr><td><code>TerrainEditData</code></td><td>cache path; kept for the edit session</td><td><code>readSize</code>, <code>readLayerTile</code>, <code>readMergedTile</code> with the edit layer, the layers up to it and below it, <code>writeLayerTiles</code> per modified tile</td><td>Scene-editor painting through <code>TerrainEditModifier</code> and its brushes. Keeps the edit layer's tile, the merged tiles around it and the mask per tile; writes modified tiles and refreshes their merged output.</td></tr>
+		<tr class="grp"><td colspan="4">Readers</td></tr>
+		<tr><td><code>HeightfieldPipeline</code></td><td>cache path</td><td><code>tile(0)</code>, <code>overview(size)</code>, <code>overview</code>, <code>flushCache</code> on destroy</td><td>Builds the runtime <code>Heightfield</code> of each <code>HeightfieldTileAsset</code>, and an overview as the product of the asset itself.</td></tr>
+		<tr><td><code>HeightfieldTexturePipeline</code></td><td>cache path</td><td><code>tile(0)</code> or <code>tile(1)</code> for normals, <code>overview(size)</code>, <code>readHeightfield</code></td><td>Height and normal textures per tile, for the overview, or for the whole heightfield.</td></tr>
+		<tr><td><code>OcclusionTexturePipeline</code></td><td>cache path</td><td><code>readHeightfield</code></td><td>Occlusion texture over the whole heightfield.</td></tr>
+		<tr><td><code>TerrainPipeline</code></td><td>no cache in the dependency pass; cache path when building</td><td><code>readStamp</code>, <code>readSize</code>, <code>readChannels</code>, <code>calculateOverviewSize</code>, <code>tile(0)</code> and <code>overview(size)</code> with one channel</td><td>Declares a <code>HeightfieldTileAsset</code> per tile and one overview, each carrying <code>readStamp</code> of the tiles it reads (+1 neighbours, ±1 for normals) so only changed tiles rebuild. Builds splat and color image tiles. <code>readChannels</code> decides whether splat and color maps exist.</td></tr>
+		<tr><td><code>NavMeshPipeline</code></td><td>no cache for the hash; cache path for models</td><td><code>readStamp</code> over the tiles a navmesh chunk covers, <code>readSize</code>, <code>tile(border)</code></td><td>Converts the terrain tiles that overlap the navmesh bounds, plus a border, into source models; one job per tile.</td></tr>
+		<tr><td><code>AlignToTerrainOperator</code></td><td>cache path</td><td><code>readSize</code>, <code>readStamp</code> of each 3 × 3 neighbourhood, <code>tile(1)</code></td><td>Snaps entities to the surface. Keeps decoded tiles between transforms and reuses one until its stamp changes.</td></tr>
+		<tr><td><code>ScatterOnTerrainOperator</code></td><td>cache path</td><td><code>readStamp</code> of all tiles, <code>tile(1)</code></td><td>Folds the stamp into its result hash; samples heights and attributes for scattered instances.</td></tr>
+		<tr><td><code>TerrainEntityReplicator</code></td><td>cache path</td><td><code>readSize</code>, <code>overview</code></td><td>Converts the terrain into a model for entity replication.</td></tr>
+		<tr><td><code>PhysicsEntityReplicator</code></td><td>cache path</td><td><code>overview</code></td><td>Converts heightfield collision shapes into a model.</td></tr>
+		<tr><td><code>HeightfieldQueryTool</code></td><td>cache path from editor settings</td><td><code>readSize</code>, <code>tile(1)</code></td><td>MCP <code>query_heightfield</code>: reads only the tiles that contain queried points; the border keeps normals continuous across tiles.</td></tr>
+	</tbody>
+</table>
+</div>
+</section>
+
+<!-- 11 -->
+<section id="notes">
+<h2><span class="n">11</span>Observations</h2>
+<p>Properties of the current design worth knowing before changing or using it.</p>
+
+<ul class="obs">
+	<li>
+		<h4><span class="chip iv">Invariant</span>A storage is a snapshot</h4>
+		<p>Layers and stamps are taken at construction. Only writes through the same storage update its stamps. A changed layer parameter, or data written through another storage, is seen by a new storage only. <code>TerrainEditData</code> is the one long-lived storage, so the asset editor and the scene editor should not edit the same heightfield at the same time.</p>
+		<p class="where"><code>TileStorage::TileStorage</code>, <code>TerrainEditData::create</code></p>
+	</li>
+	<li>
+		<h4><span class="chip iv">Invariant</span>One tile size for every stored tile</h4>
+		<p>The tile size comes from the first stored tile of any data layer. A tile of another size fails region reads and the editors' tile reads. Resolution and tile count change only through <code>resampleTiles</code> and <code>redistributeTiles</code>, which rewrite every layer.</p>
+		<p class="where"><code>TileStorage::TileStorage</code>, <code>readHeightfieldRegion</code></p>
+	</li>
+	<li>
+		<h4><span class="chip pf">Cost</span>Construction checks every tile's stored streams</h4>
+		<p>The constructor reads the instance's data names, then checks the write time of the stored <code>Heights</code> and <code>Mask</code> streams of every tile of every layer; only streams whose write time changed, or which were written through a storage, are opened. Finding the tile size still opens <code>Heights</code> streams until one is found. On a 13 × 13 tile heightfield with 414 streams construction takes about 8 ms, 38 ms before the stamp cache. <code>TerrainPipeline::buildDependencies</code> builds one storage per <code>addTileDependencies</code> call, which is made once per tile and once for the overview, plus two more for <code>readSize</code> and <code>readChannels</code>, so its dependency pass makes about (tiles + 3) × streams write time checks.</p>
+		<p class="where"><code>TileStorage::readOwnStamp</code>, <code>TerrainPipeline.cpp</code>: <code>addTileDependencies</code>, <code>buildDependencies</code></p>
+	</li>
+	<li>
+		<h4><span class="chip bh">Behaviour</span>Stamps exposed to pipelines are 32 bits</h4>
+		<p><code>readStamp</code> folds 64-bit stamps into a 32-bit Murmur3, and pipelines add it to a 32-bit deep hash of the asset. Internal caches use the 64-bit stamps.</p>
+		<p class="where"><code>TileStorage::readStamp</code>, <code>TerrainPipeline.cpp</code>, <code>NavMeshPipeline.cpp</code></p>
+	</li>
+</ul>
+</section>
+
+<!-- A -->
+<section id="sources">
+<h2><span class="n">A</span>Source map</h2>
+<div class="tbl">
+<table class="wide">
+	<thead><tr><th>File</th><th>Contents</th></tr></thead>
+	<tbody>
+		<tr><td><code>code/Heightfield/Editor/TileStorage.h</code>, <code>.cpp</code></td><td>The storage: streams, region reads, stamps, decoded-tile cache.</td></tr>
+		<tr><td><code>code/Heightfield/Editor/HeightfieldAsset.h</code>, <code>.cpp</code></td><td>Asset object, layer ids, conversion of older asset versions into edit layers.</td></tr>
+		<tr><td><code>code/Heightfield/Editor/HeightfieldAssetLayer.h</code>, <code>.cpp</code></td><td>Layer base class and default flags.</td></tr>
+		<tr><td><code>code/Heightfield/Editor/*Layer.cpp</code></td><td>Edit, erosion, noise, mountain, shape, terrace, splat and attribute layers.</td></tr>
+		<tr><td><code>code/Heightfield/Editor/HeightfieldCache.h</code>, <code>.cpp</code></td><td>Disk cache of layer outputs.</td></tr>
+		<tr><td><code>code/Heightfield/HeightfieldFormat.cpp</code></td><td>Tile file format used by the disk cache and the legacy <code>Data</code> stream.</td></tr>
+		<tr><td><code>code/Heightfield/Editor/HeightfieldAssetEditor.cpp</code></td><td>Asset editor: layer edits, previews, retiling and resampling.</td></tr>
+		<tr><td><code>code/Heightfield/Editor/*WizardTool.cpp</code></td><td>New, import, crop and split wizards.</td></tr>
+		<tr><td><code>code/Heightfield/Editor/*Pipeline.cpp</code></td><td>Heightfield, texture and occlusion pipelines.</td></tr>
+		<tr><td><code>code/Terrain/Editor/TerrainEditData.cpp</code>, <code>TerrainEditModifier.cpp</code></td><td>Scene-editor terrain painting.</td></tr>
+		<tr><td><code>code/Terrain/Editor/TerrainPipeline.cpp</code></td><td>Terrain tile dependencies and splat and color images.</td></tr>
+		<tr><td><code>code/Terrain/Editor/AlignToTerrainOperator.cpp</code>, <code>ScatterOnTerrainOperator.cpp</code>, <code>TerrainEntityReplicator.cpp</code></td><td>Scene operators and replicator reading the terrain.</td></tr>
+		<tr><td><code>code/Ai/Editor/NavMeshPipeline.cpp</code></td><td>Navmesh source models from terrain tiles.</td></tr>
+		<tr><td><code>code/Physics/Editor/PhysicsEntityReplicator.cpp</code></td><td>Collision model from heightfield shapes.</td></tr>
+		<tr><td><code>code/MCP/Editor/Tools/HeightfieldQueryTool.cpp</code></td><td>MCP heightfield sampling.</td></tr>
+	</tbody>
+</table>
+</div>
+</section>
+
+</main>
+</div>
+
+<footer>
+	<div class="wrap">Traktor engine documentation · Heightfield Tile Storage</div>
+</footer>
+
+</body>
+</html>

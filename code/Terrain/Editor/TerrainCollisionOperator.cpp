@@ -154,7 +154,7 @@ bool TerrainCollisionOperator::build(
 			return false;
 		}
 
-		const int32_t tileCount = std::max(heightfieldAsset->getTileCount(), 1);
+		const int32_t tileCount = heightfieldAsset->getTileCount();
 		const Vector4& worldExtent = heightfieldAsset->getWorldExtent();
 		const Vector4 tileExtent(worldExtent.x() / tileCount, worldExtent.y(), worldExtent.z() / tileCount, 0.0f);
 		const Vector4 grow(margin, margin, margin, 0.0f);

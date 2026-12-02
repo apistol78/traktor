@@ -162,7 +162,7 @@ bool EditLayer::convertHeights(const TileStorage* storage, int32_t layer, const 
 	if (layer <= 0)
 		return true;
 
-	const int32_t count = std::max(storage->getTileCount(), 1);
+	const int32_t count = storage->getTileCount();
 	for (int32_t tz = 0; tz < count; ++tz)
 	{
 		// Stored tiles of a row are converted in parallel, then written.

@@ -159,7 +159,7 @@ Ref< Json > HeightfieldQueryTool::invoke(const Json* arguments, std::wstring& ou
 	}
 
 	const Vector4& worldExtent = asset->getWorldExtent();
-	const int32_t tileCount = std::max(asset->getTileCount(), 1);
+	const int32_t tileCount = asset->getTileCount();
 	SmallMap< int32_t, Ref< hf::Heightfield > > tiles;
 
 	// Some clients deliver array arguments as a JSON encoded string; only this member is decoded

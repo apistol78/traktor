@@ -68,6 +68,9 @@ namespace traktor::terrain
  * plane, not only at the entity origin, so that entities which are large
  * compared to the terrain slope are not left partially floating.
  *
+ * Aligned entities are kept per operation and reused by next transform
+ * as long as entity, footprint and terrain under it are the same.
+ *
  * \ingroup Terrain
  */
 class T_DLLCLASS AlignToTerrainOperator : public scene::ISceneOperator
@@ -114,12 +117,29 @@ private:
 	/*! Contact bounding boxes of already resolved external entities, keyed by their instance id. */
 	typedef SmallMap< Guid, Aabb3 > boundingBoxCache_t;
 
+	/*! Aligned transform of an entity, keyed by everything alignment depends on. */
+	struct Aligned
+	{
+		uint64_t key;
+		Transform transform;
+	};
+
+	/*! Aligned transforms, sorted by key, of last transform of an operation. */
+	struct Memo
+	{
+		AlignedVector< Aligned > aligned;
+		uint32_t lastUsed = 0;
+	};
+
 	Ref< world::EntityReplicatorCache > m_entityReplicatorCache;
 	std::wstring m_heightfieldCachePath;
 	mutable Semaphore m_tilesLock;
 	mutable Guid m_tilesHeightfieldId;						//!< Heightfield instance which tiles are read from.
 	mutable AlignedVector< uint32_t > m_tileStamps;			//!< Stamp of each tile, and its neighbours, when read.
 	mutable AlignedVector< Ref< const hf::Heightfield > > m_tiles;	//!< Tiles of last transform; null if not read.
+	mutable Semaphore m_memosLock;
+	mutable SmallMap< uint32_t, Memo > m_memos;						//!< Keyed by operation and heightfield.
+	mutable uint32_t m_memoCounter = 0;
 
 	/*! Collect geometry, through entity replicators, of an entity in it's own local space.
 	 * External entities are resolved into their cached contact bounding box instead of their models.

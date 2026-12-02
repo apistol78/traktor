@@ -303,10 +303,10 @@ int32_t calculatePreviewStep(int32_t tileSize, int32_t count)
 	return step;
 }
 
-//! Tile counts which divide size; first is untiled.
+//! Tile counts which divide size.
 AlignedVector< int32_t > validTileCounts(int32_t size)
 {
-	AlignedVector< int32_t > tileCounts = { 0 };
+	AlignedVector< int32_t > tileCounts;
 	for (int32_t i = 1; i <= c_maxTileCount; ++i)
 		if ((size % i) == 0)
 			tileCounts.push_back(i);
@@ -333,8 +333,7 @@ bool HeightfieldAssetEditor::create(ui::Container* parent)
 
 	m_cachePath = m_editor->getSettings()->getProperty< std::wstring >(L"Pipeline.HeightfieldCache.Path");
 
-	const int32_t count = std::max(m_asset->getTileCount(), 1);
-	m_tileSize = TileStorage(m_instance, m_asset).readSize() / count;
+	m_tileSize = TileStorage(m_instance, m_asset).readSize() / m_asset->getTileCount();
 	m_layer = -1;
 	if (m_tileSize <= 0 || !readPreview() || !readTilePreview())
 	{
@@ -453,7 +452,7 @@ bool HeightfieldAssetEditor::handleCommand(const ui::Command& command)
 	if (m_propertiesView->handleCommand(command))
 		return true;
 
-	const int32_t count = std::max(m_asset->getTileCount(), 1);
+	const int32_t count = m_asset->getTileCount();
 
 	// Only what selected layer store can be modified.
 	const bool modifyMask =
@@ -858,7 +857,7 @@ bool HeightfieldAssetEditor::remapHeights()
 
 bool HeightfieldAssetEditor::scaleHeights(float scale, float offset)
 {
-	const int32_t count = std::max(m_asset->getTileCount(), 1);
+	const int32_t count = m_asset->getTileCount();
 	return modifyTiles(0, 0, count - 1, count - 1, [&](Heightfield* tile, uint16_t* mask, int32_t tileX, int32_t tileZ) {
 		for (int32_t z = 0; z < m_tileSize; ++z)
 			for (int32_t x = 0; x < m_tileSize; ++x)
@@ -869,7 +868,7 @@ bool HeightfieldAssetEditor::scaleHeights(float scale, float offset)
 
 bool HeightfieldAssetEditor::changeResolution()
 {
-	const int32_t count = std::max(m_asset->getTileCount(), 1);
+	const int32_t count = m_asset->getTileCount();
 	const float worldWidth = m_asset->getWorldExtent().x();
 
 	ui::InputDialog::Field fields[] =
@@ -917,19 +916,17 @@ bool HeightfieldAssetEditor::changeResolution()
 
 bool HeightfieldAssetEditor::redistributeTiles(int32_t tileCount)
 {
-	const int32_t oldTileCount = m_asset->getTileCount();
-	const int32_t oldCount = std::max(oldTileCount, 1);
-	const int32_t count = std::max(tileCount, 1);
+	const int32_t oldCount = m_asset->getTileCount();
 	const int32_t size = m_tileSize * oldCount;
-	if ((size % count) != 0)
+	if ((size % tileCount) != 0)
 	{
-		log::error << L"Unable to change number of heightfield tiles; size " << size << L" isn't divisible into " << count << L" tiles." << Endl;
+		log::error << L"Unable to change number of heightfield tiles; size " << size << L" isn't divisible into " << tileCount << L" tiles." << Endl;
 		return false;
 	}
 
-	const int32_t tileSize = size / count;
+	const int32_t tileSize = size / tileCount;
 	const Vector4 worldExtent = m_asset->getWorldExtent();
-	const TileStorage source(m_instance, m_asset, oldTileCount);
+	const TileStorage source(m_instance, m_asset, oldCount);
 	const TileStorage target(m_instance, m_asset, tileCount);
 
 	// Every channel is rewritten since tiles are named by their coordinates.
@@ -950,9 +947,9 @@ bool HeightfieldAssetEditor::redistributeTiles(int32_t tileCount)
 		// Old tiles are read when first overlapped by a new row and released once passed.
 		RefArray< const Heightfield > oldTiles(oldCount * oldCount);
 		AlignedVector< AlignedVector< uint16_t > > oldMasks(oldCount * oldCount);
-		for (int32_t i = 0; i < count; ++i)
+		for (int32_t i = 0; i < tileCount; ++i)
 		{
-			const int32_t tz = bottomUp ? count - 1 - i : i;
+			const int32_t tz = bottomUp ? tileCount - 1 - i : i;
 			const int32_t z0 = tz * tileSize;
 			const int32_t oz0 = z0 / m_tileSize;
 			const int32_t oz1 = (z0 + tileSize - 1) / m_tileSize;
@@ -984,10 +981,10 @@ bool HeightfieldAssetEditor::redistributeTiles(int32_t tileCount)
 			}
 
 			// New tiles of a row are composed from overlapping old tiles in parallel.
-			RefArray< const Heightfield > tiles(count);
-			AlignedVector< AlignedVector< uint16_t > > masks(count);
+			RefArray< const Heightfield > tiles(tileCount);
+			AlignedVector< AlignedVector< uint16_t > > masks(tileCount);
 			AlignedVector< Job::task_t > tasks;
-			for (int32_t tx = 0; tx < count; ++tx)
+			for (int32_t tx = 0; tx < tileCount; ++tx)
 				tasks.push_back([&, tx]() {
 					Ref< Heightfield > tile = new Heightfield(tileSize, worldExtent, Vector4::zero());
 					masks[tx].resize((size_t)tileSize * tileSize);
@@ -1007,7 +1004,7 @@ bool HeightfieldAssetEditor::redistributeTiles(int32_t tileCount)
 				});
 			JobManager::getInstance().fork(tasks.c_ptr(), tasks.size());
 
-			if (!target.writeLayerTiles(layer, 0, tz, count - 1, tz, tiles, &masks))
+			if (!target.writeLayerTiles(layer, 0, tz, tileCount - 1, tz, tiles, &masks))
 				return false;
 		}
 	}
@@ -1015,8 +1012,8 @@ bool HeightfieldAssetEditor::redistributeTiles(int32_t tileCount)
 	m_tileSize = tileSize;
 	m_asset->setTileCount(tileCount);
 
-	m_selectedTileX = std::min(m_selectedTileX, count - 1);
-	m_selectedTileZ = std::min(m_selectedTileZ, count - 1);
+	m_selectedTileX = std::min(m_selectedTileX, tileCount - 1);
+	m_selectedTileZ = std::min(m_selectedTileZ, tileCount - 1);
 
 	if (!readPreview() || !readTilePreview())
 		return false;
@@ -1027,8 +1024,7 @@ bool HeightfieldAssetEditor::redistributeTiles(int32_t tileCount)
 
 bool HeightfieldAssetEditor::resampleTiles(int32_t tileSize)
 {
-	const int32_t tileCount = m_asset->getTileCount();
-	const int32_t count = std::max(tileCount, 1);
+	const int32_t count = m_asset->getTileCount();
 	const int32_t oldSize = m_tileSize * count;
 	const int32_t size = tileSize * count;
 	const Vector4 worldExtent = m_asset->getWorldExtent();
@@ -1165,7 +1161,7 @@ void HeightfieldAssetEditor::selectLayer(int32_t layer)
 void HeightfieldAssetEditor::updateFields()
 {
 	const int32_t tileCount = m_asset->getTileCount();
-	const int32_t size = m_tileSize * std::max(tileCount, 1);
+	const int32_t size = m_tileSize * tileCount;
 	const float worldWidth = m_asset->getWorldExtent().x();
 
 	m_gridLayers->removeAllRows();
@@ -1181,7 +1177,7 @@ void HeightfieldAssetEditor::updateFields()
 	m_toolTiles->removeAll();
 	for (const int32_t count : validTileCounts(size))
 	{
-		m_toolTiles->add((count > 0) ? std::wstring(i18n::Format(L"HEIGHTFIELD_ASSET_TILE_COUNT", count)) : std::wstring(i18n::Text(L"HEIGHTFIELD_ASSET_UNTILED")));
+		m_toolTiles->add(i18n::Format(L"HEIGHTFIELD_ASSET_TILE_COUNT", count));
 		if (count == tileCount)
 			m_toolTiles->select(m_toolTiles->count() - 1);
 	}
@@ -1211,7 +1207,7 @@ bool HeightfieldAssetEditor::readPreview()
 {
 	const TileStorage storage(m_instance, m_asset, m_cachePath);
 	const Vector4 worldExtent = m_asset->getWorldExtent();
-	const int32_t count = std::max(m_asset->getTileCount(), 1);
+	const int32_t count = m_asset->getTileCount();
 	const int32_t layer = (m_layer >= 0) ? m_layer : (int32_t)m_asset->getLayers().size() - 1;
 
 	m_previewStep = calculatePreviewStep(m_tileSize, count);
@@ -1474,7 +1470,7 @@ void HeightfieldAssetEditor::eventPreviewPaint(ui::PaintEvent* event)
 		return;
 
 	// Tile grid.
-	const int32_t count = std::max(m_asset->getTileCount(), 1);
+	const int32_t count = m_asset->getTileCount();
 	canvas.setForeground(ss->getColor(m_previewControl, L"border-color"));
 	for (int32_t i = 1; i < count; ++i)
 	{
@@ -1506,7 +1502,7 @@ void HeightfieldAssetEditor::eventPreviewButtonDown(ui::MouseButtonDownEvent* ev
 	if (rc.getWidth() <= 0 || !rc.inside(position, false))
 		return;
 
-	const int32_t count = std::max(m_asset->getTileCount(), 1);
+	const int32_t count = m_asset->getTileCount();
 	m_selectedTileX = clamp((position.x - rc.left) * count / rc.getWidth(), 0, count - 1);
 	m_selectedTileZ = count - 1 - clamp((position.y - rc.top) * count / rc.getHeight(), 0, count - 1);
 

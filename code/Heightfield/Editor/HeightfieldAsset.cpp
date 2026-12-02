@@ -19,6 +19,8 @@
 #include "Core/Serialization/MemberRefArray.h"
 #include "Heightfield/Editor/EditLayer.h"
 
+#include <algorithm>
+
 namespace traktor::hf
 {
 namespace
@@ -77,8 +79,12 @@ void HeightfieldAsset::serialize(ISerializer& s)
 			s >> ObsoleteMember< int32_t >(L"erodeIterations");
 	}
 
+	// Untiled heightfields are no longer supported; at least one tile.
 	if (s.getVersion() >= 9)
+	{
 		s >> Member< int32_t >(L"tileCount", m_tileCount, AttributePrivate());
+		m_tileCount = std::max(m_tileCount, 1);
+	}
 
 	// Earlier versions have a single base layer; layers of version 12 are converted into edit layers.
 	if (s.getVersion() >= 13)

@@ -503,11 +503,15 @@ void ScenePreviewControl::eventRedraw(RedrawEvent* event)
 				m_context->getPhysicsManager()->update(c_updateDeltaTime, false);
 			}
 		}
-		else if (scene)
+		else
 		{
-			scene->update({ .totalTime = scaledTime,
-				.alternateTime = scaledTime,
-				.deltaTime = scaledDeltaTime });
+			if (scene)
+				scene->update({ .totalTime = scaledTime,
+					.alternateTime = scaledTime,
+					.deltaTime = scaledDeltaTime });
+
+			// Zero step only maintains broadphase, which otherwise runs out of nodes as bodies are added and removed.
+			m_context->getPhysicsManager()->update(0.0f, false);
 		}
 
 		// Issue updates on render controls.

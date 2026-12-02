@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<object type="traktor.hf.HeightfieldAsset" version="8">
+<object type="traktor.hf.HeightfieldAsset" version="13">
 	<worldExtent>512, 128, 512, 0</worldExtent>
-	<erosionEnable>false</erosionEnable>
-	<erodeIterations>100000</erodeIterations>
+	<tileCount>1</tileCount>
+	<nextLayerId>1</nextLayerId>
+	<layers>
+		<item type="traktor.hf.EditLayer" version="1">
+			<id>0</id>
+			<name>Base</name>
+			<delta>false</delta>
+		</item>
+	</layers>
 </object>
