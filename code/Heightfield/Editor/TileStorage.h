@@ -72,8 +72,13 @@ public:
 	//! Size of overview; heightfield is downsampled by largest power of two which keep samples within overview sample distance, or until within maximum overview size.
 	static int32_t calculateOverviewSize(int32_t size, float worldSize);
 
-	//! Release decoded tiles kept by region reads.
+	//! Release decoded tiles kept by region reads, and shared storages.
 	static void flushCache();
+
+	/*! Storage shared by pipelines until cache is flushed; created again if asset changed or any storage has written since.
+	 * \param cachePath Directory where outputs of layers are cached; not cached if empty.
+	 */
+	static Ref< const TileStorage > getShared(const db::Instance* instance, const HeightfieldAsset* asset, const Path& cachePath);
 
 	//! Number of tiles along each side.
 	int32_t getTileCount() const { return m_tileCount; }

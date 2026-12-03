@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022-2024 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -20,6 +20,13 @@ static inline uint32_t murmur_32_scramble(uint32_t k)
     k = (k << 15) | (k >> 17);
     k *= 0x1b873593;
     return k;
+}
+
+static inline uint32_t murmur_32_mix(uint32_t h, uint32_t k)
+{
+	h ^= murmur_32_scramble(k);
+	h = (h << 13) | (h >> 19);
+	return h * 5 + 0xe6546b64;
 }
 
 	}
@@ -43,33 +50,36 @@ void Murmur3::begin()
 
 void Murmur3::feedBuffer(const void* buffer, uint64_t bufferSize)
 {
-	const uint8_t* start = (const uint8_t*)buffer;
-    const uint8_t* key = start;
-    uint32_t k;
+	if (!buffer)
+		return;
 
-    if (!buffer)
-        return;
+	const uint8_t* key = (const uint8_t*)buffer;
+	const uint8_t* end = key + bufferSize;
+	uint32_t k;
 
-    while (key < &start[bufferSize])
-    {
-        while (m_ndata < 4 && key < &start[bufferSize])
-        {
-            m_data[m_ndata] = *key++;
-            m_ndata++;
-        }
-        if (m_ndata >= 4)
-        {
-            // Here is a source of differing results across endiannesses.
-            // A swap here has no effects on hash properties though.
-            std::memcpy(&k, m_data, sizeof(uint32_t));
-            m_h ^= murmur_32_scramble(k);
-            m_h = (m_h << 13) | (m_h >> 19);
-            m_h = m_h * 5 + 0xe6546b64;
-            m_ndata = 0;
-        }
-    }
+	// Complete word left partial by previous feed.
+	while (m_ndata > 0 && key < end)
+	{
+		m_data[m_ndata++] = *key++;
+		if (m_ndata >= 4)
+		{
+			std::memcpy(&k, m_data, sizeof(uint32_t));
+			m_h = murmur_32_mix(m_h, k);
+			m_ndata = 0;
+		}
+	}
 
-    m_tlen += (uint32_t)bufferSize;
+	// Whole words directly from buffer; byte order differ across endiannesses, which doesn't affect hash properties.
+	for (; end - key >= 4; key += 4)
+	{
+		std::memcpy(&k, key, sizeof(uint32_t));
+		m_h = murmur_32_mix(m_h, k);
+	}
+
+	while (key < end)
+		m_data[m_ndata++] = *key++;
+
+	m_tlen += (uint32_t)bufferSize;
 }
 
 void Murmur3::end()

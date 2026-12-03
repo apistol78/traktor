@@ -18,6 +18,7 @@
 #include "Core/Io/Writer.h"
 #include "Core/Log/Log.h"
 #include "Core/Math/MathUtils.h"
+#include "Core/Misc/EnterLeave.h"
 #include "Core/Misc/Murmur3.h"
 #include "Core/Misc/SafeDestroy.h"
 #include "Core/Misc/String.h"
@@ -86,6 +87,17 @@ uint64_t s_cacheUseCounter = 0;
 
 Semaphore s_stampsLock;
 SmallMap< std::wstring, CachedStamp > s_stamps;
+
+struct SharedStorage
+{
+	Ref< const TileStorage > storage;
+	uint32_t assetHash = 0;
+	int32_t writes = 0;
+};
+
+Semaphore s_sharedLock;
+SmallMap< std::wstring, SharedStorage > s_shared;
+std::atomic< int32_t > s_writes = 0;
 
 //! Compressed data stream of instance, closed when destroyed.
 struct ReadStream
@@ -417,9 +429,31 @@ int32_t TileStorage::calculateOverviewSize(int32_t size, float worldSize)
 
 void TileStorage::flushCache()
 {
+	{
+		T_ANONYMOUS_VAR(Acquire< Semaphore >)(s_sharedLock);
+		s_shared.clear();
+	}
+
 	T_ANONYMOUS_VAR(Acquire< Semaphore >)(s_cacheLock);
 	s_cache.clear();
 	s_cacheBytes = 0;
+}
+
+Ref< const TileStorage > TileStorage::getShared(const db::Instance* instance, const HeightfieldAsset* asset, const Path& cachePath)
+{
+	const std::wstring key = instance->getGuid().format() + L"/" + cachePath.getPathName();
+	const uint32_t assetHash = DeepHash(asset).get();
+
+	// Created while locked so concurrent builds wait for one storage instead of each creating their own.
+	T_ANONYMOUS_VAR(Acquire< Semaphore >)(s_sharedLock);
+	SharedStorage& shared = s_shared[key];
+	if (!shared.storage || shared.assetHash != assetHash || shared.writes != s_writes)
+	{
+		shared.writes = s_writes;
+		shared.storage = new TileStorage(instance, asset, cachePath);
+		shared.assetHash = assetHash;
+	}
+	return shared.storage;
 }
 
 std::wstring TileStorage::getCacheKey(int32_t layer) const
@@ -575,6 +609,11 @@ bool TileStorage::writeLayerTiles(int32_t layer, int32_t tileX0, int32_t tileZ0,
 		log::error << L"Unable to write heightfield; layer " << layer << L" doesn't store any data." << Endl;
 		return false;
 	}
+
+	// Shared storages created before write is complete are stale.
+	T_ANONYMOUS_VAR(Leave)([]() {
+		++s_writes;
+	});
 
 	// Streams of a tile carry a new stamp; streams are created by calling thread, which owns the transaction, and encoded in parallel.
 	AlignedVector< Write > writes;

@@ -10,6 +10,7 @@
 
 #include "Core/Containers/AlignedVector.h"
 #include "Core/Containers/SmallMap.h"
+#include "Core/Math/Transform.h"
 #include "Core/Math/Vector4.h"
 #include "Core/Thread/Semaphore.h"
 #include "Scene/Editor/ISceneOperator.h"
@@ -90,9 +91,28 @@ private:
 		AlignedVector< Candidate > candidates;
 	};
 
+	//! Entity scattered by a layer.
+	struct Placement
+	{
+		Transform transform;
+		int32_t layer;
+		int32_t cellX;
+		int32_t cellZ;
+	};
+
+	//! Entities scattered by last transform of an operation, in order of layers.
+	struct Memo
+	{
+		AlignedVector< Placement > placements;
+		uint32_t lastUsed = 0;
+	};
+
 	std::wstring m_heightfieldCachePath;
 	mutable Semaphore m_candidatesLock;
 	mutable SmallMap< uint32_t, CachedCandidates > m_candidates;	//!< Keyed by seed and spacing, thus each layer keep its own.
+	mutable Semaphore m_memosLock;
+	mutable SmallMap< uint64_t, Memo > m_memos;	//!< Keyed by everything scattering depends on.
+	mutable uint32_t m_memoCounter = 0;
 
 	/*! Sorted candidates of a layer, gathered from heightfield tiles unless kept from last scattering.
 	 * \param heightfieldHash Hash of heightfield and its stored tiles.

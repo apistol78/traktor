@@ -190,7 +190,7 @@ void getTerrainTileRange(const hf::HeightfieldAsset* heightfieldAsset, const Aab
 }
 
 //! Stamp of terrain tiles overlapping bounds.
-uint32_t readTerrainStamp(editor::IPipelineBuilder* pipelineBuilder, const NavMeshTerrain& terrain, const Aabb3& bounds)
+uint32_t readTerrainStamp(editor::IPipelineBuilder* pipelineBuilder, const std::wstring& heightfieldCachePath, const NavMeshTerrain& terrain, const Aabb3& bounds)
 {
 	Ref< db::Instance > heightfieldInstance;
 	Ref< const hf::HeightfieldAsset > heightfieldAsset;
@@ -200,8 +200,8 @@ uint32_t readTerrainStamp(editor::IPipelineBuilder* pipelineBuilder, const NavMe
 	int32_t range[4];
 	getTerrainTileRange(heightfieldAsset, bounds.transform(terrain.transform.inverse()), range);
 
-	const hf::TileStorage tileStorage(heightfieldInstance, heightfieldAsset);
-	return DeepHash(heightfieldAsset).get() + tileStorage.readStamp(range[0], range[1], range[2], range[3]);
+	Ref< const hf::TileStorage > tileStorage = hf::TileStorage::getShared(heightfieldInstance, heightfieldAsset, heightfieldCachePath);
+	return DeepHash(heightfieldAsset).get() + tileStorage->readStamp(range[0], range[1], range[2], range[3]);
 }
 
 /*! Convert heightfield tiles of terrain overlapping bounds, or every tile if bounds are empty, at full resolution.
@@ -215,7 +215,7 @@ bool createTerrainModels(editor::IPipelineBuilder* pipelineBuilder, const std::w
 		return false;
 
 	const Vector4& worldExtent = heightfieldAsset->getWorldExtent();
-	const hf::TileStorage tileStorage(heightfieldInstance, heightfieldAsset, heightfieldCachePath);
+	Ref< const hf::TileStorage > tileStorage = hf::TileStorage::getShared(heightfieldInstance, heightfieldAsset, heightfieldCachePath);
 	const int32_t tileCount = heightfieldAsset->getTileCount();
 
 	int32_t range[4];
@@ -224,7 +224,7 @@ bool createTerrainModels(editor::IPipelineBuilder* pipelineBuilder, const std::w
 	int32_t borderSamples = 0;
 	if (border > 0.0f)
 	{
-		const int32_t size = tileStorage.readSize();
+		const int32_t size = tileStorage->readSize();
 		if (size <= 0)
 			return false;
 		borderSamples = (int32_t)std::ceil(border * size / worldExtent.x()) + 1;
@@ -243,7 +243,7 @@ bool createTerrainModels(editor::IPipelineBuilder* pipelineBuilder, const std::w
 			selected[tile] = true;
 
 			Ref< Job > job = JobManager::getInstance().add([&, tx, tz, tile]() {
-				Ref< hf::Heightfield > heightfield = tileStorage.readHeightfieldTile(worldExtent, tx, tz, borderSamples);
+				Ref< hf::Heightfield > heightfield = tileStorage->readHeightfieldTile(worldExtent, tx, tz, borderSamples);
 				if (heightfield)
 					models[tile] = hf::ConvertHeightfield().convert(heightfield, 1, c_heightfieldMaxError);
 			});
@@ -1327,7 +1327,7 @@ bool NavMeshPipeline::buildChunked(editor::IPipelineBuilder* pipelineBuilder, co
 					continue;
 
 				chunk->m_terrains.push_back({ source.terrains[i].terrain, source.terrains[i].transform });
-				stamp = stamp * 31 + readTerrainStamp(pipelineBuilder, source.terrains[i], chunkBounds);
+				stamp = stamp * 31 + readTerrainStamp(pipelineBuilder, m_heightfieldCachePath, source.terrains[i], chunkBounds);
 			}
 
 			for (const auto& modifier : modifiers)

@@ -91,8 +91,7 @@ void collectEntities(
 	const std::wstring& holder,
 	SmallSet< Guid >& outIds,
 	AlignedVector< std::pair< std::wstring, Guid > >& outReferences,
-	SmallSet< const ISerializable* >& visited
-)
+	SmallSet< const ISerializable* >& visited)
 {
 	if (object == nullptr || !visited.insert(object))
 		return;
@@ -121,7 +120,7 @@ void collectEntities(
 
 }
 
-T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.scene.ScenePipeline", 21, ScenePipeline, editor::IPipeline)
+T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.scene.ScenePipeline", 23, ScenePipeline, editor::IPipeline)
 
 bool ScenePipeline::create(const editor::IPipelineSettings* settings, db::Database* database)
 {
@@ -252,8 +251,11 @@ bool ScenePipeline::buildOutput(
 
 	// Apply geometric scene transforms first.
 	PipelineTransformContext context(pipelineBuilder);
-	if (!applyTransforms(sceneAsset, context))
-		return false;
+	if (!m_targetEditor)
+	{
+		if (!applyTransforms(sceneAsset, context))
+			return false;
+	}
 
 	// Execute build operations on scene.
 	log::info << L"Executing scene operations..." << Endl;

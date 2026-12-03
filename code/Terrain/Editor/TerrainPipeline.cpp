@@ -194,6 +194,7 @@ void addTileDependencies(
 	editor::IPipelineDepends* pipelineDepends,
 	const db::Instance* heightfieldInstance,
 	const hf::HeightfieldAsset* heightfieldAsset,
+	const hf::TileStorage* tileStorage,
 	bool haveSplat,
 	bool haveSplat1,
 	bool haveColor,
@@ -205,7 +206,6 @@ void addTileDependencies(
 {
 	const uint32_t flags = editor::PdfBuild | editor::PdfResource;
 	const int32_t tileCount = heightfieldAsset->getTileCount();
-	const hf::TileStorage tileStorage(heightfieldInstance, heightfieldAsset);
 	const std::wstring path = (tileX >= 0) ? outputPath + L"/Tiles/" + toString(tileX) + L"_" + toString(tileZ) : outputPath + L"/Overview";
 	const uint32_t assetHash = DeepHash(heightfieldAsset).get();
 
@@ -214,8 +214,8 @@ void addTileDependencies(
 	const int32_t z0 = (tileX >= 0) ? tileZ : 0;
 	const int32_t x1 = (tileX >= 0) ? tileX + 1 : tileCount - 1;
 	const int32_t z1 = (tileX >= 0) ? tileZ + 1 : tileCount - 1;
-	const uint32_t stamp = assetHash + tileStorage.readStamp(x0, z0, x1, z1);
-	const uint32_t normalStamp = (tileX >= 0) ? assetHash + tileStorage.readStamp(tileX - 1, tileZ - 1, tileX + 1, tileZ + 1) : stamp;
+	const uint32_t stamp = assetHash + tileStorage->readStamp(x0, z0, x1, z1);
+	const uint32_t normalStamp = (tileX >= 0) ? assetHash + tileStorage->readStamp(tileX - 1, tileZ - 1, tileX + 1, tileZ + 1) : stamp;
 
 	Ref< hf::HeightfieldTileAsset > heightfieldTile = new hf::HeightfieldTileAsset();
 	heightfieldTile->m_heightfield = resource::Id< hf::Heightfield >(heightfieldInstance->getGuid());
@@ -325,23 +325,24 @@ bool TerrainPipeline::buildDependencies(
 		const int32_t tileCount = heightfieldAsset->getTileCount();
 
 		Ref< db::Instance > heightfieldInstance = pipelineDepends->getSourceDatabase()->getInstance(terrainAsset->getHeightfield());
-		const int32_t size = heightfieldInstance ? hf::TileStorage(heightfieldInstance, heightfieldAsset).readSize() : 0;
+		Ref< const hf::TileStorage > tileStorage = heightfieldInstance ? hf::TileStorage::getShared(heightfieldInstance, heightfieldAsset, m_heightfieldCachePath) : nullptr;
+		const int32_t size = tileStorage ? tileStorage->readSize() : 0;
 		if (size <= 0)
 		{
 			log::error << L"Terrain pipeline failed; unable to read size of heightfield." << Endl;
 			return false;
 		}
 
-		const uint32_t layers = hf::TileStorage(heightfieldInstance, heightfieldAsset).readChannels();
+		const uint32_t layers = tileStorage->readChannels();
 		const bool haveSplat = (layers & hf::Heightfield::LySplat) != 0;
 		const bool haveSplat1 = haveSplat && terrainAsset->getSurfaceShaders().size() > 4;
 		const bool haveColor = (layers & hf::Heightfield::LyColor) != 0;
 
 		for (int32_t tz = 0; tz < tileCount; ++tz)
 			for (int32_t tx = 0; tx < tileCount; ++tx)
-				addTileDependencies(pipelineDepends, heightfieldInstance, heightfieldAsset, haveSplat, haveSplat1, haveColor, outputPath, outputGuid, tx, tz, 0);
+				addTileDependencies(pipelineDepends, heightfieldInstance, heightfieldAsset, tileStorage, haveSplat, haveSplat1, haveColor, outputPath, outputGuid, tx, tz, 0);
 
-		addTileDependencies(pipelineDepends, heightfieldInstance, heightfieldAsset, haveSplat, haveSplat1, haveColor, outputPath, outputGuid, -1, -1, hf::TileStorage::calculateOverviewSize(size, heightfieldAsset->getWorldExtent().x()));
+		addTileDependencies(pipelineDepends, heightfieldInstance, heightfieldAsset, tileStorage, haveSplat, haveSplat1, haveColor, outputPath, outputGuid, -1, -1, hf::TileStorage::calculateOverviewSize(size, heightfieldAsset->getWorldExtent().x()));
 	}
 
 	pipelineDepends->addDependency< render::ShaderGraph >();
@@ -371,9 +372,9 @@ bool TerrainPipeline::buildOutput(
 
 		const bool color = (imageAsset->m_name == L"Color");
 		const uint32_t layer = color ? hf::Heightfield::LyColor : hf::Heightfield::LySplat;
-		const hf::TileStorage tileStorage(heightfieldInstance, heightfieldAsset, m_heightfieldCachePath);
+		Ref< const hf::TileStorage > tileStorage = hf::TileStorage::getShared(heightfieldInstance, heightfieldAsset, m_heightfieldCachePath);
 
-		Ref< hf::Heightfield > heightfield = (imageAsset->m_tileX >= 0) ? tileStorage.readHeightfieldTile(heightfieldAsset->getWorldExtent(), imageAsset->m_tileX, imageAsset->m_tileZ, 0, layer) : tileStorage.readHeightfieldOverview(heightfieldAsset->getWorldExtent(), imageAsset->m_overviewSize, layer);
+		Ref< hf::Heightfield > heightfield = (imageAsset->m_tileX >= 0) ? tileStorage->readHeightfieldTile(heightfieldAsset->getWorldExtent(), imageAsset->m_tileX, imageAsset->m_tileZ, 0, layer) : tileStorage->readHeightfieldOverview(heightfieldAsset->getWorldExtent(), imageAsset->m_overviewSize, layer);
 		const uint8_t* data = heightfield ? (color ? heightfield->getColors() : heightfield->getSplats()) : nullptr;
 		if (!data)
 		{
@@ -428,9 +429,9 @@ bool TerrainPipeline::buildOutput(
 			return false;
 		}
 
-		const hf::TileStorage tileStorage(heightfieldAssetInstance, heightfieldAsset, m_heightfieldCachePath);
+		Ref< const hf::TileStorage > tileStorage = hf::TileStorage::getShared(heightfieldAssetInstance, heightfieldAsset, m_heightfieldCachePath);
 
-		const int32_t size = tileStorage.readSize();
+		const int32_t size = tileStorage->readSize();
 		if (size <= 0)
 		{
 			log::error << L"Terrain pipeline failed; unable to read size of heightfield." << Endl;
@@ -451,7 +452,7 @@ bool TerrainPipeline::buildOutput(
 		const Guid surfaceShaderGuid = combineGuids(c_guidSurfaceShaderSeed, outputGuid);
 
 		// Splat and color layers are built as tiles; terrains without splat, or with four materials or less, use simple defaults.
-		const uint32_t layers = tileStorage.readChannels();
+		const uint32_t layers = tileStorage->readChannels();
 		const bool haveSplat = (layers & hf::Heightfield::LySplat) != 0;
 		const bool haveSplat1 = haveSplat && surfaceShaders.size() > 4;
 		const bool haveColor = (layers & hf::Heightfield::LyColor) != 0;

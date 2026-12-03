@@ -9,6 +9,7 @@
 #include "Terrain/Editor/ScatterOnTerrainOperator.h"
 
 #include "Core/Containers/AlignedVector.h"
+#include "Core/Containers/SmallSet.h"
 #include "Core/Log/Log.h"
 #include "Core/Math/Const.h"
 #include "Core/Math/MathUtils.h"
@@ -45,6 +46,7 @@ namespace
 
 const Guid c_layerIdSeed(L"{4F2B8C61-7D3E-4A95-B1C8-2E6F9A0D5B37}");
 const Guid c_entityIdSeed(L"{A93D5E07-1C64-4B8F-9E2A-7F0B3C8D6E14}");
+const uint32_t c_maxMemos = 8;
 
 //! Position of entity which scattered entities keep their space from, keyed by its cell.
 struct Occupant
@@ -196,12 +198,80 @@ bool ScatterOnTerrainOperator::transform(
 	hash.end();
 	const uint32_t heightfieldHash = hash.get();
 
+	// Scattering only change with operation, heightfield, entities read and entities already in target layers.
+	const uint32_t dataHash = DeepHash(data).get();
+	Murmur3 memoHashes[] = { 0u, 1u };
+	for (auto& memoHash : memoHashes)
+	{
+		memoHash.begin();
+		memoHash.feedBuffer(&dataHash, sizeof(dataHash));
+		memoHash.feedBuffer(&heightfieldHash, sizeof(heightfieldHash));
+	}
+
+	SmallSet< const world::GroupComponentData* > hashedGroups;
+	for (const auto& layer : data->getLayers())
+	{
+		if (layer.entity.isNull() || layer.count <= 0)
+			continue;
+
+		const uint8_t readable = context.getObjectReadOnly< world::EntityData >(layer.entity) != nullptr ? 1 : 0;
+		for (auto& memoHash : memoHashes)
+			memoHash.feedBuffer(&readable, sizeof(readable));
+
+		const world::GroupComponentData* group = nullptr;
+		for (auto it : inoutSceneAsset->getLayers())
+		{
+			if (it && it->getName() == layer.targetLayer)
+			{
+				group = it->getComponent< world::GroupComponentData >();
+				break;
+			}
+		}
+		if (!group || !hashedGroups.insert(group))
+			continue;
+
+		const uint32_t existingCount = (uint32_t)group->getEntityData().size();
+		for (auto& memoHash : memoHashes)
+			memoHash.feedBuffer(&existingCount, sizeof(existingCount));
+
+		for (auto occupant : group->getEntityData())
+		{
+			if (!occupant)
+				continue;
+
+			const Vector4 p = occupant->getTransform().translation();
+			const float xz[] = { p.x(), p.z() };
+			for (auto& memoHash : memoHashes)
+				memoHash.feedBuffer(xz, sizeof(xz));
+		}
+	}
+
+	for (auto& memoHash : memoHashes)
+		memoHash.end();
+	const uint64_t memoKey = ((uint64_t)memoHashes[1].get() << 32) | memoHashes[0].get();
+
+	// Entities scattered by last transform with same key are reused; taken from memo while in use.
+	AlignedVector< Placement > placements;
+	bool reuse = false;
+	{
+		T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_memosLock);
+		const auto it = m_memos.find(memoKey);
+		if (it != m_memos.end())
+		{
+			placements.swap(it->second.placements);
+			m_memos.erase(it);
+			reuse = true;
+		}
+	}
+
 	// Entities scattered by earlier layers, and number of entities in each target layer before operation.
 	AlignedVector< Occupant > scattered;
 	SmallMap< const world::GroupComponentData*, uint32_t > existing;
+	size_t next = 0;
 
-	for (const auto& layer : data->getLayers())
+	for (int32_t layerIndex = 0; layerIndex < (int32_t)data->getLayers().size(); ++layerIndex)
 	{
+		const auto& layer = data->getLayers()[layerIndex];
 		const Guid& entityId = layer.entity;
 		if (entityId.isNull() || layer.count <= 0)
 			continue;
@@ -224,10 +294,6 @@ bool ScatterOnTerrainOperator::transform(
 		hash.feedBuffer(&attribute, 1);
 		hash.end();
 		const uint32_t seed = hash.get();
-
-		AlignedVector< Candidate > candidates;
-		if (!getCandidates(storage, worldExtent, tileCount, heightfieldHash, seed, attribute, spacing, candidates))
-			return false;
 
 		// Find, or create, layer which entities are added to.
 		RefArray< world::EntityData > layers = inoutSceneAsset->getLayers();
@@ -257,106 +323,144 @@ bool ScatterOnTerrainOperator::transform(
 			targetLayer->setComponent(group);
 		}
 
-		if (existing.find(group) == existing.end())
-			existing[group] = (uint32_t)group->getEntityData().size();
-		const uint32_t existingCount = existing[group];
-
-		// Entities already in target layer, such as hand placed or scattered by earlier operations, keep their space, and so do entities of earlier layers.
-		AlignedVector< Occupant > occupants = scattered;
-		for (uint32_t i = 0; i < existingCount; ++i)
+		const size_t first = next;
+		if (reuse)
 		{
-			const world::EntityData* occupant = group->getEntityData()[i];
-			if (!occupant)
-				continue;
-
-			const Vector4 p = occupant->getTransform().translation();
-			occupants.push_back({ 0, p.x(), p.z(), spacing });
+			while (next < placements.size() && placements[next].layer == layerIndex)
+				++next;
 		}
-
-		float maxSpacing = spacing;
-		size_t inside = 0;
-		for (const auto& occupant : occupants)
+		else
 		{
-			const int32_t cx = (int32_t)std::floor((occupant.x - originX) / spacing);
-			const int32_t cz = (int32_t)std::floor((occupant.z - originZ) / spacing);
-			if (cx < 0 || cz < 0 || cx >= cellsX || cz >= cellsZ)
-				continue;
+			AlignedVector< Candidate > candidates;
+			if (!getCandidates(storage, worldExtent, tileCount, heightfieldHash, seed, attribute, spacing, candidates))
+				return false;
 
-			occupants[inside++] = { cx + (int64_t)cz * cellsX, occupant.x, occupant.z, occupant.spacing };
-			maxSpacing = std::max(maxSpacing, occupant.spacing);
-		}
-		occupants.resize(inside);
-		std::sort(occupants.begin(), occupants.end(), [](const Occupant& lh, const Occupant& rh) {
-			return lh.cell < rh.cell;
-		});
+			if (existing.find(group) == existing.end())
+				existing[group] = (uint32_t)group->getEntityData().size();
+			const uint32_t existingCount = existing[group];
 
-		// Occupants with larger spacing than layer can be further away than neighbouring cells.
-		const int32_t reach = (int32_t)std::ceil((spacing + maxSpacing) * 0.5f / spacing);
-		const float spacing2 = spacing * spacing;
-		AlignedVector< uint32_t > picked(((size_t)cellsX * cellsZ + 31) / 32, 0);
-		int32_t count = 0;
-
-		for (const auto& candidate : candidates)
-		{
-			if (count >= layer.count)
-				break;
-
-			float x, z;
-			cellPosition(seed, candidate.cellX, candidate.cellZ, originX, originZ, spacing, x, z);
-
-			// Only neighbouring cells can be closer than spacing to picked entities of layer.
-			bool free = true;
-			for (int32_t iz = -reach; iz <= reach && free; ++iz)
+			// Entities already in target layer, such as hand placed or scattered by earlier operations, keep their space, and so do entities of earlier layers.
+			AlignedVector< Occupant > occupants = scattered;
+			for (uint32_t i = 0; i < existingCount; ++i)
 			{
-				for (int32_t ix = -reach; ix <= reach && free; ++ix)
+				const world::EntityData* occupant = group->getEntityData()[i];
+				if (!occupant)
+					continue;
+
+				const Vector4 p = occupant->getTransform().translation();
+				occupants.push_back({ 0, p.x(), p.z(), spacing });
+			}
+
+			float maxSpacing = spacing;
+			size_t inside = 0;
+			for (const auto& occupant : occupants)
+			{
+				const int32_t cx = (int32_t)std::floor((occupant.x - originX) / spacing);
+				const int32_t cz = (int32_t)std::floor((occupant.z - originZ) / spacing);
+				if (cx < 0 || cz < 0 || cx >= cellsX || cz >= cellsZ)
+					continue;
+
+				occupants[inside++] = { cx + (int64_t)cz * cellsX, occupant.x, occupant.z, occupant.spacing };
+				maxSpacing = std::max(maxSpacing, occupant.spacing);
+			}
+			occupants.resize(inside);
+			std::sort(occupants.begin(), occupants.end(), [](const Occupant& lh, const Occupant& rh) {
+				return lh.cell < rh.cell;
+			});
+
+			// Occupants with larger spacing than layer can be further away than neighbouring cells.
+			const int32_t reach = (int32_t)std::ceil((spacing + maxSpacing) * 0.5f / spacing);
+			const float spacing2 = spacing * spacing;
+			AlignedVector< uint32_t > picked(((size_t)cellsX * cellsZ + 31) / 32, 0);
+
+			for (const auto& candidate : candidates)
+			{
+				if ((int32_t)(placements.size() - first) >= layer.count)
+					break;
+
+				float x, z;
+				cellPosition(seed, candidate.cellX, candidate.cellZ, originX, originZ, spacing, x, z);
+
+				// Only neighbouring cells can be closer than spacing to picked entities of layer.
+				bool free = true;
+				for (int32_t iz = -reach; iz <= reach && free; ++iz)
 				{
-					const int32_t nx = candidate.cellX + ix;
-					const int32_t nz = candidate.cellZ + iz;
-					if (nx < 0 || nz < 0 || nx >= cellsX || nz >= cellsZ)
-						continue;
-
-					const int64_t cell = nx + (int64_t)nz * cellsX;
-					if (std::abs(ix) <= 1 && std::abs(iz) <= 1 && (picked[cell >> 5] & (1u << (cell & 31))) != 0)
+					for (int32_t ix = -reach; ix <= reach && free; ++ix)
 					{
-						float px, pz;
-						cellPosition(seed, nx, nz, originX, originZ, spacing, px, pz);
-						if ((px - x) * (px - x) + (pz - z) * (pz - z) < spacing2)
-							free = false;
-					}
+						const int32_t nx = candidate.cellX + ix;
+						const int32_t nz = candidate.cellZ + iz;
+						if (nx < 0 || nz < 0 || nx >= cellsX || nz >= cellsZ)
+							continue;
 
-					// Entities of different layers keep average of their spacings.
-					auto it = std::lower_bound(occupants.begin(), occupants.end(), cell, [](const Occupant& lh, int64_t rh) {
-						return lh.cell < rh;
-					});
-					for (; it != occupants.end() && it->cell == cell && free; ++it)
-					{
-						const float distance = (spacing + it->spacing) * 0.5f;
-						if ((it->x - x) * (it->x - x) + (it->z - z) * (it->z - z) < distance * distance)
-							free = false;
+						const int64_t cell = nx + (int64_t)nz * cellsX;
+						if (std::abs(ix) <= 1 && std::abs(iz) <= 1 && (picked[cell >> 5] & (1u << (cell & 31))) != 0)
+						{
+							float px, pz;
+							cellPosition(seed, nx, nz, originX, originZ, spacing, px, pz);
+							if ((px - x) * (px - x) + (pz - z) * (pz - z) < spacing2)
+								free = false;
+						}
+
+						// Entities of different layers keep average of their spacings.
+						auto it = std::lower_bound(occupants.begin(), occupants.end(), cell, [](const Occupant& lh, int64_t rh) {
+							return lh.cell < rh;
+						});
+						for (; it != occupants.end() && it->cell == cell && free; ++it)
+						{
+							const float distance = (spacing + it->spacing) * 0.5f;
+							if ((it->x - x) * (it->x - x) + (it->z - z) * (it->z - z) < distance * distance)
+								free = false;
+						}
 					}
 				}
+				if (!free)
+					continue;
+
+				const int64_t cell = candidate.cellX + (int64_t)candidate.cellZ * cellsX;
+				picked[cell >> 5] |= 1u << (cell & 31);
+
+				const Transform transform(
+					Vector4(x, candidate.y, z, 1.0f),
+					Quaternion::fromEulerAngles(cellRandom(seed, candidate.cellX, candidate.cellZ, 3) * TWO_PI, 0.0f, 0.0f));
+				placements.push_back({ transform, layerIndex, candidate.cellX, candidate.cellZ });
+				scattered.push_back({ 0, x, z, spacing });
 			}
-			if (!free)
-				continue;
 
-			const int64_t cell = candidate.cellX + (int64_t)candidate.cellZ * cellsX;
-			picked[cell >> 5] |= 1u << (cell & 31);
-
-			Ref< world::ExternalEntityData > scatteredEntityData = new world::ExternalEntityData(layer.entity);
-			scatteredEntityData->setId(scatteredEntityId(entityId, attribute, candidate.cellX, candidate.cellZ));
-			scatteredEntityData->setName(entityData->getName());
-			scatteredEntityData->setTransform(Transform(
-				Vector4(x, candidate.y, z, 1.0f),
-				Quaternion::fromEulerAngles(cellRandom(seed, candidate.cellX, candidate.cellZ, 3) * TWO_PI, 0.0f, 0.0f)));
-			group->addEntityData(scatteredEntityData);
-			scattered.push_back({ 0, x, z, spacing });
-			++count;
+			next = placements.size();
 		}
 
+		for (size_t i = first; i < next; ++i)
+		{
+			const Placement& placement = placements[i];
+			Ref< world::ExternalEntityData > scatteredEntityData = new world::ExternalEntityData(layer.entity);
+			scatteredEntityData->setId(scatteredEntityId(entityId, attribute, placement.cellX, placement.cellZ));
+			scatteredEntityData->setName(entityData->getName());
+			scatteredEntityData->setTransform(placement.transform);
+			group->addEntityData(scatteredEntityData);
+		}
+
+		const int32_t count = (int32_t)(next - first);
 		if (count < layer.count)
 			log::warning << L"ScatterOnTerrain; only room for " << count << L" of " << layer.count << L" \"" << entityData->getName() << L"\" on attribute " << (int32_t)attribute << L"." << Endl;
 		else
 			log::info << L"ScatterOnTerrain; scattered " << count << L" \"" << entityData->getName() << L"\" into layer \"" << layer.targetLayer << L"\"." << Endl;
+	}
+
+	{
+		T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_memosLock);
+		Memo& stored = m_memos[memoKey];
+		stored.placements.swap(placements);
+		stored.lastUsed = ++m_memoCounter;
+
+		// Least recently used memo is dropped, since operations which are edited leave theirs behind.
+		if (m_memos.size() > c_maxMemos)
+		{
+			auto oldest = m_memos.begin();
+			for (auto it = m_memos.begin(); it != m_memos.end(); ++it)
+				if (it->second.lastUsed < oldest->second.lastUsed)
+					oldest = it;
+			m_memos.erase(oldest);
+		}
 	}
 
 	return true;

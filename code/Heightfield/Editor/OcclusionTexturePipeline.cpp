@@ -311,7 +311,7 @@ bool OcclusionTexturePipeline::buildOutput(
 		return false;
 	}
 
-	Ref< Heightfield > heightfield = TileStorage(heightfieldAssetInstance, heightfieldAsset, m_heightfieldCachePath).readHeightfield(heightfieldAsset->getWorldExtent());
+	Ref< Heightfield > heightfield = TileStorage::getShared(heightfieldAssetInstance, heightfieldAsset, m_heightfieldCachePath)->readHeightfield(heightfieldAsset->getWorldExtent());
 	if (!heightfield)
 	{
 		log::error << L"Heightfield pipeline failed; unable to read heights" << Endl;
