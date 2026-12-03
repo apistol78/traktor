@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022-2024 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -128,7 +128,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR szCmdLine, int)
 			while (logIds.size() >= 10)
 			{
 				StringOutputStream ss;
-				ss << L"Editor_" << logIds.front() << L".log";
+				ss << writableFolder << L"/Editor_" << logIds.front() << L".log";
 				FileSystem::getInstance().remove(ss.str());
 				logIds.erase(logIds.begin());
 			}

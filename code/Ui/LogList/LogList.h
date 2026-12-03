@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022-2024 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -11,7 +11,7 @@
 #include <functional>
 #include "Core/Guid.h"
 #include "Core/Containers/AlignedVector.h"
-#include "Core/Containers/StaticMap.h"
+#include "Core/Containers/SmallMap.h"
 #include "Core/Thread/Semaphore.h"
 #include "Ui/Widget.h"
 
@@ -107,7 +107,7 @@ private:
 	log_list_t m_logFull;
 	AlignedVector< size_t > m_logFiltered;
 	Count m_logCount[4];
-	StaticMap< uint32_t, uint32_t, 128 > m_threadIndices;
+	SmallMap< uint32_t, uint32_t > m_threadIndices;
 	Unit m_itemHeight = 0_ut;
 	int32_t m_maxLineWidth = 0;
 	uint8_t m_filter = LvInfo | LvWarning | LvError;

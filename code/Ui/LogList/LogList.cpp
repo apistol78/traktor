@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022-2024 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -110,8 +110,6 @@ void LogList::add(uint32_t threadId, LogLevel level, const std::wstring& text)
 	{
 		T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_pendingLock);
 		m_pending.push_back(e);
-		if (m_threadIndices.find(e.threadId) == m_threadIndices.end())
-			m_threadIndices.insert(std::make_pair(e.threadId, m_nextThreadIndex++));
 	}
 
 #if !defined(__APPLE__)
@@ -289,6 +287,9 @@ void LogList::eventPaint(PaintEvent* event)
 
 		for (const auto& log : m_pending)
 		{
+			if (m_threadIndices.find(log.threadId) == m_threadIndices.end())
+				m_threadIndices.insert(log.threadId, m_nextThreadIndex++);
+
 			const Size sz = canvas.getFontMetric().getExtent(log.text);
 			if (sz.cx > m_maxLineWidth)
 			{
