@@ -10,6 +10,7 @@
 
 #include "Core/Io/FileSystem.h"
 #include "Core/Io/IStream.h"
+#include "Core/Serialization/DeepHash.h"
 #include "Core/Settings/PropertyObject.h"
 #include "Core/Settings/PropertyString.h"
 #include "Core/Thread/Acquire.h"
@@ -42,6 +43,13 @@ bool MeshEntityReplicator::create(const editor::IPipelineSettings* settings)
 TypeInfoSet MeshEntityReplicator::getSupportedTypes() const
 {
 	return makeTypeInfoSet< MeshComponentData >();
+}
+
+uint32_t MeshEntityReplicator::calculateHash(
+	const world::EntityData* /*entityData*/,
+	const world::IEntityComponentData* componentData) const
+{
+	return DeepHash(componentData).get();
 }
 
 RefArray< const world::IEntityComponentData > MeshEntityReplicator::getDependentComponents(

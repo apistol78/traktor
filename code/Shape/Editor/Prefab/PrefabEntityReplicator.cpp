@@ -12,6 +12,7 @@
 #include "Core/Log/Log.h"
 #include "Core/Misc/String.h"
 #include "Core/Serialization/DeepClone.h"
+#include "Core/Serialization/DeepHash.h"
 #include "Core/Settings/PropertyObject.h"
 #include "Core/Settings/PropertyString.h"
 #include "Editor/IPipelineCommon.h"
@@ -56,6 +57,19 @@ bool PrefabEntityReplicator::create(const editor::IPipelineSettings* settings)
 TypeInfoSet PrefabEntityReplicator::getSupportedTypes() const
 {
 	return makeTypeInfoSet< PrefabComponentData >();
+}
+
+uint32_t PrefabEntityReplicator::calculateHash(
+	const world::EntityData* entityData,
+	const world::IEntityComponentData* componentData) const
+{
+	DeepHash hash(componentData);
+
+	for (auto entityComponentData : entityData->getComponents())
+		if (entityComponentData)
+			hash.append(entityComponentData);
+
+	return hash.get();
 }
 
 RefArray< const world::IEntityComponentData > PrefabEntityReplicator::getDependentComponents(

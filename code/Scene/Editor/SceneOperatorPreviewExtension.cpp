@@ -198,10 +198,18 @@ void SceneOperatorPreviewExtension::apply()
 			});
 
 		// Collect the resulting transforms of authored entities by id; entities which only operators create are derived.
+		// Hidden entities are skipped thus nothing is derived into them.
 		RefArray< world::EntityData > derived;
 		m_transforms.clear();
 		for (auto layer : working->getLayers())
+		{
+			if (!layer->getState().visible)
+				continue;
+
 			world::Traverser::visit(layer, [&](const world::EntityData* entityData) -> world::Traverser::Result {
+				if (!entityData->getState().visible)
+					return world::Traverser::Result::Skip;
+
 				const Guid& id = entityData->getId();
 				if (id.isNull())
 					return world::Traverser::Result::Continue;
@@ -219,6 +227,7 @@ void SceneOperatorPreviewExtension::apply()
 				derived.push_back(const_cast< world::EntityData* >(entityData));
 				return world::Traverser::Result::Skip;
 			});
+		}
 
 		m_derived = createDerived(authored, derived);
 		cacheState(hash);

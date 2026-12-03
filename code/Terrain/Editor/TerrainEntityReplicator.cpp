@@ -10,6 +10,7 @@
 
 #include "Core/Io/IStream.h"
 #include "Core/Misc/SafeDestroy.h"
+#include "Core/Serialization/DeepHash.h"
 #include "Core/Settings/PropertyString.h"
 #include "Database/Database.h"
 #include "Database/Instance.h"
@@ -41,6 +42,13 @@ bool TerrainEntityReplicator::create(const editor::IPipelineSettings* settings)
 TypeInfoSet TerrainEntityReplicator::getSupportedTypes() const
 {
 	return makeTypeInfoSet< TerrainComponentData >();
+}
+
+uint32_t TerrainEntityReplicator::calculateHash(
+	const world::EntityData* /*entityData*/,
+	const world::IEntityComponentData* componentData) const
+{
+	return DeepHash(componentData).get();
 }
 
 RefArray< const world::IEntityComponentData > TerrainEntityReplicator::getDependentComponents(

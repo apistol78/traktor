@@ -920,6 +920,7 @@ bool SceneEditorPage::handleCommand(const ui::Command& command)
 
 		createInstanceGrid();
 		m_context->enqueueRedraw(nullptr);
+		m_context->raisePostModify(true);
 	}
 	else if (command == L"Scene.Editor.ShowAllEntities")
 	{
@@ -928,6 +929,7 @@ bool SceneEditorPage::handleCommand(const ui::Command& command)
 
 		createInstanceGrid();
 		m_context->enqueueRedraw(nullptr);
+		m_context->raisePostModify(true);
 	}
 	else if (command == L"Scene.Editor.ShowOnlyEntities")
 	{
@@ -943,6 +945,7 @@ bool SceneEditorPage::handleCommand(const ui::Command& command)
 
 		createInstanceGrid();
 		m_context->enqueueRedraw(nullptr);
+		m_context->raisePostModify(true);
 	}
 	else if (command == L"Scene.Editor.HideEntities")
 	{
@@ -951,6 +954,7 @@ bool SceneEditorPage::handleCommand(const ui::Command& command)
 
 		createInstanceGrid();
 		m_context->enqueueRedraw(nullptr);
+		m_context->raisePostModify(true);
 	}
 	else if (command == L"Scene.Editor.RenameAllEntityIds")
 	{
@@ -1816,6 +1820,10 @@ void SceneEditorPage::eventInstanceClick(ui::GridColumnClickEvent* event)
 
 	updateInstanceGrid(false);
 	m_context->enqueueRedraw(nullptr);
+
+	// Scene operators don't derive anything into hidden entities.
+	if (column == c_instanceGridVisible)
+		m_context->raisePostModify(true);
 }
 
 void SceneEditorPage::eventInstanceRename(ui::GridItemContentChangeEvent* event)

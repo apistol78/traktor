@@ -177,11 +177,7 @@ bool BillboardTexturePipeline::buildDependencies(
 	const auto addComponentDependencies = [&](const EntityData* entityData) {
 		for (auto componentData : entityData->getComponents())
 		{
-			const IEntityReplicator* entityReplicator = m_entityReplicatorCache->getReplicator(type_of(componentData));
-			if (!entityReplicator)
-				continue;
-
-			for (auto dependentComponent : entityReplicator->getDependentComponents(entityData, componentData))
+			for (auto dependentComponent : m_entityReplicatorCache->getDependentComponents(entityData, componentData))
 			{
 				Ref< Reflection > reflection = Reflection::create(dependentComponent);
 				if (!reflection)

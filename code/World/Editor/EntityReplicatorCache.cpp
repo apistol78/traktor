@@ -9,12 +9,10 @@
 #include "World/Editor/EntityReplicatorCache.h"
 
 #include "Core/Containers/AlignedVector.h"
-#include "Core/Misc/Murmur3.h"
-#include "Core/Serialization/DeepHash.h"
 #include "Core/Thread/Acquire.h"
 #include "Model/Model.h"
-#include "World/Entity/GroupComponentData.h"
 #include "World/EntityData.h"
+#include "World/IEntityComponentData.h"
 
 namespace traktor::world
 {
@@ -39,10 +37,27 @@ bool EntityReplicatorCache::create(const editor::IPipelineSettings* settings)
 	return true;
 }
 
-const IEntityReplicator* EntityReplicatorCache::getReplicator(const TypeInfo& componentType) const
+bool EntityReplicatorCache::haveReplicator(const TypeInfo& componentType) const
 {
 	const auto it = m_entityReplicators.find(&componentType);
-	return (it != m_entityReplicators.end()) ? it->second.c_ptr() : nullptr;
+	return it != m_entityReplicators.end();
+}
+
+int32_t EntityReplicatorCache::getReplicatorVersion(const world::IEntityComponentData* componentData) const
+{
+	const IEntityReplicator* replicator = getReplicator(type_of(componentData));
+	return (replicator != nullptr) ? type_of(replicator).getVersion() : 0;
+}
+
+RefArray< const world::IEntityComponentData > EntityReplicatorCache::getDependentComponents(
+	const world::EntityData* entityData,
+	const world::IEntityComponentData* componentData) const
+{
+	const IEntityReplicator* replicator = getReplicator(type_of(componentData));
+	if (replicator)
+		return replicator->getDependentComponents(entityData, componentData);
+	else
+		return {};
 }
 
 Ref< const model::Model > EntityReplicatorCache::createModel(
@@ -52,31 +67,12 @@ Ref< const model::Model > EntityReplicatorCache::createModel(
 	IEntityReplicator::Usage usage,
 	uint32_t flags)
 {
-	const IEntityReplicator* entityReplicator = getReplicator(type_of(componentData));
-	if (!entityReplicator)
+	const IEntityReplicator* replicator = getReplicator(type_of(componentData));
+	if (!replicator)
 		return nullptr;
 
-	// Replicators may read any component of entity; children of groups are in world space, thus grouped entities also depend on transform.
-	AlignedVector< uint32_t > componentHashes;
-	componentHashes.push_back(DeepHash(componentData).get());
-	for (auto entityComponentData : entityData->getComponents())
-		if (entityComponentData)
-			componentHashes.push_back(DeepHash(entityComponentData).get());
-
-	const bool grouped = (entityData->getComponent< GroupComponentData >() != nullptr);
-	const Transform& transform = entityData->getTransform();
-
-	Murmur3 hashes[] = { 0u, 1u };
-	for (auto& hash : hashes)
-	{
-		hash.begin();
-		hash.feedBuffer(componentHashes.c_ptr(), componentHashes.size() * sizeof(uint32_t));
-		if (grouped)
-			hash.feedBuffer(&transform, sizeof(transform));
-		hash.end();
-	}
-
-	const Key key((uint32_t)usage, flags, hashes[0].get(), hashes[1].get());
+	const uint32_t hash = replicator->calculateHash(entityData, componentData);
+	const Key key((uint32_t)usage, flags, hash, 0);
 
 	Entry* entry;
 	{
@@ -84,14 +80,22 @@ Ref< const model::Model > EntityReplicatorCache::createModel(
 		entry = &m_entries[key];
 	}
 
-	// Concurrent requests of same model wait for first to create it.
-	T_ANONYMOUS_VAR(Acquire< Semaphore >)(entry->lock);
-	if (!entry->created)
 	{
-		entry->model = entityReplicator->createModel(pipelineCommon, entityData, componentData, usage, flags);
-		entry->created = true;
+		T_ANONYMOUS_VAR(Acquire< Semaphore >)(entry->lock);
+		if (!entry->created)
+		{
+			entry->model = replicator->createModel(pipelineCommon, entityData, componentData, usage, flags);
+			entry->created = true;
+		}
 	}
+
 	return entry->model;
+}
+
+const IEntityReplicator* EntityReplicatorCache::getReplicator(const TypeInfo& componentType) const
+{
+	const auto it = m_entityReplicators.find(&componentType);
+	return (it != m_entityReplicators.end()) ? it->second.c_ptr() : nullptr;
 }
 
 }

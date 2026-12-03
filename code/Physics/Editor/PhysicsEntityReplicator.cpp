@@ -12,6 +12,7 @@
 #include "Core/Io/IStream.h"
 #include "Core/Math/Const.h"
 #include "Core/Misc/SafeDestroy.h"
+#include "Core/Serialization/DeepHash.h"
 #include "Core/Settings/PropertyBoolean.h"
 #include "Core/Settings/PropertyObject.h"
 #include "Core/Settings/PropertyString.h"
@@ -60,6 +61,13 @@ bool PhysicsEntityReplicator::create(const editor::IPipelineSettings* settings)
 TypeInfoSet PhysicsEntityReplicator::getSupportedTypes() const
 {
 	return makeTypeInfoSet< RigidBodyComponentData >();
+}
+
+uint32_t PhysicsEntityReplicator::calculateHash(
+	const world::EntityData* /*entityData*/,
+	const world::IEntityComponentData* componentData) const
+{
+	return DeepHash(componentData).get();
 }
 
 RefArray< const world::IEntityComponentData > PhysicsEntityReplicator::getDependentComponents(
@@ -130,8 +138,7 @@ Ref< const model::Model > PhysicsEntityReplicator::createModel(
 		}
 
 		m->apply(model::Transform(
-			localTransform.toMatrix44()
-		));
+			localTransform.toMatrix44()));
 
 		return m;
 	}
@@ -154,8 +161,8 @@ Ref< const model::Model > PhysicsEntityReplicator::createModel(
 
 			const Vector4 P[] = {
 				Vector4(radius * std::cos(a0), radius * std::sin(a0), -halfLength, 1.0f),
-				Vector4(radius * std::cos(a0), radius * std::sin(a0),  halfLength, 1.0f),
-				Vector4(radius * std::cos(a1), radius * std::sin(a1),  halfLength, 1.0f),
+				Vector4(radius * std::cos(a0), radius * std::sin(a0), halfLength, 1.0f),
+				Vector4(radius * std::cos(a1), radius * std::sin(a1), halfLength, 1.0f),
 				Vector4(radius * std::cos(a1), radius * std::sin(a1), -halfLength, 1.0f)
 			};
 
@@ -201,8 +208,7 @@ Ref< const model::Model > PhysicsEntityReplicator::createModel(
 		m->addPolygon(bottom);
 
 		m->apply(model::Transform(
-			localTransform.toMatrix44()
-		));
+			localTransform.toMatrix44()));
 
 		return m;
 	}
@@ -242,12 +248,10 @@ Ref< const model::Model > PhysicsEntityReplicator::createModel(
 		shapeModel->setProperty< PropertyObject >(type_name(outputBodyDesc), outputBodyDesc);
 
 		shapeModel->apply(model::Transform(
-			scale(meshAsset->getScaleFactor())
-		));
+			scale(meshAsset->getScaleFactor())));
 
 		shapeModel->apply(model::Transform(
-			localTransform.toMatrix44()
-		));
+			localTransform.toMatrix44()));
 
 		return shapeModel;
 	}

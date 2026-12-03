@@ -38,6 +38,10 @@ public:
 
 	virtual TypeInfoSet getSupportedTypes() const override final;
 
+	virtual uint32_t calculateHash(
+		const world::EntityData* entityData,
+		const world::IEntityComponentData* componentData) const override final;
+
 	virtual RefArray< const world::IEntityComponentData > getDependentComponents(
 		const world::EntityData* entityData,
 		const world::IEntityComponentData* componentData) const override final;

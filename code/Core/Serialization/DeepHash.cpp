@@ -295,16 +295,18 @@ private:
 T_IMPLEMENT_RTTI_CLASS(L"traktor.DeepHash", DeepHash, Object)
 
 DeepHash::DeepHash(const ISerializable* object)
-	: m_hash(0)
 {
 	if (object)
-	{
-		Murmur3 a;
-		a.begin();
-		HashSerializer(a).writeObject(object);
-		a.end();
-		m_hash = a.get();
-	}
+		append(object);
+}
+
+void DeepHash::append(const ISerializable* object)
+{
+	Murmur3 a;
+	a.begin();
+	HashSerializer(a).writeObject(object);
+	a.end();
+	m_hash += a.get();
 }
 
 uint32_t DeepHash::get() const

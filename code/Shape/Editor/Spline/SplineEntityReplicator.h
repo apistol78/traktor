@@ -18,9 +18,7 @@
 #	define T_DLLCLASS T_DLLIMPORT
 #endif
 
-namespace traktor
-{
-namespace shape
+namespace traktor::shape
 {
 
 class T_DLLCLASS SplineEntityReplicator : public world::IEntityReplicator
@@ -31,6 +29,10 @@ public:
 	virtual bool create(const editor::IPipelineSettings* settings) override final;
 
 	virtual TypeInfoSet getSupportedTypes() const override final;
+
+	virtual uint32_t calculateHash(
+		const world::EntityData* entityData,
+		const world::IEntityComponentData* componentData) const override final;
 
 	virtual RefArray< const world::IEntityComponentData > getDependentComponents(
 		const world::EntityData* entityData,
@@ -48,5 +50,4 @@ private:
 	std::wstring m_modelCachePath;
 };
 
-}
 }

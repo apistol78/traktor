@@ -10,6 +10,7 @@
 
 #include "Core/Log/Log.h"
 #include "Core/Math/TransformPath.h"
+#include "Core/Serialization/DeepHash.h"
 #include "Core/Settings/PropertyObject.h"
 #include "Core/Settings/PropertyString.h"
 #include "Editor/IPipelineCommon.h"
@@ -42,6 +43,19 @@ bool SplineEntityReplicator::create(const editor::IPipelineSettings* settings)
 TypeInfoSet SplineEntityReplicator::getSupportedTypes() const
 {
 	return makeTypeInfoSet< SplineComponentData >();
+}
+
+uint32_t SplineEntityReplicator::calculateHash(
+	const world::EntityData* entityData,
+	const world::IEntityComponentData* componentData) const
+{
+	DeepHash hash(componentData);
+
+	for (auto entityComponentData : entityData->getComponents())
+		if (entityComponentData)
+			hash.append(entityComponentData);
+
+	return hash.get();
 }
 
 RefArray< const world::IEntityComponentData > SplineEntityReplicator::getDependentComponents(

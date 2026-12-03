@@ -90,6 +90,16 @@ public:
 	/*! */
 	virtual TypeInfoSet getSupportedTypes() const = 0;
 
+	/*! Calculate a hash of used data; useful for caching products from replicators.
+	 *
+	 * \param entityData Owner entity data.
+	 * \param componentData Component data which we want to represent as a model.
+	 * \return Hash
+	 */
+	virtual uint32_t calculateHash(
+		const world::EntityData* entityData,
+		const world::IEntityComponentData* componentData) const = 0;
+
 	/*! Get all components from the entity which the component depend upon to generate geometry.
 	 *
 	 * \param entityData Owner entity data.

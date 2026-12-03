@@ -8,6 +8,7 @@
  */
 #include "Shape/Editor/Solid/SolidComponentReplicator.h"
 
+#include "Core/Serialization/DeepHash.h"
 #include "Database/Database.h"
 #include "Editor/IPipelineCommon.h"
 #include "Mesh/Editor/MeshAsset.h"
@@ -68,6 +69,19 @@ bool SolidComponentReplicator::create(const editor::IPipelineSettings* settings)
 TypeInfoSet SolidComponentReplicator::getSupportedTypes() const
 {
 	return makeTypeInfoSet< SolidComponentData >();
+}
+
+uint32_t SolidComponentReplicator::calculateHash(
+	const world::EntityData* entityData,
+	const world::IEntityComponentData* componentData) const
+{
+	DeepHash hash(componentData);
+
+	for (auto entityComponentData : entityData->getComponents())
+		if (entityComponentData)
+			hash.append(entityComponentData);
+
+	return hash.get();
 }
 
 RefArray< const world::IEntityComponentData > SolidComponentReplicator::getDependentComponents(

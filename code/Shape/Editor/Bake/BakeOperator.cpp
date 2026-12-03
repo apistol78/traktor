@@ -470,11 +470,7 @@ bool BakeOperator::transform(
 			});
 			for (auto componentData : componentDatas)
 			{
-				const world::IEntityReplicator* entityReplicator = m_entityReplicatorCache->getReplicator(type_of(componentData));
-				if (!entityReplicator)
-					continue;
-
-				const RefArray< const world::IEntityComponentData > dependentComponentData = entityReplicator->getDependentComponents(inoutEntityData, componentData);
+				const RefArray< const world::IEntityComponentData > dependentComponentData = m_entityReplicatorCache->getDependentComponents(inoutEntityData, componentData);
 				if (dependentComponentData.empty())
 					continue;
 
@@ -597,7 +593,7 @@ bool BakeOperator::build(
 				const auto& componentDatas = inoutEntityData->getComponents();
 				for (auto componentData : componentDatas)
 				{
-					if (m_entityReplicatorCache->getReplicator(type_of(componentData)) != nullptr)
+					if (m_entityReplicatorCache->haveReplicator(type_of(componentData)))
 					{
 						bakeEntityData.push_back(inoutEntityData);
 
@@ -681,11 +677,7 @@ bool BakeOperator::build(
 							componentData) == inoutEntityData->getComponents().end())
 						continue;
 
-					const world::IEntityReplicator* entityReplicator = m_entityReplicatorCache->getReplicator(type_of(componentData));
-					if (!entityReplicator)
-						continue;
-
-					const RefArray< const world::IEntityComponentData > dependentComponentData = entityReplicator->getDependentComponents(inoutEntityData, componentData);
+					const RefArray< const world::IEntityComponentData > dependentComponentData = m_entityReplicatorCache->getDependentComponents(inoutEntityData, componentData);
 					if (dependentComponentData.empty())
 						continue;
 
@@ -699,11 +691,9 @@ bool BakeOperator::build(
 
 					// Create models.
 					Ref< const model::Model > visualModel = readSharedModel(
-						Key(0x00000020, 0x00000000, type_of(entityReplicator).getVersion(), modelHash),
+						Key(0x00000020, 0x00000000, m_entityReplicatorCache->getReplicatorVersion(componentData), modelHash),
 						[&]() -> Ref< model::Model > {
-						pipelineBuilder->getProfiler()->begin(type_of(entityReplicator));
-						Ref< const model::Model > immutableModel = entityReplicator->createModel(pipelineBuilder, inoutEntityData, componentData, world::IEntityReplicator::Usage::Visual, world::IEntityReplicator::Flags::Default);
-						pipelineBuilder->getProfiler()->end();
+						Ref< const model::Model > immutableModel = m_entityReplicatorCache->createModel(pipelineBuilder, inoutEntityData, componentData, world::IEntityReplicator::Usage::Visual, world::IEntityReplicator::Flags::Default);
 						if (!immutableModel)
 							return nullptr;
 
@@ -776,11 +766,9 @@ bool BakeOperator::build(
 					Ref< const model::Model > collisionModel;
 					if (configuration->getEnableLightmaps())
 						collisionModel = readSharedModel(
-							Key(0x00000030, 0x00000000, type_of(entityReplicator).getVersion(), modelHash),
+							Key(0x00000030, 0x00000000, m_entityReplicatorCache->getReplicatorVersion(componentData), modelHash),
 							[&]() -> Ref< model::Model > {
-							pipelineBuilder->getProfiler()->begin(type_of(entityReplicator));
-							Ref< const model::Model > immutableModel = entityReplicator->createModel(pipelineBuilder, inoutEntityData, componentData, world::IEntityReplicator::Usage::Collision, world::IEntityReplicator::Flags::Default);
-							pipelineBuilder->getProfiler()->end();
+							Ref< const model::Model > immutableModel = m_entityReplicatorCache->createModel(pipelineBuilder, inoutEntityData, componentData, world::IEntityReplicator::Usage::Collision, world::IEntityReplicator::Flags::Default);
 							if (!immutableModel)
 								return nullptr;
 
@@ -798,7 +786,7 @@ bool BakeOperator::build(
 					// Add visual model to tracer task.
 					if (visualModel)
 					{
-						log::debug << L"Adding model \"" << inoutEntityData->getName() << L"\" (" << type_name(entityReplicator) << L") " << str(L"%08x", modelHash) << Endl;
+						log::debug << L"Adding model \"" << inoutEntityData->getName() << L"\" " << str(L"%08x", modelHash) << Endl;
 
 						if (configuration->getEnableLightmaps())
 						{

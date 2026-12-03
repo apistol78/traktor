@@ -306,13 +306,9 @@ Aabb3 EntityStreamingOperator::calculateBoundingBox(
 	Aabb3 boundingBox;
 	for (auto componentData : resolvedEntityData->getComponents())
 	{
-		const world::IEntityReplicator* entityReplicator = m_entityReplicatorCache->getReplicator(type_of(componentData));
-		if (!entityReplicator)
-			continue;
-
 		// Model only depends on these components; their hash identifies the model.
 		uint32_t hash = DeepHash(componentData).get() + (visualOnly ? 1 : 0);
-		for (auto dependentComponentData : entityReplicator->getDependentComponents(resolvedEntityData, componentData))
+		for (auto dependentComponentData : m_entityReplicatorCache->getDependentComponents(resolvedEntityData, componentData))
 			hash = hash * 31 + DeepHash(dependentComponentData).get();
 
 		Aabb3 modelBoundingBox;
@@ -321,9 +317,9 @@ Aabb3 EntityStreamingOperator::calculateBoundingBox(
 			modelBoundingBox = it2->second;
 		else
 		{
-			Ref< const model::Model > model = entityReplicator->createModel(pipelineCommon, resolvedEntityData, componentData, world::IEntityReplicator::Usage::Visual, world::IEntityReplicator::Flags::SkipMaterials);
+			Ref< const model::Model > model = m_entityReplicatorCache->createModel(pipelineCommon, resolvedEntityData, componentData, world::IEntityReplicator::Usage::Visual, world::IEntityReplicator::Flags::SkipMaterials);
 			if (!model && !visualOnly)
-				model = entityReplicator->createModel(pipelineCommon, resolvedEntityData, componentData, world::IEntityReplicator::Usage::Collision, world::IEntityReplicator::Flags::SkipMaterials);
+				model = m_entityReplicatorCache->createModel(pipelineCommon, resolvedEntityData, componentData, world::IEntityReplicator::Usage::Collision, world::IEntityReplicator::Flags::SkipMaterials);
 			if (model)
 				modelBoundingBox = model->getBoundingBox();
 			inoutModelBoundingBoxes.insert(hash, modelBoundingBox);

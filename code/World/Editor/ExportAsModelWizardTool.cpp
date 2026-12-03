@@ -116,14 +116,8 @@ bool ExportAsModelWizardTool::launch(ui::Widget* parent, editor::IEditor* editor
 	{
 		Ref< const model::Model > model;
 		for (auto componentData : sourceData->getComponents())
-		{
-			const world::IEntityReplicator* entityReplicator = m_entityReplicatorCache->getReplicator(type_of(componentData));
-			if (entityReplicator)
-			{
-				if ((model = entityReplicator->createModel(&pipelineCommon, sourceData, componentData, IEntityReplicator::Usage::Visual, IEntityReplicator::Flags::Default)) != nullptr)
-					break;
-			}
-		}
+			if ((model = m_entityReplicatorCache->createModel(&pipelineCommon, sourceData, componentData, IEntityReplicator::Usage::Visual, IEntityReplicator::Flags::Default)) != nullptr)
+				break;
 
 		if (model)
 			sourceModels.push_back(SourceModel(
@@ -135,14 +129,8 @@ bool ExportAsModelWizardTool::launch(ui::Widget* parent, editor::IEditor* editor
 	Traverser::visit(sourceData, [&](const EntityData* entityData) -> Traverser::Result {
 		Ref< const model::Model > model;
 		for (auto componentData : entityData->getComponents())
-		{
-			const world::IEntityReplicator* entityReplicator = m_entityReplicatorCache->getReplicator(type_of(componentData));
-			if (entityReplicator)
-			{
-				if ((model = entityReplicator->createModel(&pipelineCommon, entityData, componentData, IEntityReplicator::Usage::Visual, IEntityReplicator::Flags::Default)) != nullptr)
-					break;
-			}
-		}
+			if ((model = m_entityReplicatorCache->createModel(&pipelineCommon, entityData, componentData, IEntityReplicator::Usage::Visual, IEntityReplicator::Flags::Default)) != nullptr)
+				break;
 
 		if (model)
 			sourceModels.push_back(SourceModel(

@@ -36,7 +36,11 @@ class T_DLLCLASS DeepHash : public Object
 	T_RTTI_CLASS;
 
 public:
+	DeepHash() = default;
+
 	explicit DeepHash(const ISerializable* object);
+
+	void append(const ISerializable* object);
 
 	uint32_t get() const;
 
@@ -57,7 +61,7 @@ public:
 	bool operator!=(uint32_t hash) const;
 
 private:
-	uint32_t m_hash;
+	uint32_t m_hash = 0;
 };
 
 }

@@ -43,8 +43,13 @@ public:
 
 	bool create(const editor::IPipelineSettings* settings);
 
-	/*! Replicator of component type; null if no replicator support type. */
-	const IEntityReplicator* getReplicator(const TypeInfo& componentType) const;
+	bool haveReplicator(const TypeInfo& componentType) const;
+
+	int32_t getReplicatorVersion(const world::IEntityComponentData* componentData) const;
+
+	RefArray< const world::IEntityComponentData > getDependentComponents(
+		const world::EntityData* entityData,
+		const world::IEntityComponentData* componentData) const;
 
 	/*! Create model replica of component, or get model already created from an entity with identical components.
 	 *
@@ -73,6 +78,9 @@ private:
 	SmallMap< const TypeInfo*, Ref< const IEntityReplicator > > m_entityReplicators;
 	Semaphore m_lock;
 	std::map< Key, Entry > m_entries;
+
+	/*! Replicator of component type; null if no replicator support type. */
+	const IEntityReplicator* getReplicator(const TypeInfo& componentType) const;
 };
 
 }
