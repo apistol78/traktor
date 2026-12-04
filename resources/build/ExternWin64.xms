@@ -6242,7 +6242,7 @@
 						<item>$(ASTCENC_SDK)/Source</item>
 					</includePaths>
 					<definitions>
-						<item>ASTCENC_SSE=20</item>
+						<item>ASTCENC_SSE=41</item>
 						<item>ASTCENC_POPCNT=0</item>
 						<item>ASTCENC_AVX=0</item>
 						<item>ASTCENC_VECALIGN=16</item>
@@ -6268,7 +6268,7 @@
 						<item>$(ASTCENC_SDK)/Source</item>
 					</includePaths>
 					<definitions>
-						<item>ASTCENC_SSE=20</item>
+						<item>ASTCENC_SSE=41</item>
 						<item>ASTCENC_POPCNT=0</item>
 						<item>ASTCENC_AVX=0</item>
 						<item>ASTCENC_VECALIGN=16</item>
@@ -6294,7 +6294,7 @@
 						<item>$(ASTCENC_SDK)/Source</item>
 					</includePaths>
 					<definitions>
-						<item>ASTCENC_SSE=20</item>
+						<item>ASTCENC_SSE=41</item>
 						<item>ASTCENC_POPCNT=0</item>
 						<item>ASTCENC_AVX=0</item>
 						<item>ASTCENC_VECALIGN=16</item>
@@ -6329,7 +6329,7 @@
 						<item>$(ASTCENC_SDK)/Source</item>
 					</includePaths>
 					<definitions>
-						<item>ASTCENC_SSE=20</item>
+						<item>ASTCENC_SSE=41</item>
 						<item>ASTCENC_POPCNT=0</item>
 						<item>ASTCENC_AVX=0</item>
 						<item>ASTCENC_VECALIGN=16</item>

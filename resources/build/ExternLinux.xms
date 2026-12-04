@@ -5220,7 +5220,7 @@
 					</includePaths>
 					<definitions>
 						<item>_DEBUG</item>
-						<item>ASTCENC_SSE=20</item>
+						<item>ASTCENC_SSE=41</item>
 						<item>ASTCENC_POPCNT=0</item>
 						<item>ASTCENC_AVX=0</item>
 						<item>ASTCENC_VECALIGN=16</item>
@@ -5247,7 +5247,7 @@
 					</includePaths>
 					<definitions>
 						<item>NDEBUG</item>
-						<item>ASTCENC_SSE=20</item>
+						<item>ASTCENC_SSE=41</item>
 						<item>ASTCENC_POPCNT=0</item>
 						<item>ASTCENC_AVX=0</item>
 						<item>ASTCENC_VECALIGN=16</item>
@@ -5274,7 +5274,7 @@
 					</includePaths>
 					<definitions>
 						<item>_DEBUG</item>
-						<item>ASTCENC_SSE=20</item>
+						<item>ASTCENC_SSE=41</item>
 						<item>ASTCENC_POPCNT=0</item>
 						<item>ASTCENC_AVX=0</item>
 						<item>ASTCENC_VECALIGN=16</item>
@@ -5301,7 +5301,7 @@
 					</includePaths>
 					<definitions>
 						<item>NDEBUG</item>
-						<item>ASTCENC_SSE=20</item>
+						<item>ASTCENC_SSE=41</item>
 						<item>ASTCENC_POPCNT=0</item>
 						<item>ASTCENC_AVX=0</item>
 						<item>ASTCENC_VECALIGN=16</item>
