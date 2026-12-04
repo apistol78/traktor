@@ -182,9 +182,17 @@ void TerrainComponent::build(
 	buildTile(m_overview, viewIndex, context, worldRenderView, worldRenderPass);
 }
 
-void TerrainComponent::setVisualizeMode(VisualizeMode visualizeMode)
+void TerrainComponent::setVisualizeMode(VisualizeMode visualizeMode, int32_t visualizeAttribute)
 {
-	m_visualizeMode = visualizeMode;
+	if (visualizeMode != m_visualizeMode || visualizeAttribute != m_visualizeAttribute)
+	{
+		m_visualizeMode = visualizeMode;
+		m_visualizeAttribute = visualizeAttribute;
+
+		for (auto& tile : m_tiles)
+			safeDestroy(tile.attributeMap);
+		safeDestroy(m_overview.attributeMap);
+	}
 }
 
 bool TerrainComponent::queryRay(const Vector4& worldRayOrigin, const Vector4& worldRayDirection, Scalar& outDistance) const
@@ -1053,6 +1061,11 @@ void TerrainComponent::buildTile(const Tile& tile, int32_t viewIndex, const worl
 		shader->setCombination(c_handleTerrain_VisualizeLods, true, perm);
 	else if (m_visualizeMode >= VmColorMap && m_visualizeMode <= VmCutMap)
 		shader->setCombination(c_handleTerrain_VisualizeMap, true, perm);
+	else if (m_visualizeMode == VmAttributeMap)
+	{
+		preparAttributeVisualization();
+		shader->setCombination(c_handleTerrain_VisualizeMap, true, perm);
+	}
 
 	render::IProgram* program = shader->getProgram(perm).program;
 	if (!program)
@@ -1102,6 +1115,8 @@ void TerrainComponent::buildTile(const Tile& tile, int32_t viewIndex, const worl
 		rb->programParams->setTextureParameter(c_handleTerrain_DebugMap, tile.resources.splatMap);
 	else if (m_visualizeMode == VmCutMap)
 		rb->programParams->setTextureParameter(c_handleTerrain_DebugMap, cutMap ? cutMap : m_defaultCutMap.ptr());
+	else if (m_visualizeMode == VmAttributeMap)
+		rb->programParams->setTextureParameter(c_handleTerrain_DebugMap, tile.attributeMap ? tile.attributeMap.ptr() : m_defaultColorMap.ptr());
 
 	worldRenderPass.setProgramParameters(rb->programParams);
 
@@ -1329,6 +1344,50 @@ bool TerrainComponent::createRayTracingTile(int32_t tileIndex)
 	}
 
 	return true;
+}
+
+void TerrainComponent::preparAttributeVisualization()
+{
+	auto updateTile = [&](Tile& tile) -> void
+	{
+		if (tile.attributeMap)
+			return;
+
+		const auto hf = tile.resources.heightfield;
+		if (!hf)
+			return;
+
+		const int32_t sz = hf->getSize();
+
+		render::SimpleTextureCreateDesc stcd = {};
+		stcd.width = sz;
+		stcd.height = sz;
+		stcd.mipCount = 1;
+		stcd.format = render::TfR8;
+		stcd.sRGB = false;
+		stcd.immutable = false;
+		tile.attributeMap = m_renderSystem->createSimpleTexture(stcd, T_FILE_LINE_W);
+
+		render::ITexture::Lock lock;
+		tile.attributeMap->lock(0, 0, lock);
+
+		uint8_t* ptr = (uint8_t*)lock.bits;
+		for (int32_t gz = 0; gz < sz; ++gz)
+		{
+			for (int32_t gx = 0; gx < sz; ++gx)
+			{
+				const uint8_t d = hf->getGridAttributeDensity(gx, gz, m_visualizeAttribute);
+				*ptr++ = d;
+			}
+		}
+
+		tile.attributeMap->unlock(0, 0);
+	};
+
+	for (auto& tile : m_tiles)
+		updateTile(tile);
+
+	updateTile(m_overview);
 }
 
 }

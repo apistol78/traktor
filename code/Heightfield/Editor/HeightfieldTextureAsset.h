@@ -35,8 +35,7 @@ public:
 	{
 		OtHeights,
 		OtNormals,
-		OtCuts,
-		OtUnwrap
+		OtCuts
 	};
 
 	resource::Id< Heightfield > m_heightfield;

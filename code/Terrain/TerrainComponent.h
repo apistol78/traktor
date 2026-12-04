@@ -96,7 +96,8 @@ public:
 		VmHeightMap = 4,
 		VmSplatMap = 5,
 		VmCutMap = 6,
-		VmTile = 7
+		VmAttributeMap = 7,
+		VmTile = 8
 	};
 
 	struct Patch
@@ -125,7 +126,7 @@ public:
 		uint32_t cacheSize
 	);
 
-	void setVisualizeMode(VisualizeMode visualizeMode);
+	void setVisualizeMode(VisualizeMode visualizeMode, int32_t visualizeAttribute);
 
 	const resource::Proxy< Terrain >& getTerrain() const { return m_terrain; }
 
@@ -200,6 +201,7 @@ private:
 		View view[4];
 		Ref< render::Buffer > drawBuffer;
 		Ref< render::Buffer > dataBuffer;
+		Ref< render::ITexture > attributeMap;
 		bool loaded = false;
 		bool failed = false;					//!< Unable to load tile, not retried.
 		bool pinned = false;					//!< Edited tile, ignored by streaming.
@@ -233,6 +235,7 @@ private:
 	AlignedVector< world::RTWorldComponent::Part > m_rtParts;
 	world::RTWorldComponent::Instance* m_rtwInstance = nullptr;
 	VisualizeMode m_visualizeMode = VmDefault;
+	int32_t m_visualizeAttribute = 0;
 	AlignedVector< Tile > m_tiles;
 	Tile m_overview;
 	Ref< Job > m_loadJob;
@@ -279,6 +282,8 @@ private:
 	bool createRayTracingPatches();
 
 	bool createRayTracingTile(int32_t tileIndex);
+
+	void preparAttributeVisualization();
 };
 
 }

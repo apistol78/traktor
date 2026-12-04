@@ -128,7 +128,7 @@ public:
 
 	void setAttribute(int32_t attribute);
 
-	void setVisualizeMode(TerrainComponent::VisualizeMode visualizeMode);
+	void setVisualizeMode(TerrainComponent::VisualizeMode visualizeMode, int32_t visualizeAttribute);
 
 	void setFallOffImage(drawing::Image* fallOffImage);
 
@@ -156,6 +156,7 @@ private:
 	int32_t m_material;
 	int32_t m_attribute;
 	TerrainComponent::VisualizeMode m_visualizeMode;
+	int32_t m_visualizeAttribute = 0;
 	Vector4 m_center;
 	int32_t m_dirtyRegion[4];	//!< Grid region modified by current stroke.
 	float m_radius = 4.0f;

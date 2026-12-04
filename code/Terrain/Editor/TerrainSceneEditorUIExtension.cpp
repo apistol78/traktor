@@ -113,6 +113,7 @@ bool TerrainSceneEditorUIExtension::create(ui::Widget* parent, ui::ToolBar* tool
 	m_toolVisualize->add(L"Height Map");
 	m_toolVisualize->add(L"Splat Map");
 	m_toolVisualize->add(L"Cut Map");
+	m_toolVisualize->add(L"Attribute Map");
 	m_toolVisualize->add(L"Stream Tile");
 	m_toolVisualize->select(0);
 
@@ -338,7 +339,7 @@ void TerrainSceneEditorUIExtension::updateModifierState()
 
 	const int32_t visualize = m_toolVisualize->getSelected();
 	if (visualize >= 0)
-		m_terrainEditModifier->setVisualizeMode((TerrainComponent::VisualizeMode)visualize);
+		m_terrainEditModifier->setVisualizeMode((TerrainComponent::VisualizeMode)visualize, attribute);
 
 	m_terrainEditModifier->setStrength(m_sliderStrength->getValue() / 10.0f);
 }

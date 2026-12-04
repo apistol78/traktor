@@ -342,7 +342,7 @@ bool TerrainEditModifier::activate()
 		m_fallOff = new SmoothFallOff();
 
 	// Set visualize mode.
-	m_terrainComponent->setVisualizeMode(m_visualizeMode);
+	m_terrainComponent->setVisualizeMode(m_visualizeMode, m_visualizeAttribute);
 	return true;
 }
 
@@ -587,11 +587,13 @@ void TerrainEditModifier::setAttribute(int32_t attribute)
 	m_attribute = attribute;
 }
 
-void TerrainEditModifier::setVisualizeMode(TerrainComponent::VisualizeMode visualizeMode)
+void TerrainEditModifier::setVisualizeMode(TerrainComponent::VisualizeMode visualizeMode, int32_t visualizeAttribute)
 {
 	m_visualizeMode = visualizeMode;
+	m_visualizeAttribute = visualizeAttribute;
+
 	if (m_terrainComponent)
-		m_terrainComponent->setVisualizeMode(m_visualizeMode);
+		m_terrainComponent->setVisualizeMode(visualizeMode, visualizeAttribute);
 }
 
 void TerrainEditModifier::setFallOffImage(drawing::Image* fallOffImage)

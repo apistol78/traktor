@@ -14,7 +14,6 @@
 #	include "Animation/Simple/SimpleAnimationControllerData.h"
 #	include "Animation/Stack/StackAnimationControllerData.h"
 #	include "Animation/StateGraph/AnimationGraphPoseControllerData.h"
-#	include "Animation/StateGraph/RtStateData.h"
 #	include "Animation/StateGraph/RtStateGraphData.h"
 #	include "Animation/StateGraph/RtStateTransitionData.h"
 
@@ -28,7 +27,6 @@ extern "C" void __module__Traktor_Animation()
 	T_FORCE_LINK_REF(RagDollPoseControllerData);
 	T_FORCE_LINK_REF(SimpleAnimationControllerData);
 	T_FORCE_LINK_REF(StackAnimationControllerData);
-	T_FORCE_LINK_REF(RtStateData);
 	T_FORCE_LINK_REF(RtStateGraphData);
 	T_FORCE_LINK_REF(RtStateTransitionData);
 }
