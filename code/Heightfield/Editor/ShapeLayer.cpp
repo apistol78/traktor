@@ -11,6 +11,7 @@
 #include "Core/Io/FileSystem.h"
 #include "Core/Log/Log.h"
 #include "Core/Math/Aabb2.h"
+#include "Core/Math/Float.h"
 #include "Core/Math/MathUtils.h"
 #include "Core/Math/Matrix33.h"
 #include "Core/Serialization/AttributePrivate.h"
