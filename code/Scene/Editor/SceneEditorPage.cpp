@@ -1821,7 +1821,7 @@ void SceneEditorPage::eventInstanceClick(ui::GridColumnClickEvent* event)
 	updateInstanceGrid(false);
 	m_context->enqueueRedraw(nullptr);
 
-	// Scene operators don't derive anything into hidden entities.
+	// Entities which scene operators derive into hidden entities are hidden.
 	if (column == c_instanceGridVisible)
 		m_context->raisePostModify(true);
 }

@@ -13,6 +13,7 @@
 #include "Core/RefArray.h"
 #include "Core/Containers/AlignedVector.h"
 #include "Core/Containers/SmallMap.h"
+#include "Core/Containers/SmallSet.h"
 #include "Core/Math/Transform.h"
 #include "Scene/Editor/ISceneEditorUIExtension.h"
 
@@ -76,10 +77,16 @@ private:
 	/*! Keep the state derived for a state of the scene. */
 	void cacheState(uint32_t hash);
 
+	/*! Collect transforms of authored entities, and entities which only operators create, from children of parent; derived entities of hidden parents are hidden. */
+	void collectEntities(const world::EntityData* parent, bool hidden, const SmallSet< Guid >& authoredIds, RefArray< world::EntityData >& outDerived);
+
 	/*! Group entities into cells, streamed as entity streaming operation of scene would. */
 	Ref< world::EntityStreamingComponentData > createDerived(const SceneAsset* sceneAsset, const RefArray< world::EntityData >& entityData) const;
 
 	void updateEntities();
+
+	/*! Take derived entities into use without streaming them again, entities which differ are updated in place. */
+	void updateStreamed();
 
 	/*! Replace streaming if derived entities changed, add streamed entities back after world is rebuilt and stream around camera. */
 	void updateStreaming();

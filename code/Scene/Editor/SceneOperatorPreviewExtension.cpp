@@ -85,7 +85,7 @@ private:
 	world::World* m_world;
 };
 
-/*! Whether same entities, by id and transform, are streamed in same cells and at same distances. */
+/*! Whether same entities, by id, are streamed in same cells and at same distances. */
 bool sameDerived(const world::EntityStreamingComponentData* lh, const world::EntityStreamingComponentData* rh)
 {
 	if (lh == rh)
@@ -109,7 +109,7 @@ bool sameDerived(const world::EntityStreamingComponentData* lh, const world::Ent
 			return false;
 
 		for (size_t j = 0; j < lhEntities.size(); ++j)
-			if (lhEntities[j]->getId() != rhEntities[j]->getId() || lhEntities[j]->getTransform() != rhEntities[j]->getTransform())
+			if (lhEntities[j]->getId() != rhEntities[j]->getId())
 				return false;
 	}
 
@@ -197,45 +197,18 @@ void SceneOperatorPreviewExtension::apply()
 				return world::Traverser::Result::Continue;
 			});
 
-		// Collect the resulting transforms of authored entities by id; entities which only operators create are derived.
-		// Hidden entities are skipped thus nothing is derived into them.
 		RefArray< world::EntityData > derived;
 		m_transforms.clear();
 		for (auto layer : working->getLayers())
-		{
-			if (!layer->getState().visible)
-				continue;
-
-			world::Traverser::visit(layer, [&](const world::EntityData* entityData) -> world::Traverser::Result {
-				if (!entityData->getState().visible)
-					return world::Traverser::Result::Skip;
-
-				const Guid& id = entityData->getId();
-				if (id.isNull())
-					return world::Traverser::Result::Continue;
-
-				if (authoredIds.find(id) != authoredIds.end())
-				{
-					m_transforms[id] = entityData->getTransform();
-					return world::Traverser::Result::Continue;
-				}
-
-				// Groups which operators create, such as layers, only contain derived entities.
-				if (entityData->getComponent< world::GroupComponentData >() != nullptr)
-					return world::Traverser::Result::Continue;
-
-				derived.push_back(const_cast< world::EntityData* >(entityData));
-				return world::Traverser::Result::Skip;
-			});
-		}
+			collectEntities(layer, !layer->getState().visible, authoredIds, derived);
 
 		m_derived = createDerived(authored, derived);
 		cacheState(hash);
 	}
 
 	// Streamed entities are kept as long as operators derive same entities.
-	if (!m_restream && sameDerived(m_derived, m_streamed))
-		m_derived = m_streamed;
+	if (!m_restream && m_derived != m_streamed && sameDerived(m_derived, m_streamed))
+		updateStreamed();
 	m_restream = false;
 
 	updateEntities();
@@ -275,6 +248,37 @@ void SceneOperatorPreviewExtension::cacheState(uint32_t hash)
 	cached.transforms = m_transforms;
 	cached.derived = m_derived;
 	m_cache.insert(m_cache.begin(), cached);
+}
+
+void SceneOperatorPreviewExtension::collectEntities(const world::EntityData* parent, bool hidden, const SmallSet< Guid >& authoredIds, RefArray< world::EntityData >& outDerived)
+{
+	world::Traverser::visit(parent, [&](const world::EntityData* entityData) -> world::Traverser::Result {
+		const bool entityHidden = hidden || !entityData->getState().visible;
+
+		const Guid& id = entityData->getId();
+		if (!id.isNull())
+		{
+			// Entities which aren't authored are derived, except groups which operators create, such as layers.
+			if (authoredIds.find(id) != authoredIds.end())
+				m_transforms[id] = entityData->getTransform();
+			else if (entityData->getComponent< world::GroupComponentData >() == nullptr)
+			{
+				// Hidden entities are derived as well, thus showing them doesn't stream them again.
+				world::EntityData* derived = const_cast< world::EntityData* >(entityData);
+				if (entityHidden)
+					derived->setState(world::EntityState::None, world::EntityState::Visible);
+				outDerived.push_back(derived);
+				return world::Traverser::Result::Skip;
+			}
+		}
+
+		// Children of a hidden entity are hidden.
+		if (entityHidden == hidden)
+			return world::Traverser::Result::Continue;
+
+		collectEntities(entityData, true, authoredIds, outDerived);
+		return world::Traverser::Result::Skip;
+	});
 }
 
 Ref< world::EntityStreamingComponentData > SceneOperatorPreviewExtension::createDerived(const SceneAsset* sceneAsset, const RefArray< world::EntityData >& entityData) const
@@ -352,6 +356,66 @@ void SceneOperatorPreviewExtension::updateEntities()
 
 	if (anyChanged)
 		m_context->enqueueRedraw(nullptr);
+}
+
+void SceneOperatorPreviewExtension::updateStreamed()
+{
+	// Streamed and derived entities swap transform and state, thus cached states keep theirs.
+	AlignedVector< std::pair< Guid, const world::EntityData* > > changed;
+	const auto& streamedCells = m_streamed->getCells();
+	const auto& derivedCells = m_derived->getCells();
+	for (size_t i = 0; i < streamedCells.size(); ++i)
+	{
+		for (size_t j = 0; j < streamedCells[i].entityData.size(); ++j)
+		{
+			world::EntityData* streamed = streamedCells[i].entityData[j];
+			world::EntityData* derived = derivedCells[i].entityData[j];
+
+			const Transform transform = streamed->getTransform();
+			const world::EntityState state = streamed->getState();
+			if (transform == derived->getTransform() && state.visible == derived->getState().visible)
+				continue;
+
+			streamed->setTransform(derived->getTransform());
+			streamed->setState(derived->getState(), world::EntityState::All);
+			derived->setTransform(transform);
+			derived->setState(state, world::EntityState::All);
+			changed.push_back({ streamed->getId(), streamed });
+		}
+	}
+
+	for (auto& cached : m_cache)
+	{
+		if (cached.derived == m_derived)
+			cached.derived = m_streamed;
+		else if (cached.derived == m_streamed)
+			cached.derived = m_derived;
+	}
+	m_derived = m_streamed;
+
+	Scene* scene = m_context->getScene();
+	world::World* world = scene ? scene->getWorld() : nullptr;
+	if (changed.empty() || !world)
+		return;
+
+	// Entities already streamed are updated in place, also those removed from a rebuilt world; entities streamed later are created from their data.
+	m_streaming->setWorld(world);
+	m_streaming->restore();
+	std::sort(changed.begin(), changed.end(), [](const auto& lh, const auto& rh) {
+		return lh.first < rh.first;
+	});
+	for (auto entity : world->getEntities())
+	{
+		const auto it = std::lower_bound(changed.begin(), changed.end(), entity->getId(), [](const auto& lh, const Guid& rh) {
+			return lh.first < rh;
+		});
+		if (it == changed.end() || it->first != entity->getId())
+			continue;
+
+		entity->setTransform(it->second->getTransform());
+		entity->setState(it->second->getState(), world::EntityState::Visible, true);
+	}
+	m_context->enqueueRedraw(nullptr);
 }
 
 void SceneOperatorPreviewExtension::updateStreaming()
