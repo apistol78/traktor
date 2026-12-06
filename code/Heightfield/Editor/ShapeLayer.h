@@ -13,6 +13,8 @@
 #include "Core/Math/Vector2.h"
 #include "Heightfield/Editor/HeightfieldAssetLayer.h"
 
+#include <functional>
+
 // import/export mechanism.
 #undef T_DLLCLASS
 #if defined(T_HEIGHTFIELD_EDITOR_EXPORT)
@@ -21,6 +23,13 @@
 #	define T_DLLCLASS T_DLLIMPORT
 #endif
 
+namespace traktor::svg
+{
+
+class Shape;
+
+}
+
 namespace traktor::hf
 {
 
@@ -28,7 +37,8 @@ namespace traktor::hf
  * \ingroup Heightfield
  *
  * View box span heightfield as seen from above, top is +Z; "traktor:height" set area of shape, "traktor:startHeight" and "traktor:endHeight"
- * set path of shape, stroke wide. Shapes are drawn in document order and fade out over falloff.
+ * set path of shape, stroke wide. "traktor:offsetHeight" set path of shape as offset from heights below path, smoothed along path,
+ * thus path follow terrain but is flat across. Shapes are drawn in document order and fade out over falloff.
  * "traktor:kind" set which layers use shape, shapes are of kind "paint" by default which this layer use.
  */
 class T_DLLCLASS ShapeLayer : public HeightfieldAssetLayer
@@ -45,6 +55,7 @@ public:
 		float startHeight = 0.0f;		 //!< Height, in metres, of area or at start of path.
 		float endHeight = 0.0f;			 //!< Height, in metres, at end of path.
 		float width = 0.0f;				 //!< Width of path, in view box width normalized to 0-1.
+		bool relative = false;			 //!< Heights of path are offsets from heights below path; only stored by shape layer.
 
 		void serialize(ISerializer& s);
 	};
@@ -52,6 +63,8 @@ public:
 	virtual bool apply(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, Heightfield* inoutTile) const override final;
 
 	virtual Ref< Heightfield > read(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, AlignedVector< uint16_t >* outMask) const override final;
+
+	virtual bool isGlobal() const override final;
 
 	virtual void serialize(ISerializer& s) override final;
 
@@ -68,16 +81,27 @@ public:
 	 */
 	static bool readShapes(const Path& assetPath, const Path& fileName, const std::wstring& kind, AlignedVector< Shape >& outShapes);
 
-	//! Height of shapes, premultiplied by coverage, and coverage of shapes, fading out over falloff, at each sample of tile.
-	static void rasterize(const AlignedVector< Shape >& shapes, float falloff, const Vector4& worldExtent, const Heightfield* tile, AlignedVector< float >& outHeights, AlignedVector< float >& outCoverage);
+	/*! Read outline, with width of stroke, of each path shape of SVG file in document order; no file has no shapes.
+	 * \param assetPath Path which relative file name is relative to.
+	 */
+	static bool readOutlines(const Path& assetPath, const Path& fileName, const std::function< void(const svg::Shape*, const Shape&) >& visit);
+
+	/*! Height of shapes, premultiplied by coverage, and coverage of shapes, fading out over falloff, at each sample of tile.
+	 * \param profiles Optional heights below each shape, at even spacing along shape, which heights of relative paths are offset from.
+	 */
+	static void rasterize(const AlignedVector< Shape >& shapes, float falloff, const Vector4& worldExtent, const Heightfield* tile, AlignedVector< float >& outHeights, AlignedVector< float >& outCoverage, const AlignedVector< float >* profiles = nullptr);
 
 	//! Signed distance, in metres, to outlines of shapes within heightfield at each sample of tile; positive inside of shapes.
 	static void signedDistance(const AlignedVector< Shape >& shapes, const Vector4& worldExtent, const Heightfield* tile, AlignedVector< float >& outDistances);
 
 private:
 	Path m_fileName;		 //!< SVG file, relative to asset path.
-	float m_falloff = 20.0f; //!< Distance, in metres, outside of shapes over which heights fade out.
+	float m_falloff = 20.0f;	//!< Distance, in metres, outside of shapes over which heights fade out.
+	float m_smoothing = 100.0f; //!< Distance, in metres, along relative paths over which heights below are averaged.
 	AlignedVector< Shape > m_shapes;
+
+	//! Heights below each shape, smoothed, at even spacing along shape; empty unless shape is a relative path.
+	bool readProfiles(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, AlignedVector< AlignedVector< float > >& outProfiles) const;
 };
 
 }

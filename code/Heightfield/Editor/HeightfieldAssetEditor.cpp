@@ -30,6 +30,7 @@
 #include "Editor/IEditorPageSite.h"
 #include "Editor/PropertiesView.h"
 #include "Heightfield/Heightfield.h"
+#include "Heightfield/Editor/AttributeLayer.h"
 #include "Heightfield/Editor/EditLayer.h"
 #include "Heightfield/Editor/HeightfieldAsset.h"
 #include "Heightfield/Editor/HeightfieldAssetEditor.h"
@@ -1108,10 +1109,11 @@ void HeightfieldAssetEditor::importModifiedShapes()
 	{
 		ShapeLayer* shapeLayer = dynamic_type_cast< ShapeLayer* >(layer);
 		MountainLayer* mountainLayer = dynamic_type_cast< MountainLayer* >(layer);
-		if (!shapeLayer && !mountainLayer)
+		AttributeLayer* attributeLayer = dynamic_type_cast< AttributeLayer* >(layer);
+		if (!shapeLayer && !mountainLayer && !attributeLayer)
 			continue;
 
-		const Path fileName = shapeLayer ? shapeLayer->getFileName() : mountainLayer->getFootprint();
+		const Path fileName = shapeLayer ? shapeLayer->getFileName() : (mountainLayer ? mountainLayer->getFootprint() : attributeLayer->getFileName());
 		ShapeFile file;
 		if (!fileName.empty())
 		{
@@ -1134,8 +1136,10 @@ void HeightfieldAssetEditor::importModifiedShapes()
 		const uint32_t hash = DeepHash(layer).get();
 		if (shapeLayer)
 			shapeLayer->importShapes(assetPath);
-		else
+		else if (mountainLayer)
 			mountainLayer->importFootprint(assetPath);
+		else
+			attributeLayer->importShapes(assetPath);
 		modified |= (DeepHash(layer).get() != hash);
 	}
 

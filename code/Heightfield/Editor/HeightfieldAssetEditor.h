@@ -111,7 +111,7 @@ private:
 	Ref< HeightfieldAsset > m_asset;
 	std::wstring m_cachePath;
 	SmallMap< int32_t, Preview > m_previews;	 //!< Previews by identifier of layer, -1 for all layers merged.
-	SmallMap< int32_t, ShapeFile > m_shapeFiles; //!< Files of shape and mountain layers by identifier of layer.
+	SmallMap< int32_t, ShapeFile > m_shapeFiles; //!< Files of shape, mountain and attribute layers by identifier of layer.
 	Ref< drawing::Image > m_previewImages[ChCount];
 	Ref< drawing::Image > m_tilePreviewImages[ChCount];
 	AlignedVector< float > m_tilePreviewHeights;

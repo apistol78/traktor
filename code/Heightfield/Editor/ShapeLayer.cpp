@@ -8,6 +8,8 @@
  */
 #include "Heightfield/Editor/ShapeLayer.h"
 
+#include "Core/Containers/SmallMap.h"
+#include "Core/IRefCount.h"
 #include "Core/Io/FileSystem.h"
 #include "Core/Log/Log.h"
 #include "Core/Math/Aabb2.h"
@@ -21,6 +23,8 @@
 #include "Core/Serialization/Member.h"
 #include "Core/Serialization/MemberAlignedVector.h"
 #include "Core/Serialization/MemberComposite.h"
+#include "Core/Thread/Acquire.h"
+#include "Core/Thread/Semaphore.h"
 #include "Heightfield/Editor/TileStorage.h"
 #include "Heightfield/Heightfield.h"
 #include "Svg/Document.h"
@@ -41,6 +45,19 @@ namespace
 
 const float c_flatness = 0.1f; //!< Metres which flattened curves may deviate from curves.
 const float c_border = 1.0f;   //!< Metres inside of heightfield border which outlines are on border.
+const float c_spacing = 1.0f;  //!< Metres between samples of profiles along paths.
+
+//! Profiles of a layer, with its own lock so layers below can be read while it's read.
+struct Profiles : public RefCountImpl< IRefCount >
+{
+	Semaphore lock;
+	uint64_t stamp = 0;
+	bool valid = false;
+	AlignedVector< AlignedVector< float > > profiles;
+};
+
+Semaphore s_profilesLock;
+SmallMap< std::wstring, Ref< Profiles > > s_profiles;
 
 //! Visit every shape of SVG, in document order.
 class ShapeVisitor : public svg::IShapeVisitor
@@ -171,6 +188,15 @@ bool clipSegment(const Aabb2& bounds, Vector2& inoutA, Vector2& inoutB)
 	return true;
 }
 
+//! Height of profile at distance along path, between samples.
+float sampleProfile(const AlignedVector< float >& profile, float distance)
+{
+	const float f = clamp(distance / c_spacing, 0.0f, (float)(profile.size() - 1));
+	const int32_t i = (int32_t)f;
+	const int32_t j = std::min(i + 1, (int32_t)profile.size() - 1);
+	return lerp(profile[i], profile[j], f - i);
+}
+
 //! Smooth weight; one inside of shape, fading to zero at falloff distance outside.
 float falloffWeight(float distance, float falloff)
 {
@@ -184,7 +210,7 @@ float falloffWeight(float distance, float falloff)
 
 }
 
-T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.hf.ShapeLayer", 1, ShapeLayer, HeightfieldAssetLayer)
+T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.hf.ShapeLayer", 2, ShapeLayer, HeightfieldAssetLayer)
 
 void ShapeLayer::Shape::serialize(ISerializer& s)
 {
@@ -194,13 +220,20 @@ void ShapeLayer::Shape::serialize(ISerializer& s)
 	s >> Member< float >(L"startHeight", startHeight, AttributeUnit(UnitType::Metres));
 	s >> Member< float >(L"endHeight", endHeight, AttributeUnit(UnitType::Metres));
 	s >> Member< float >(L"width", width, AttributeRange(0.0f));
+
+	if (s.getVersion< ShapeLayer >() >= 2)
+		s >> Member< bool >(L"relative", relative);
 }
 
 bool ShapeLayer::apply(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, Heightfield* inoutTile) const
 {
+	AlignedVector< AlignedVector< float > > profiles;
+	if (!readProfiles(storage, layer, worldExtent, profiles))
+		return false;
+
 	AlignedVector< float > heights;
 	AlignedVector< float > coverage;
-	rasterize(m_shapes, m_falloff, worldExtent, inoutTile, heights, coverage);
+	rasterize(m_shapes, m_falloff, worldExtent, inoutTile, heights, coverage, profiles.c_ptr());
 
 	// Shapes are blended over heights of layer below by coverage.
 	const int32_t size = inoutTile->getSize();
@@ -227,9 +260,13 @@ Ref< Heightfield > ShapeLayer::read(const TileStorage* storage, int32_t layer, c
 	if (!tile)
 		return nullptr;
 
+	AlignedVector< AlignedVector< float > > profiles;
+	if (!readProfiles(storage, layer, worldExtent, profiles))
+		return nullptr;
+
 	AlignedVector< float > heights;
 	AlignedVector< float > coverage;
-	rasterize(m_shapes, m_falloff, worldExtent, tile, heights, coverage);
+	rasterize(m_shapes, m_falloff, worldExtent, tile, heights, coverage, profiles.c_ptr());
 
 	const int32_t size = tile->getSize();
 	for (int32_t z = 0; z < size; ++z)
@@ -253,6 +290,17 @@ Ref< Heightfield > ShapeLayer::read(const TileStorage* storage, int32_t layer, c
 	return tile;
 }
 
+bool ShapeLayer::isGlobal() const
+{
+	// Relative paths depend on heights below entire path.
+	for (const auto& shape : m_shapes)
+	{
+		if (shape.relative)
+			return true;
+	}
+	return false;
+}
+
 void ShapeLayer::serialize(ISerializer& s)
 {
 	HeightfieldAssetLayer::serialize(s);
@@ -270,6 +318,9 @@ void ShapeLayer::serialize(ISerializer& s)
 
 	s >> Member< float >(L"falloff", m_falloff, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
 
+	if (s.getVersion< ShapeLayer >() >= 2)
+		s >> Member< float >(L"smoothing", m_smoothing, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
+
 	if (s.getVersion< ShapeLayer >() >= 1)
 		s >> MemberAlignedVector< Shape, MemberComposite< Shape > >(L"shapes", m_shapes, AttributePrivate());
 }
@@ -281,11 +332,54 @@ bool ShapeLayer::importShapes(const Path& assetPath)
 
 bool ShapeLayer::readShapes(const Path& assetPath, const Path& fileName, const std::wstring& kind, AlignedVector< Shape >& outShapes)
 {
+	AlignedVector< Shape > shapes;
+	const bool result = readOutlines(assetPath, fileName, [&](const svg::Shape* svgShape, const Shape& outline) {
+		if (svgShape->getAttribute(L"traktor:kind", Any::fromString(L"paint")).getWideString() != kind)
+			return;
+
+		// Shape with kind but without heights is an area.
+		const bool relative = svgShape->hasAttribute(L"traktor:offsetHeight");
+		const bool path = relative || svgShape->hasAttribute(L"traktor:startHeight") || svgShape->hasAttribute(L"traktor:endHeight");
+		const bool area = svgShape->hasAttribute(L"traktor:height") || (!path && svgShape->hasAttribute(L"traktor:kind"));
+
+		if (area)
+		{
+			Shape shape = outline;
+			shape.width = 0.0f;
+			shape.startHeight = shape.endHeight = svgShape->getAttribute(L"traktor:height").getFloat();
+			shapes.push_back(shape);
+		}
+
+		// Missing start or end height of path is same as the other; offset height is both start and end height.
+		if (path)
+		{
+			Shape shape = outline;
+			shape.path = true;
+			shape.relative = relative;
+			if (relative)
+				shape.startHeight = shape.endHeight = svgShape->getAttribute(L"traktor:offsetHeight").getFloat();
+			else
+			{
+				shape.startHeight = svgShape->getAttribute(L"traktor:startHeight", svgShape->getAttribute(L"traktor:endHeight")).getFloat();
+				shape.endHeight = svgShape->getAttribute(L"traktor:endHeight", svgShape->getAttribute(L"traktor:startHeight")).getFloat();
+			}
+			shapes.push_back(shape);
+		}
+	});
+	if (!result)
+		return false;
+
+	if (!fileName.empty())
+		log::info << L"Imported " << (int32_t)shapes.size() << L" shape(s) of kind \"" << kind << L"\" from \"" << fileName.getPathName() << L"\"." << Endl;
+
+	outShapes = shapes;
+	return true;
+}
+
+bool ShapeLayer::readOutlines(const Path& assetPath, const Path& fileName, const std::function< void(const svg::Shape*, const Shape&) >& visit)
+{
 	if (fileName.empty())
-	{
-		outShapes.clear();
 		return true;
-	}
 
 	const Path filePath = FileSystem::getInstance().getAbsolutePath(fileName.isRelative() ? assetPath + fileName : fileName);
 	Ref< svg::Document > document = dynamic_type_cast< svg::Document* >(svg::Parser().parse(filePath));
@@ -304,16 +398,9 @@ bool ShapeLayer::readShapes(const Path& assetPath, const Path& fileName, const s
 		return false;
 	}
 
-	AlignedVector< Shape > shapes;
 	ShapeVisitor visitor([&](svg::Shape* svgShape) {
 		const svg::PathShape* pathShape = dynamic_type_cast< const svg::PathShape* >(svgShape);
-		if (!pathShape || svgShape->getAttribute(L"traktor:kind", Any::fromString(L"paint")).getWideString() != kind)
-			return;
-
-		// Shape with kind but without heights is an area.
-		const bool path = svgShape->hasAttribute(L"traktor:startHeight") || svgShape->hasAttribute(L"traktor:endHeight");
-		const bool area = svgShape->hasAttribute(L"traktor:height") || (!path && svgShape->hasAttribute(L"traktor:kind"));
-		if (!area && !path)
+		if (!pathShape)
 			return;
 
 		const Matrix33 transform = svgShape->getGlobalTransform();
@@ -368,31 +455,16 @@ bool ShapeLayer::readShapes(const Path& assetPath, const Path& fileName, const s
 			previous = &subPath;
 		}
 
-		if (area)
-		{
-			shape.startHeight = shape.endHeight = svgShape->getAttribute(L"traktor:height").getFloat();
-			shapes.push_back(shape);
-		}
-
-		// Missing start or end height of path is same as the other; width is stroke width scaled by transform.
-		if (path)
-		{
-			const svg::Style* style = svgShape->getStyle();
-			shape.path = true;
-			shape.startHeight = svgShape->getAttribute(L"traktor:startHeight", svgShape->getAttribute(L"traktor:endHeight")).getFloat();
-			shape.endHeight = svgShape->getAttribute(L"traktor:endHeight", svgShape->getAttribute(L"traktor:startHeight")).getFloat();
-			shape.width = style ? style->getStrokeWidth() * std::sqrt(std::abs(transform.determinant())) / viewSize.x : 0.0f;
-			shapes.push_back(shape);
-		}
+		// Width is stroke width scaled by transform.
+		const svg::Style* style = svgShape->getStyle();
+		shape.width = style ? style->getStrokeWidth() * std::sqrt(std::abs(transform.determinant())) / viewSize.x : 0.0f;
+		visit(svgShape, shape);
 	});
 	document->visit(&visitor);
-
-	log::info << L"Imported " << (int32_t)shapes.size() << L" shape(s) of kind \"" << kind << L"\" from \"" << filePath.getPathName() << L"\"." << Endl;
-	outShapes = shapes;
 	return true;
 }
 
-void ShapeLayer::rasterize(const AlignedVector< Shape >& shapes, float falloff, const Vector4& worldExtent, const Heightfield* tile, AlignedVector< float >& outHeights, AlignedVector< float >& outCoverage)
+void ShapeLayer::rasterize(const AlignedVector< Shape >& shapes, float falloff, const Vector4& worldExtent, const Heightfield* tile, AlignedVector< float >& outHeights, AlignedVector< float >& outCoverage, const AlignedVector< float >* profiles)
 {
 	const int32_t size = tile->getSize();
 	outHeights.resize(0);
@@ -407,8 +479,11 @@ void ShapeLayer::rasterize(const AlignedVector< Shape >& shapes, float falloff, 
 	AlignedVector< float > heights;
 	AlignedVector< float > crossings;
 
-	for (const auto& shape : shapes)
+	for (size_t s = 0; s < shapes.size(); ++s)
 	{
+		const Shape& shape = shapes[s];
+		const AlignedVector< float >* profile = (profiles && shape.path && shape.relative && !profiles[s].empty()) ? &profiles[s] : nullptr;
+
 		flatten(shape, worldSize, points, counts);
 		if (points.empty())
 			continue;
@@ -481,7 +556,9 @@ void ShapeLayer::rasterize(const AlignedVector< Shape >& shapes, float falloff, 
 						if (distance < distances[j])
 						{
 							distances[j] = distance;
-							if (shape.path && length > 0.0f)
+							if (profile)
+								heights[j] = shape.startHeight + sampleProfile(*profile, along + t * segmentLength);
+							else if (shape.path && length > 0.0f)
 								heights[j] = lerp(shape.startHeight, shape.endHeight, (along + t * segmentLength) / length);
 						}
 					}
@@ -642,6 +719,110 @@ void ShapeLayer::signedDistance(const AlignedVector< Shape >& shapes, const Vect
 			}
 		}
 	}
+}
+
+bool ShapeLayer::readProfiles(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, AlignedVector< AlignedVector< float > >& outProfiles) const
+{
+	outProfiles.resize(0);
+	if (!isGlobal())
+		return true;
+
+	const std::wstring key = storage->getCacheKey(layer);
+	const uint64_t stamp = storage->getGlobalStamp(layer);
+
+	Ref< Profiles > entry;
+	{
+		T_ANONYMOUS_VAR(Acquire< Semaphore >)(s_profilesLock);
+		Ref< Profiles >& e = s_profiles[key];
+		if (!e)
+			e = new Profiles();
+		entry = e;
+	}
+
+	// Profiles are read once while other readers of layer wait.
+	T_ANONYMOUS_VAR(Acquire< Semaphore >)(entry->lock);
+
+	if (entry->valid && entry->stamp == stamp)
+	{
+		outProfiles = entry->profiles;
+		return true;
+	}
+
+	const int32_t count = storage->getTileCount();
+	const Vector2 worldSize(worldExtent.x(), worldExtent.z());
+	AlignedVector< AlignedVector< float > > profiles(m_shapes.size());
+	AlignedVector< Vector2 > points;
+	AlignedVector< int32_t > counts;
+	AlignedVector< double > sums;
+	Ref< const Heightfield > tile;
+	int32_t tileIndex = -1;
+
+	for (size_t s = 0; s < m_shapes.size(); ++s)
+	{
+		const Shape& shape = m_shapes[s];
+		if (!shape.path || !shape.relative)
+			continue;
+
+		flatten(shape, worldSize, points, counts);
+
+		// Heights below at even spacing of distance along path, distance continue across outlines as when rasterized.
+		AlignedVector< float >& profile = profiles[s];
+		float along = 0.0f;
+		const Vector2* line = points.c_ptr();
+		for (const int32_t pointCount : counts)
+		{
+			for (int32_t i = 0; i + 1 < pointCount; ++i)
+			{
+				const Vector2& a = line[i];
+				const Vector2& b = line[i + 1];
+				const float segmentLength = (b - a).length();
+				while (profile.size() * c_spacing < along + segmentLength)
+				{
+					const Vector2 p = a + (b - a) * ((profile.size() * c_spacing - along) / segmentLength);
+					const int32_t tx = clamp((int32_t)std::floor((p.x / worldSize.x + 0.5f) * count), 0, count - 1);
+					const int32_t tz = clamp((int32_t)std::floor((p.y / worldSize.y + 0.5f) * count), 0, count - 1);
+					if (tx + tz * count != tileIndex)
+					{
+						tile = (layer > 0) ? storage->readMergedTile(worldExtent, tx, tz, layer) : storage->createTile(worldExtent, tx, tz);
+						if (!tile)
+							return false;
+						tileIndex = tx + tz * count;
+					}
+
+					float gridX, gridZ;
+					tile->worldToGrid(p.x, p.y, gridX, gridZ);
+					const float size = (float)(tile->getSize() - 1);
+					profile.push_back(tile->unitToWorld(tile->getGridHeightBilinear(clamp(gridX, 0.0f, size), clamp(gridZ, 0.0f, size))));
+				}
+				along += segmentLength;
+			}
+			line += pointCount;
+		}
+
+		// Heights are averaged along path twice, thus path is flattened smoothly.
+		const int32_t n = (int32_t)profile.size();
+		const int32_t radius = (int32_t)(m_smoothing * 0.5f / c_spacing);
+		for (int32_t pass = 0; pass < 2 && radius > 0 && n > 1; ++pass)
+		{
+			sums.resize(n + 1);
+			sums[0] = 0.0;
+			for (int32_t i = 0; i < n; ++i)
+				sums[i + 1] = sums[i] + profile[i];
+
+			for (int32_t i = 0; i < n; ++i)
+			{
+				const int32_t i0 = std::max(i - radius, 0);
+				const int32_t i1 = std::min(i + radius, n - 1);
+				profile[i] = (float)((sums[i1 + 1] - sums[i0]) / (i1 - i0 + 1));
+			}
+		}
+	}
+
+	entry->stamp = stamp;
+	entry->valid = true;
+	entry->profiles = profiles;
+	outProfiles = profiles;
+	return true;
 }
 
 }

@@ -8,7 +8,9 @@
  */
 #pragma once
 
+#include "Core/Io/Path.h"
 #include "Heightfield/Editor/HeightfieldAssetLayer.h"
+#include "Heightfield/Editor/ShapeLayer.h"
 
 // import/export mechanism.
 #undef T_DLLCLASS
@@ -26,6 +28,8 @@ namespace traktor::hf
  *
  * Each rule weights an attribute by how well height and slope fit its ranges; density of
  * an attribute is the largest weight of its rules, attributes without rules are kept.
+ * Shapes of SVG file with "traktor:setAttributes" or "traktor:clearAttributes", arrays of attributes, are drawn last regardless
+ * of mask, in document order; filled shapes as areas and stroked shapes as paths, fading out over falloff.
  * Mask is stored in heightfield instance and cover entire heightfield unless stored.
  */
 class T_DLLCLASS AttributeLayer : public HeightfieldAssetLayer
@@ -47,6 +51,15 @@ public:
 		void serialize(ISerializer& s);
 	};
 
+	//! Shapes drawn onto attribute, in document order; height of shape is one where set and zero where cleared.
+	struct Shapes
+	{
+		int32_t attribute = 0;
+		AlignedVector< ShapeLayer::Shape > shapes;
+
+		void serialize(ISerializer& s);
+	};
+
 	virtual bool apply(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, Heightfield* inoutTile) const override final;
 
 	virtual Ref< Heightfield > read(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, AlignedVector< uint16_t >* outMask) const override final;
@@ -55,8 +68,19 @@ public:
 
 	virtual void serialize(ISerializer& s) override final;
 
+	/*! Import shapes from SVG file, replacing shapes of layer.
+	 * \param assetPath Path which relative file name is relative to.
+	 */
+	bool importShapes(const Path& assetPath);
+
+	//! SVG file of shapes, relative to asset path.
+	const Path& getFileName() const { return m_fileName; }
+
 private:
 	AlignedVector< Rule > m_rules;
+	Path m_fileName;		 //!< SVG file of shapes, relative to asset path.
+	float m_falloff = 20.0f; //!< Distance, in metres, outside of shapes over which attributes fade out.
+	AlignedVector< Shapes > m_shapes;
 };
 
 }

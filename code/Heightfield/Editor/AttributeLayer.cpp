@@ -8,8 +8,11 @@
  */
 #include "Heightfield/Editor/AttributeLayer.h"
 
+#include "Core/Log/Log.h"
 #include "Core/Math/Float.h"
 #include "Core/Math/MathUtils.h"
+#include "Core/Misc/Split.h"
+#include "Core/Serialization/AttributePrivate.h"
 #include "Core/Serialization/AttributeRange.h"
 #include "Core/Serialization/AttributeUnit.h"
 #include "Core/Serialization/ISerializer.h"
@@ -19,13 +22,15 @@
 #include "Heightfield/Editor/LayerRules.h"
 #include "Heightfield/Editor/TileStorage.h"
 #include "Heightfield/Heightfield.h"
+#include "Svg/Shape.h"
+#include "Svg/Style.h"
 
 #include <algorithm>
 
 namespace traktor::hf
 {
 
-T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.hf.AttributeLayer", 0, AttributeLayer, HeightfieldAssetLayer)
+T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.hf.AttributeLayer", 1, AttributeLayer, HeightfieldAssetLayer)
 
 void AttributeLayer::Rule::serialize(ISerializer& s)
 {
@@ -38,9 +43,15 @@ void AttributeLayer::Rule::serialize(ISerializer& s)
 	s >> Member< float >(L"slopeBlend", slopeBlend, AttributeRange(0.0f) | AttributeUnit(UnitType::Degrees));
 }
 
+void AttributeLayer::Shapes::serialize(ISerializer& s)
+{
+	s >> Member< int32_t >(L"attribute", attribute, AttributeRange(0.0f, (float)(Heightfield::MaxAttributes - 1)));
+	s >> MemberAlignedVector< ShapeLayer::Shape, MemberComposite< ShapeLayer::Shape > >(L"shapes", shapes);
+}
+
 bool AttributeLayer::apply(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, Heightfield* inoutTile) const
 {
-	if (m_rules.empty())
+	if (m_rules.empty() && m_shapes.empty())
 		return true;
 
 	const int32_t size = inoutTile->getSize();
@@ -52,10 +63,22 @@ bool AttributeLayer::apply(const TileStorage* storage, int32_t layer, const Vect
 	}
 
 	uint8_t* attributes[Heightfield::MaxAttributes] = { nullptr };
+	bool ruled[Heightfield::MaxAttributes] = { false };
 	for (const Rule& rule : m_rules)
 	{
 		const uint8_t attribute = (uint8_t)clamp(rule.attribute, 0, Heightfield::MaxAttributes - 1);
 		attributes[attribute] = inoutTile->createAttributes(attribute);
+		ruled[attribute] = true;
+	}
+
+	// Density, premultiplied by coverage, and coverage of shapes of each attribute.
+	AlignedVector< float > shapeDensities[Heightfield::MaxAttributes];
+	AlignedVector< float > shapeCoverage[Heightfield::MaxAttributes];
+	for (const Shapes& shapes : m_shapes)
+	{
+		const uint8_t attribute = (uint8_t)clamp(shapes.attribute, 0, Heightfield::MaxAttributes - 1);
+		attributes[attribute] = inoutTile->createAttributes(attribute);
+		ShapeLayer::rasterize(shapes.shapes, m_falloff, worldExtent, inoutTile, shapeDensities[attribute], shapeCoverage[attribute]);
 	}
 
 	float x0, z0, x1, z1;
@@ -70,26 +93,34 @@ bool AttributeLayer::apply(const TileStorage* storage, int32_t layer, const Vect
 		{
 			const size_t offset = x + (size_t)z * size;
 			const uint16_t m = mask[offset];
-			if (m == 0)
-				continue;
 
-			const float slope = gridSlope(inoutTile, x, z, spacingX, spacingZ);
-			const float height = gridWorldHeight(inoutTile, x, z);
-
-			float densities[Heightfield::MaxAttributes] = { 0.0f };
-			for (const Rule& rule : m_rules)
+			// Rules set density of their attributes, partly masked samples are blended with their density.
+			if (m != 0 && !m_rules.empty())
 			{
-				const float w = rangeWeight(height, rule.minHeight, rule.maxHeight, rule.heightBlend) * rangeWeight(slope, rule.minSlope, rule.maxSlope, rule.slopeBlend);
-				float& density = densities[clamp(rule.attribute, 0, Heightfield::MaxAttributes - 1)];
-				density = std::max(density, w);
+				const float slope = gridSlope(inoutTile, x, z, spacingX, spacingZ);
+				const float height = gridWorldHeight(inoutTile, x, z);
+
+				float densities[Heightfield::MaxAttributes] = { 0.0f };
+				for (const Rule& rule : m_rules)
+				{
+					const float w = rangeWeight(height, rule.minHeight, rule.maxHeight, rule.heightBlend) * rangeWeight(slope, rule.minSlope, rule.maxSlope, rule.slopeBlend);
+					float& density = densities[clamp(rule.attribute, 0, Heightfield::MaxAttributes - 1)];
+					density = std::max(density, w);
+				}
+
+				const float blend = m / 65535.0f;
+				for (int32_t i = 0; i < Heightfield::MaxAttributes; ++i)
+				{
+					if (ruled[i])
+						attributes[i][offset] = (uint8_t)(lerp(attributes[i][offset] / 255.0f, densities[i], blend) * 255.0f + 0.5f);
+				}
 			}
 
-			// Partly masked samples are blended with their density.
-			const float blend = m / 65535.0f;
+			// Shapes are drawn last, over rules and regardless of mask.
 			for (int32_t i = 0; i < Heightfield::MaxAttributes; ++i)
 			{
-				if (attributes[i])
-					attributes[i][offset] = (uint8_t)(lerp(attributes[i][offset] / 255.0f, densities[i], blend) * 255.0f + 0.5f);
+				if (!shapeCoverage[i].empty() && shapeCoverage[i][offset] > 0.0f)
+					attributes[i][offset] = (uint8_t)((attributes[i][offset] / 255.0f * (1.0f - shapeCoverage[i][offset]) + shapeDensities[i][offset]) * 255.0f + 0.5f);
 			}
 		}
 	}
@@ -123,6 +154,72 @@ void AttributeLayer::serialize(ISerializer& s)
 {
 	HeightfieldAssetLayer::serialize(s);
 	s >> MemberAlignedVector< Rule, MemberComposite< Rule > >(L"rules", m_rules);
+
+	if (s.getVersion< AttributeLayer >() >= 1)
+	{
+		s >> Member< Path >(L"fileName", m_fileName);
+		s >> Member< float >(L"falloff", m_falloff, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
+		s >> MemberAlignedVector< Shapes, MemberComposite< Shapes > >(L"shapes", m_shapes, AttributePrivate());
+	}
+}
+
+bool AttributeLayer::importShapes(const Path& assetPath)
+{
+	AlignedVector< ShapeLayer::Shape > attributeShapes[Heightfield::MaxAttributes];
+	int32_t count = 0;
+
+	const bool result = ShapeLayer::readOutlines(assetPath, m_fileName, [&](const svg::Shape* svgShape, const ShapeLayer::Shape& outline) {
+		AlignedVector< int32_t > attributes[2];
+		Split< std::wstring, int32_t >::any(svgShape->getAttribute(L"traktor:clearAttributes").getWideString(), L"[], ", attributes[0]);
+		Split< std::wstring, int32_t >::any(svgShape->getAttribute(L"traktor:setAttributes").getWideString(), L"[], ", attributes[1]);
+		if (attributes[0].empty() && attributes[1].empty())
+			return;
+
+		// Shape is an area where filled and a path where stroked, as drawn in SVG.
+		const svg::Style* style = svgShape->getStyle();
+		const bool area = !style || style->getFillEnable();
+		const bool path = style && style->getStrokeEnable() && outline.width > 0.0f;
+
+		// Cleared attributes are drawn before set attributes; height is one where set.
+		for (int32_t i = 0; i < 2; ++i)
+		{
+			for (const int32_t attribute : attributes[i])
+			{
+				if (attribute < 0 || attribute >= Heightfield::MaxAttributes)
+					continue;
+
+				ShapeLayer::Shape shape = outline;
+				shape.startHeight = shape.endHeight = (float)i;
+				if (area)
+				{
+					shape.path = false;
+					shape.width = 0.0f;
+					attributeShapes[attribute].push_back(shape);
+				}
+				if (path)
+				{
+					shape.path = true;
+					shape.width = outline.width;
+					attributeShapes[attribute].push_back(shape);
+				}
+			}
+		}
+		++count;
+	});
+	if (!result)
+		return false;
+
+	m_shapes.resize(0);
+	for (int32_t i = 0; i < Heightfield::MaxAttributes; ++i)
+	{
+		if (!attributeShapes[i].empty())
+			m_shapes.push_back({ i, attributeShapes[i] });
+	}
+
+	if (!m_fileName.empty())
+		log::info << L"Imported " << count << L" attribute shape(s) from \"" << m_fileName.getPathName() << L"\"." << Endl;
+
+	return true;
 }
 
 }
