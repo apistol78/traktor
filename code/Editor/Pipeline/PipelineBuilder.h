@@ -79,6 +79,8 @@ public:
 
 	virtual bool buildAdHocOutput(const ISerializable* sourceAsset, const std::wstring& outputPath, const Guid& outputGuid, const Object* buildParams) override final;
 
+	virtual bool buildAdHocOutputs(const AlignedVector< AdHocOutput >& outputs) override final;
+
 	virtual uint32_t calculateInclusiveHash(const ISerializable* sourceAsset) const override final;
 
 	virtual Ref< ISerializable > getBuildProduct(const ISerializable* sourceAsset) override final;

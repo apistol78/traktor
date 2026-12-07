@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -8,7 +8,9 @@
  */
 #pragma once
 
+#include <string>
 #include "Core/RefArray.h"
+#include "Core/Containers/AlignedVector.h"
 #include "Editor/IPipelineCommon.h"
 
 // import/export mechanism.
@@ -47,6 +49,13 @@ public:
 		Succeeded = 0,
 		SucceededWithWarnings = 1,
 		Failed = 2
+	};
+
+	struct AdHocOutput
+	{
+		Ref< const ISerializable > sourceAsset;
+		std::wstring outputPath;
+		Guid outputGuid;
 	};
 
 	struct IListener
@@ -106,6 +115,9 @@ public:
 		const Guid& outputGuid,
 		const Object* buildParams = nullptr
 	) = 0;
+
+	/*! Build independent ad-hoc output instances concurrently. */
+	virtual bool buildAdHocOutputs(const AlignedVector< AdHocOutput >& outputs) = 0;
 
 	/*! Calculate hash of source asset including it's dependencies. */
 	virtual uint32_t calculateInclusiveHash(const ISerializable* sourceAsset) const = 0;

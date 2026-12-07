@@ -38,7 +38,8 @@ namespace traktor::hf
  *
  * View box span heightfield as seen from above, top is +Z; "traktor:height" set area of shape, "traktor:startHeight" and "traktor:endHeight"
  * set path of shape, stroke wide. "traktor:offsetHeight" set path of shape as offset from heights below path, smoothed along path,
- * thus path follow terrain but is flat across. Shapes are drawn in document order and fade out over falloff.
+ * thus path follow terrain but is flat across. Shapes are drawn in document order and fade out over falloff; heights of a path are
+ * averaged along path, over a span growing with distance from path, and between outlines where they meet.
  * "traktor:kind" set which layers use shape, shapes are of kind "paint" by default which this layer use.
  */
 class T_DLLCLASS ShapeLayer : public HeightfieldAssetLayer
@@ -87,7 +88,7 @@ public:
 	static bool readOutlines(const Path& assetPath, const Path& fileName, const std::function< void(const svg::Shape*, const Shape&) >& visit);
 
 	/*! Height of shapes, premultiplied by coverage, and coverage of shapes, fading out over falloff, at each sample of tile.
-	 * \param profiles Optional heights below each shape, at even spacing along shape, which heights of relative paths are offset from.
+	 * \param profiles Optional heights below each outline of shapes, at even spacing along outline, which heights of relative paths are offset from.
 	 */
 	static void rasterize(const AlignedVector< Shape >& shapes, float falloff, const Vector4& worldExtent, const Heightfield* tile, AlignedVector< float >& outHeights, AlignedVector< float >& outCoverage, const AlignedVector< float >* profiles = nullptr);
 
@@ -100,7 +101,7 @@ private:
 	float m_smoothing = 100.0f; //!< Distance, in metres, along relative paths over which heights below are averaged.
 	AlignedVector< Shape > m_shapes;
 
-	//! Heights below each shape, smoothed, at even spacing along shape; empty unless shape is a relative path.
+	//! Heights below each outline of shapes, smoothed, at even spacing along outline; empty unless outline is of a relative path.
 	bool readProfiles(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, AlignedVector< AlignedVector< float > >& outProfiles) const;
 };
 

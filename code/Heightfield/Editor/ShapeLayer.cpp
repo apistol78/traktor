@@ -46,6 +46,7 @@ namespace
 const float c_flatness = 0.1f; //!< Metres which flattened curves may deviate from curves.
 const float c_border = 1.0f;   //!< Metres inside of heightfield border which outlines are on border.
 const float c_spacing = 1.0f;  //!< Metres between samples of profiles along paths.
+const float c_blend = 1.0f;    //!< Metres along path, per metre from path, over which heights of path are averaged.
 
 //! Profiles of a layer, with its own lock so layers below can be read while it's read.
 struct Profiles : public RefCountImpl< IRefCount >
@@ -188,6 +189,23 @@ bool clipSegment(const Aabb2& bounds, Vector2& inoutA, Vector2& inoutB)
 	return true;
 }
 
+//! Range of samples of tile within radius of points; empty if none.
+void reachRange(const Heightfield* tile, const Vector2* points, size_t count, float radius, int32_t& outX0, int32_t& outZ0, int32_t& outX1, int32_t& outZ1)
+{
+	Aabb2 bounds;
+	for (size_t i = 0; i < count; ++i)
+		bounds.contain(points[i]);
+
+	const int32_t size = tile->getSize();
+	float gx0, gz0, gx1, gz1;
+	tile->worldToGrid(bounds.mn.x - radius, bounds.mn.y - radius, gx0, gz0);
+	tile->worldToGrid(bounds.mx.x + radius, bounds.mx.y + radius, gx1, gz1);
+	outX0 = std::max((int32_t)std::ceil(std::max(gx0, -1.0f)), 0);
+	outZ0 = std::max((int32_t)std::ceil(std::max(gz0, -1.0f)), 0);
+	outX1 = std::min((int32_t)std::floor(std::min(gx1, (float)size)), size - 1);
+	outZ1 = std::min((int32_t)std::floor(std::min(gz1, (float)size)), size - 1);
+}
+
 //! Height of profile at distance along path, between samples.
 float sampleProfile(const AlignedVector< float >& profile, float distance)
 {
@@ -206,6 +224,17 @@ float falloffWeight(float distance, float falloff)
 		return 0.0f;
 	const float t = 1.0f - distance / falloff;
 	return t * t * (3.0f - 2.0f * t);
+}
+
+//! Integral of kernel (xx - x^2)^2 from x0 to x1, and of its first moment.
+void kernelIntegral(float xx, float x0, float x1, float& outWeight, float& outMoment)
+{
+	const float a0 = x0 * x0;
+	const float a1 = x1 * x1;
+	outWeight = x1 * (xx * xx - a1 * (xx * (2.0f / 3.0f) - a1 * 0.2f)) - x0 * (xx * xx - a0 * (xx * (2.0f / 3.0f) - a0 * 0.2f));
+	const float b0 = xx - a0;
+	const float b1 = xx - a1;
+	outMoment = (b0 * b0 * b0 - b1 * b1 * b1) * (1.0f / 6.0f);
 }
 
 }
@@ -475,118 +504,230 @@ void ShapeLayer::rasterize(const AlignedVector< Shape >& shapes, float falloff, 
 	const Vector2 worldSize(worldExtent.x(), worldExtent.z());
 	AlignedVector< Vector2 > points;
 	AlignedVector< int32_t > counts;
+	AlignedVector< float > starts;
 	AlignedVector< float > distances;
 	AlignedVector< float > heights;
+	AlignedVector< float > weightSums;
+	AlignedVector< float > heightSums;
+	AlignedVector< float > weights;
+	AlignedVector< float > heightWeights;
 	AlignedVector< float > crossings;
+	size_t outline = 0;
 
-	for (size_t s = 0; s < shapes.size(); ++s)
+	for (const Shape& shape : shapes)
 	{
-		const Shape& shape = shapes[s];
-		const AlignedVector< float >* profile = (profiles && shape.path && shape.relative && !profiles[s].empty()) ? &profiles[s] : nullptr;
-
 		flatten(shape, worldSize, points, counts);
+		const size_t first = outline;
+		outline += counts.size();
 		if (points.empty())
 			continue;
 
 		const float halfWidth = shape.path ? shape.width * worldSize.x * 0.5f : 0.0f;
 		const float radius = halfWidth + falloff;
+		const float radiusSpan = c_spacing + c_blend * radius;
+		const float blendRadius = std::sqrt(radius * radius + radiusSpan * radiusSpan);
 
 		// Only samples of tile within reach of shape are evaluated.
-		Aabb2 bounds;
-		for (const auto& point : points)
-			bounds.contain(point);
-
-		float gx0, gz0, gx1, gz1;
-		tile->worldToGrid(bounds.mn.x - radius, bounds.mn.y - radius, gx0, gz0);
-		tile->worldToGrid(bounds.mx.x + radius, bounds.mx.y + radius, gx1, gz1);
-		const int32_t x0 = std::max((int32_t)std::ceil(std::max(gx0, -1.0f)), 0);
-		const int32_t z0 = std::max((int32_t)std::ceil(std::max(gz0, -1.0f)), 0);
-		const int32_t x1 = std::min((int32_t)std::floor(std::min(gx1, (float)size)), size - 1);
-		const int32_t z1 = std::min((int32_t)std::floor(std::min(gz1, (float)size)), size - 1);
+		int32_t x0, z0, x1, z1;
+		reachRange(tile, points.c_ptr(), points.size(), radius, x0, z0, x1, z1);
 		if (x0 > x1 || z0 > z1)
 			continue;
 
 		const int32_t width = x1 - x0 + 1;
 		const int32_t rows = z1 - z0 + 1;
-		distances.resize(0);
-		distances.resize((size_t)width * rows, std::numeric_limits< float >::max());
-		heights.resize(0);
-		heights.resize((size_t)width * rows, shape.startHeight);
+		distances.resize((size_t)width * rows);
+		heights.resize((size_t)width * rows);
+		weightSums.resize(0);
+		weightSums.resize((size_t)width * rows, 0.0f);
+		heightSums.resize(0);
+		heightSums.resize((size_t)width * rows, 0.0f);
+		weights.resize(0);
+		weights.resize((size_t)width * rows, 0.0f);
+		heightWeights.resize((size_t)width * rows);
 
-		// Length of polylines of path; outlines of areas are closed, paths are not.
+		// Length of polylines of path, and distance along path at start of each outline; outlines of areas are closed, paths are not.
+		starts.resize(0);
 		float length = 0.0f;
 		const Vector2* line = points.c_ptr();
 		for (const int32_t count : counts)
 		{
+			starts.push_back(length);
 			for (int32_t i = 0; i + 1 < count; ++i)
 				length += (line[i + 1] - line[i]).length();
 			line += count;
 		}
 
-		// Distance to closest segment, and height of path at closest point by distance along path.
-		float along = 0.0f;
+		// Outlines of path are blended by weight, thus heights are continuous where outlines meet; outlines of area are filled together.
+		const int32_t parts = shape.path ? (int32_t)counts.size() : 1;
 		line = points.c_ptr();
-		for (const int32_t count : counts)
+		for (int32_t part = 0; part < parts; ++part)
 		{
-			const int32_t segments = shape.path ? count - 1 : count;
-			for (int32_t i = 0; i < segments; ++i)
+			const int32_t outlines = shape.path ? 1 : (int32_t)counts.size();
+			const size_t partSize = shape.path ? counts[part] : points.size();
+			const Vector2* partPoints = line;
+			line += partSize;
+
+			int32_t px0, pz0, px1, pz1;
+			reachRange(tile, partPoints, partSize, radius, px0, pz0, px1, pz1);
+			if (px0 > px1 || pz0 > pz1)
+				continue;
+
+			// Height varies along path by profile, or from start to end height.
+			const AlignedVector< float >* profile = (profiles && shape.path && shape.relative && !profiles[first + part].empty()) ? &profiles[first + part] : nullptr;
+			const bool varying = profile || (shape.path && shape.startHeight != shape.endHeight && length > 0.0f);
+
+			for (int32_t z = pz0; z <= pz1; ++z)
 			{
-				const Vector2& a = line[i];
-				const Vector2& b = line[(i + 1) % count];
-				const float segmentLength = (b - a).length();
-
-				float sx0, sz0, sx1, sz1;
-				tile->worldToGrid(std::min(a.x, b.x) - radius, std::min(a.y, b.y) - radius, sx0, sz0);
-				tile->worldToGrid(std::max(a.x, b.x) + radius, std::max(a.y, b.y) + radius, sx1, sz1);
-				const int32_t ix0 = std::max((int32_t)std::ceil(std::max(sx0, -1.0f)), x0);
-				const int32_t iz0 = std::max((int32_t)std::ceil(std::max(sz0, -1.0f)), z0);
-				const int32_t ix1 = std::min((int32_t)std::floor(std::min(sx1, (float)size)), x1);
-				const int32_t iz1 = std::min((int32_t)std::floor(std::min(sz1, (float)size)), z1);
-
-				for (int32_t z = iz0; z <= iz1; ++z)
+				for (int32_t x = px0; x <= px1; ++x)
 				{
-					for (int32_t x = ix0; x <= ix1; ++x)
-					{
-						float worldX, worldZ;
-						tile->gridToWorld(x, z, worldX, worldZ);
+					const size_t j = (x - x0) + (size_t)(z - z0) * width;
+					distances[j] = std::numeric_limits< float >::max();
+					heights[j] = varying ? 0.0f : shape.startHeight;
+					heightWeights[j] = 0.0f;
+				}
+			}
 
-						float t;
-						const float distance = segmentDistance(a, b, Vector2(worldX, worldZ), t);
-						const size_t j = (x - x0) + (size_t)(z - z0) * width;
-						if (distance < distances[j])
+			// Distance to closest segment.
+			const Vector2* outlinePoints = partPoints;
+			for (int32_t o = part; o < part + outlines; ++o)
+			{
+				const int32_t count = counts[o];
+				const int32_t segments = shape.path ? count - 1 : count;
+				for (int32_t i = 0; i < segments; ++i)
+				{
+					const Vector2& a = outlinePoints[i];
+					const Vector2& b = outlinePoints[(i + 1) % count];
+
+					float sx0, sz0, sx1, sz1;
+					tile->worldToGrid(std::min(a.x, b.x) - radius, std::min(a.y, b.y) - radius, sx0, sz0);
+					tile->worldToGrid(std::max(a.x, b.x) + radius, std::max(a.y, b.y) + radius, sx1, sz1);
+					const int32_t ix0 = std::max((int32_t)std::ceil(std::max(sx0, -1.0f)), px0);
+					const int32_t iz0 = std::max((int32_t)std::ceil(std::max(sz0, -1.0f)), pz0);
+					const int32_t ix1 = std::min((int32_t)std::floor(std::min(sx1, (float)size)), px1);
+					const int32_t iz1 = std::min((int32_t)std::floor(std::min(sz1, (float)size)), pz1);
+
+					for (int32_t z = iz0; z <= iz1; ++z)
+					{
+						for (int32_t x = ix0; x <= ix1; ++x)
 						{
-							distances[j] = distance;
-							if (profile)
-								heights[j] = shape.startHeight + sampleProfile(*profile, along + t * segmentLength);
-							else if (shape.path && length > 0.0f)
-								heights[j] = lerp(shape.startHeight, shape.endHeight, (along + t * segmentLength) / length);
+							float worldX, worldZ;
+							tile->gridToWorld(x, z, worldX, worldZ);
+
+							float t;
+							const float distance = segmentDistance(a, b, Vector2(worldX, worldZ), t);
+							const size_t j = (x - x0) + (size_t)(z - z0) * width;
+							distances[j] = std::min(distances[j], distance);
 						}
 					}
 				}
-
-				along += segmentLength;
+				outlinePoints += count;
 			}
-			line += count;
-		}
 
-		// Samples between pairs of crossings of outlines along row are inside of area, even-odd.
-		if (!shape.path)
-		{
-			for (int32_t z = z0; z <= z1; ++z)
+			// Samples between pairs of crossings of outlines along row are inside of area, even-odd.
+			if (!shape.path)
 			{
-				float worldX, worldZ;
-				tile->gridToWorld(x0, z, worldX, worldZ);
-				rowCrossings(points, counts, worldZ, crossings);
-
-				for (size_t i = 0; i + 1 < crossings.size(); i += 2)
+				for (int32_t z = pz0; z <= pz1; ++z)
 				{
-					float cx0, cx1, cz;
-					tile->worldToGrid(crossings[i], worldZ, cx0, cz);
-					tile->worldToGrid(crossings[i + 1], worldZ, cx1, cz);
-					const int32_t ix0 = std::max((int32_t)std::ceil(std::max(cx0, -1.0f)), x0);
-					const int32_t ix1 = std::min((int32_t)std::floor(std::min(cx1, (float)size)), x1);
-					for (int32_t x = ix0; x <= ix1; ++x)
-						distances[(x - x0) + (size_t)(z - z0) * width] = 0.0f;
+					float worldX, worldZ;
+					tile->gridToWorld(px0, z, worldX, worldZ);
+					rowCrossings(points, counts, worldZ, crossings);
+
+					for (size_t i = 0; i + 1 < crossings.size(); i += 2)
+					{
+						float cx0, cx1, cz;
+						tile->worldToGrid(crossings[i], worldZ, cx0, cz);
+						tile->worldToGrid(crossings[i + 1], worldZ, cx1, cz);
+						const int32_t ix0 = std::max((int32_t)std::ceil(std::max(cx0, -1.0f)), px0);
+						const int32_t ix1 = std::min((int32_t)std::floor(std::min(cx1, (float)size)), px1);
+						for (int32_t x = ix0; x <= ix1; ++x)
+							distances[(x - x0) + (size_t)(z - z0) * width] = 0.0f;
+					}
+				}
+			}
+
+			// Heights along path are averaged by kernel (1 - q)^2, q = (r^2 - d^2) / span^2, span growing with distance d; thus continuous where closest point jumps.
+			if (varying)
+			{
+				float along = 0.0f;
+				for (size_t i = 0; i + 1 < partSize; ++i)
+				{
+					const Vector2& a = partPoints[i];
+					const Vector2& b = partPoints[i + 1];
+					const float segmentLength = (b - a).length();
+					if (segmentLength <= 0.0f)
+						continue;
+
+					const Vector2 direction = (b - a) / segmentLength;
+
+					float sx0, sz0, sx1, sz1;
+					tile->worldToGrid(std::min(a.x, b.x) - blendRadius, std::min(a.y, b.y) - blendRadius, sx0, sz0);
+					tile->worldToGrid(std::max(a.x, b.x) + blendRadius, std::max(a.y, b.y) + blendRadius, sx1, sz1);
+					const int32_t ix0 = std::max((int32_t)std::ceil(std::max(sx0, -1.0f)), px0);
+					const int32_t iz0 = std::max((int32_t)std::ceil(std::max(sz0, -1.0f)), pz0);
+					const int32_t ix1 = std::min((int32_t)std::floor(std::min(sx1, (float)size)), px1);
+					const int32_t iz1 = std::min((int32_t)std::floor(std::min(sz1, (float)size)), pz1);
+
+					for (int32_t z = iz0; z <= iz1; ++z)
+					{
+						for (int32_t x = ix0; x <= ix1; ++x)
+						{
+							const size_t j = (x - x0) + (size_t)(z - z0) * width;
+							const float distance = distances[j];
+							if (distance >= radius)
+								continue;
+
+							float worldX, worldZ;
+							tile->gridToWorld(x, z, worldX, worldZ);
+
+							// Kernel is non-zero within offset u on either side of foot of sample on line of segment.
+							const Vector2 ap = Vector2(worldX, worldZ) - a;
+							const float foot = dot(ap, direction);
+							const float span = c_spacing + c_blend * distance;
+							const float uu = span * span + distance * distance - (dot(ap, ap) - foot * foot);
+							if (uu <= 0.0f)
+								continue;
+
+							const float u = std::sqrt(uu);
+							const float u0 = std::max(-foot, -u);
+							const float u1 = std::min(segmentLength - foot, u);
+							if (u0 >= u1)
+								continue;
+
+							float weight, moment;
+							kernelIntegral(uu / (span * span), u0 / span, u1 / span, weight, moment);
+							if (weight <= 0.0f)
+								continue;
+
+							const float s = along + foot + clamp(moment / weight, u0 / span, u1 / span) * span;
+							const float height = profile ? shape.startHeight + sampleProfile(*profile, s) : lerp(shape.startHeight, shape.endHeight, (starts[part] + s) / length);
+							heightWeights[j] += weight;
+							heights[j] += height * weight;
+						}
+					}
+
+					along += segmentLength;
+				}
+
+				for (int32_t z = pz0; z <= pz1; ++z)
+				{
+					for (int32_t x = px0; x <= px1; ++x)
+					{
+						const size_t j = (x - x0) + (size_t)(z - z0) * width;
+						heights[j] = (heightWeights[j] > 0.0f) ? heights[j] / heightWeights[j] : shape.startHeight;
+					}
+				}
+			}
+
+			// Heights of outlines are averaged by weight; weights of outlines are combined as coverage of shapes, thus smoothly.
+			for (int32_t z = pz0; z <= pz1; ++z)
+			{
+				for (int32_t x = px0; x <= px1; ++x)
+				{
+					const size_t j = (x - x0) + (size_t)(z - z0) * width;
+					const float weight = falloffWeight(distances[j] - halfWidth, falloff);
+					weightSums[j] += weight;
+					heightSums[j] += heights[j] * weight;
+					weights[j] = weight + weights[j] * (1.0f - weight);
 				}
 			}
 		}
@@ -597,12 +738,12 @@ void ShapeLayer::rasterize(const AlignedVector< Shape >& shapes, float falloff, 
 			for (int32_t x = x0; x <= x1; ++x)
 			{
 				const size_t j = (x - x0) + (size_t)(z - z0) * width;
-				const float weight = falloffWeight(distances[j] - halfWidth, falloff);
+				const float weight = weights[j];
 				if (weight <= 0.0f)
 					continue;
 
 				const size_t i = x + (size_t)z * size;
-				outHeights[i] = heights[j] * weight + outHeights[i] * (1.0f - weight);
+				outHeights[i] = (heightSums[j] / weightSums[j]) * weight + outHeights[i] * (1.0f - weight);
 				outCoverage[i] = weight + outCoverage[i] * (1.0f - weight);
 			}
 		}
@@ -750,28 +891,29 @@ bool ShapeLayer::readProfiles(const TileStorage* storage, int32_t layer, const V
 
 	const int32_t count = storage->getTileCount();
 	const Vector2 worldSize(worldExtent.x(), worldExtent.z());
-	AlignedVector< AlignedVector< float > > profiles(m_shapes.size());
+	AlignedVector< AlignedVector< float > > profiles;
 	AlignedVector< Vector2 > points;
 	AlignedVector< int32_t > counts;
 	AlignedVector< double > sums;
 	Ref< const Heightfield > tile;
 	int32_t tileIndex = -1;
 
-	for (size_t s = 0; s < m_shapes.size(); ++s)
+	for (const Shape& shape : m_shapes)
 	{
-		const Shape& shape = m_shapes[s];
+		const size_t first = profiles.size();
+		profiles.resize(first + shape.curves.size());
 		if (!shape.path || !shape.relative)
 			continue;
 
 		flatten(shape, worldSize, points, counts);
 
-		// Heights below at even spacing of distance along path, distance continue across outlines as when rasterized.
-		AlignedVector< float >& profile = profiles[s];
-		float along = 0.0f;
+		// Heights below at even spacing of distance along each outline.
 		const Vector2* line = points.c_ptr();
-		for (const int32_t pointCount : counts)
+		for (size_t o = 0; o < counts.size(); ++o)
 		{
-			for (int32_t i = 0; i + 1 < pointCount; ++i)
+			AlignedVector< float >& profile = profiles[first + o];
+			float along = 0.0f;
+			for (int32_t i = 0; i + 1 < counts[o]; ++i)
 			{
 				const Vector2& a = line[i];
 				const Vector2& b = line[i + 1];
@@ -796,24 +938,24 @@ bool ShapeLayer::readProfiles(const TileStorage* storage, int32_t layer, const V
 				}
 				along += segmentLength;
 			}
-			line += pointCount;
-		}
+			line += counts[o];
 
-		// Heights are averaged along path twice, thus path is flattened smoothly.
-		const int32_t n = (int32_t)profile.size();
-		const int32_t radius = (int32_t)(m_smoothing * 0.5f / c_spacing);
-		for (int32_t pass = 0; pass < 2 && radius > 0 && n > 1; ++pass)
-		{
-			sums.resize(n + 1);
-			sums[0] = 0.0;
-			for (int32_t i = 0; i < n; ++i)
-				sums[i + 1] = sums[i] + profile[i];
-
-			for (int32_t i = 0; i < n; ++i)
+			// Heights are averaged along outline twice, thus path is flattened smoothly.
+			const int32_t n = (int32_t)profile.size();
+			const int32_t radius = (int32_t)(m_smoothing * 0.5f / c_spacing);
+			for (int32_t pass = 0; pass < 2 && radius > 0 && n > 1; ++pass)
 			{
-				const int32_t i0 = std::max(i - radius, 0);
-				const int32_t i1 = std::min(i + radius, n - 1);
-				profile[i] = (float)((sums[i1 + 1] - sums[i0]) / (i1 - i0 + 1));
+				sums.resize(n + 1);
+				sums[0] = 0.0;
+				for (int32_t i = 0; i < n; ++i)
+					sums[i + 1] = sums[i] + profile[i];
+
+				for (int32_t i = 0; i < n; ++i)
+				{
+					const int32_t i0 = std::max(i - radius, 0);
+					const int32_t i1 = std::min(i + radius, n - 1);
+					profile[i] = (float)((sums[i1 + 1] - sums[i0]) / (i1 - i0 + 1));
+				}
 			}
 		}
 	}

@@ -25,6 +25,7 @@
 #include "Core/Settings/PropertyBoolean.h"
 #include "Core/Settings/PropertyInteger.h"
 #include "Core/Settings/PropertyString.h"
+#include "Core/Thread/Acquire.h"
 #include "Core/Thread/JobManager.h"
 #include "Database/Database.h"
 #include "Database/Instance.h"
@@ -1285,6 +1286,11 @@ bool NavMeshPipeline::buildChunked(editor::IPipelineBuilder* pipelineBuilder, co
 
 	log::info << L"NavMesh " << (cx1 - cx0 + 1) << L" * " << (cz1 - cz0 + 1) << L" chunk(s) of " << chunkTiles << L" * " << chunkTiles << L" tile(s)." << Endl;
 
+	AlignedVector< Aabb3 > modelBounds;
+	modelBounds.reserve(source.models.size());
+	for (const auto& navModel : source.models)
+		modelBounds.push_back(navModel.model->getBoundingBox().transform(navModel.transform));
+
 	Ref< NavMeshAsset > navMesh = DeepClone(asset).create< NavMeshAsset >();
 	RefArray< NavMeshChunkAsset > chunks;
 
@@ -1307,10 +1313,10 @@ bool NavMeshPipeline::buildChunked(editor::IPipelineBuilder* pipelineBuilder, co
 			chunk->m_oceanHeight = source.oceanHeight;
 			chunk->m_oceanClip = source.oceanClip;
 
-			for (const auto& navModel : source.models)
+			for (size_t i = 0; i < source.models.size(); ++i)
 			{
-				if (overlapXZ(navModel.model->getBoundingBox().transform(navModel.transform), chunkBounds))
-					chunk->m_entities.push_back(navModel.entityId);
+				if (overlapXZ(modelBounds[i], chunkBounds))
+					chunk->m_entities.push_back(source.models[i].entityId);
 			}
 
 			// Entities in stable order since chunk stamps must not depend on gather order.
@@ -1341,14 +1347,26 @@ bool NavMeshPipeline::buildChunked(editor::IPipelineBuilder* pipelineBuilder, co
 		}
 	}
 
+	AlignedVector< editor::IPipelineBuilder::AdHocOutput > chunkOutputs;
 	for (const auto chunk : chunks)
+		chunkOutputs.push_back({ chunk, outputPath + L"/Chunks/" + toString(chunk->m_chunkX) + L"_" + toString(chunk->m_chunkZ), getChunkId(outputGuid, chunk->m_chunkX, chunk->m_chunkZ) });
+
 	{
-		const std::wstring chunkPath = outputPath + L"/Chunks/" + toString(chunk->m_chunkX) + L"_" + toString(chunk->m_chunkZ);
-		if (!pipelineBuilder->buildAdHocOutput(chunk, chunkPath, getChunkId(outputGuid, chunk->m_chunkX, chunk->m_chunkZ)))
-		{
-			log::error << L"NavMesh pipeline failed; unable to build chunk " << chunk->m_chunkX << L", " << chunk->m_chunkZ << L"." << Endl;
-			return false;
-		}
+		T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_sourceScenesLock);
+		m_sourceScenes.insert(navMesh, sourceData);
+	}
+
+	const bool chunksBuilt = pipelineBuilder->buildAdHocOutputs(chunkOutputs);
+
+	{
+		T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_sourceScenesLock);
+		m_sourceScenes.remove(navMesh);
+	}
+
+	if (!chunksBuilt)
+	{
+		log::error << L"NavMesh pipeline failed; unable to build chunks." << Endl;
+		return false;
 	}
 
 	// Save chunk grid in resource.
@@ -1411,7 +1429,16 @@ bool NavMeshPipeline::buildChunk(editor::IPipelineBuilder* pipelineBuilder, cons
 	if (!asset)
 		return false;
 
-	Ref< const ISerializable > sourceData = buildSourceScene(pipelineBuilder, asset);
+	// Source scene resolved once by navigation mesh build, shared by its chunks.
+	Ref< const ISerializable > sourceData;
+	{
+		T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_sourceScenesLock);
+		const auto it = m_sourceScenes.find(asset);
+		if (it != m_sourceScenes.end())
+			sourceData = it->second;
+	}
+	if (!sourceData)
+		sourceData = buildSourceScene(pipelineBuilder, asset);
 	if (!sourceData)
 		return false;
 

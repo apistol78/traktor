@@ -8,7 +8,9 @@
  */
 #pragma once
 
+#include "Core/Containers/SmallMap.h"
 #include "Core/Math/Aabb3.h"
+#include "Core/Thread/Semaphore.h"
 #include "Editor/DefaultPipeline.h"
 
 // import/export mechanism.
@@ -117,6 +119,8 @@ private:
 	bool m_editor = false;
 	bool m_build = true;
 	Ref< world::EntityReplicatorCache > m_entityReplicatorCache;
+	mutable Semaphore m_sourceScenesLock;
+	mutable SmallMap< const NavMeshAsset*, Ref< const ISerializable > > m_sourceScenes;	//!< Resolved source scene shared by chunks being built.
 };
 
 }

@@ -45,6 +45,7 @@ namespace
 {
 
 const uint32_t c_cacheVersion = 1;
+const int32_t c_maxAdHocThreads = 8;
 
 class LogTargetFilter : public ILogTarget
 {
@@ -700,6 +701,69 @@ bool PipelineBuilder::buildAdHocOutput(const ISerializable* sourceAsset, const s
 	}
 
 	return result;
+}
+
+bool PipelineBuilder::buildAdHocOutputs(const AlignedVector< AdHocOutput >& outputs)
+{
+	Ref< ILogTarget > infoTarget = log::info.getLocalTarget();
+	Ref< ILogTarget > warningTarget = log::warning.getLocalTarget();
+	Ref< ILogTarget > errorTarget = log::error.getLocalTarget();
+
+	BuildContext& context = getContext();
+
+	AlignedVector< BuildContext > contexts(outputs.size());
+	Thread* controlThread = ThreadManager::getInstance().getCurrentThread();
+	std::atomic< int32_t > nextOutput = 0;
+	std::atomic< int32_t > built = 0;
+	std::atomic< bool > failed = false;
+
+	const auto worker = [&]() {
+		BuildContext* previousContext = (BuildContext*)m_context.get();
+
+		Ref< ILogTarget > previousInfoTarget = log::info.getLocalTarget();
+		Ref< ILogTarget > previousWarningTarget = log::warning.getLocalTarget();
+		Ref< ILogTarget > previousErrorTarget = log::error.getLocalTarget();
+
+		log::info.setLocalTarget(infoTarget);
+		log::warning.setLocalTarget(warningTarget);
+		log::error.setLocalTarget(errorTarget);
+
+		for (int32_t i = nextOutput++; i < (int32_t)outputs.size() && !failed && !controlThread->stopped(); i = nextOutput++)
+		{
+			contexts[i].adHocDepth = context.adHocDepth;
+			m_context.set(&contexts[i]);
+			if (buildAdHocOutput(outputs[i].sourceAsset, outputs[i].outputPath, outputs[i].outputGuid, nullptr))
+				built++;
+			else
+				failed = true;
+		}
+
+		m_context.set(previousContext);
+
+		log::info.setLocalTarget(previousInfoTarget);
+		log::warning.setLocalTarget(previousWarningTarget);
+		log::error.setLocalTarget(previousErrorTarget);
+	};
+
+	const int32_t threadCount = m_buildThreads ? std::min< int32_t >(c_maxAdHocThreads, (int32_t)outputs.size()) : 1;
+	if (threadCount > 1)
+	{
+		AlignedVector< Thread* > threads(threadCount, nullptr);
+		for (auto& thread : threads)
+			ThreadPool::getInstance().spawn(worker, thread);
+		for (auto& thread : threads)
+		{
+			if (thread)
+				ThreadPool::getInstance().join(thread);
+		}
+	}
+	else
+		worker();
+
+	for (const auto& outputContext : contexts)
+		context.builtAdHocKeys.insert(context.builtAdHocKeys.end(), outputContext.builtAdHocKeys.begin(), outputContext.builtAdHocKeys.end());
+
+	return built == (int32_t)outputs.size();
 }
 
 uint32_t PipelineBuilder::calculateInclusiveHash(const ISerializable* sourceAsset) const

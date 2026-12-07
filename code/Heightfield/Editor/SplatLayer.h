@@ -8,7 +8,9 @@
  */
 #pragma once
 
+#include "Core/Io/Path.h"
 #include "Heightfield/Editor/HeightfieldAssetLayer.h"
+#include "Heightfield/Editor/ShapeLayer.h"
 
 // import/export mechanism.
 #undef T_DLLCLASS
@@ -26,6 +28,8 @@ namespace traktor::hf
  *
  * Each rule weights a material by how well height and slope fit its ranges; weights of
  * all rules are normalized into splats, samples which no rule cover keep their splats.
+ * Shapes of SVG file with "traktor:material", index of material, are painted last regardless of mask, in document order;
+ * filled shapes as areas and stroked shapes as paths, fading out over falloff.
  * Mask is stored in heightfield instance and cover entire heightfield unless stored.
  */
 class T_DLLCLASS SplatLayer : public HeightfieldAssetLayer
@@ -47,6 +51,15 @@ public:
 		void serialize(ISerializer& s);
 	};
 
+	//! Shape painted with material.
+	struct Shape
+	{
+		int32_t material = 0;
+		ShapeLayer::Shape shape;
+
+		void serialize(ISerializer& s);
+	};
+
 	virtual bool apply(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, Heightfield* inoutTile) const override final;
 
 	virtual Ref< Heightfield > read(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, AlignedVector< uint16_t >* outMask) const override final;
@@ -57,8 +70,19 @@ public:
 
 	virtual void serialize(ISerializer& s) override final;
 
+	/*! Import shapes from SVG file, replacing shapes of layer.
+	 * \param assetPath Path which relative file name is relative to.
+	 */
+	bool importShapes(const Path& assetPath);
+
+	//! SVG file of shapes, relative to asset path.
+	const Path& getFileName() const { return m_fileName; }
+
 private:
 	AlignedVector< Rule > m_rules;
+	Path m_fileName;		 //!< SVG file of shapes, relative to asset path.
+	float m_falloff = 20.0f; //!< Distance, in metres, outside of shapes over which materials fade out.
+	AlignedVector< Shape > m_shapes;
 };
 
 }

@@ -37,6 +37,7 @@
 #include "Heightfield/Editor/HeightfieldAssetLayer.h"
 #include "Heightfield/Editor/MountainLayer.h"
 #include "Heightfield/Editor/ShapeLayer.h"
+#include "Heightfield/Editor/SplatLayer.h"
 #include "Heightfield/Editor/TileStorage.h"
 #include "I18N/Format.h"
 #include "I18N/Text.h"
@@ -1110,10 +1111,20 @@ void HeightfieldAssetEditor::importModifiedShapes()
 		ShapeLayer* shapeLayer = dynamic_type_cast< ShapeLayer* >(layer);
 		MountainLayer* mountainLayer = dynamic_type_cast< MountainLayer* >(layer);
 		AttributeLayer* attributeLayer = dynamic_type_cast< AttributeLayer* >(layer);
-		if (!shapeLayer && !mountainLayer && !attributeLayer)
+		SplatLayer* splatLayer = dynamic_type_cast< SplatLayer* >(layer);
+
+		Path fileName;
+		if (shapeLayer)
+			fileName = shapeLayer->getFileName();
+		else if (mountainLayer)
+			fileName = mountainLayer->getFootprint();
+		else if (attributeLayer)
+			fileName = attributeLayer->getFileName();
+		else if (splatLayer)
+			fileName = splatLayer->getFileName();
+		else
 			continue;
 
-		const Path fileName = shapeLayer ? shapeLayer->getFileName() : (mountainLayer ? mountainLayer->getFootprint() : attributeLayer->getFileName());
 		ShapeFile file;
 		if (!fileName.empty())
 		{
@@ -1138,8 +1149,10 @@ void HeightfieldAssetEditor::importModifiedShapes()
 			shapeLayer->importShapes(assetPath);
 		else if (mountainLayer)
 			mountainLayer->importFootprint(assetPath);
-		else
+		else if (attributeLayer)
 			attributeLayer->importShapes(assetPath);
+		else
+			splatLayer->importShapes(assetPath);
 		modified |= (DeepHash(layer).get() != hash);
 	}
 
