@@ -73,6 +73,17 @@ Ref< Model > ModelFormatBlend::read(const Path& filePath, const std::wstring& fi
 	os << L"	scene.collection.objects.link(ob)" << Endl;
 	os << L"	ob.modifiers.new('Armature', 'ARMATURE').object = arm" << Endl;
 
+	// FBX cannot express alpha clip, either alpha > cutoff or 1 - (alpha < cutoff) as created by glTF importer; tag material as alpha tested.
+	os << L"for mat in [m for m in bpy.data.materials if m.node_tree]:" << Endl;
+	os << L"	for node in [n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED' and n.inputs['Alpha'].links]:" << Endl;
+	os << L"		op = node.inputs['Alpha'].links[0].from_node" << Endl;
+	os << L"		test = 'GREATER_THAN'" << Endl;
+	os << L"		if op.type == 'MATH' and op.operation == 'SUBTRACT' and op.inputs[1].links:" << Endl;
+	os << L"			op = op.inputs[1].links[0].from_node" << Endl;
+	os << L"			test = 'LESS_THAN'" << Endl;
+	os << L"		if op.type == 'MATH' and op.operation == test and op.inputs[0].links and op.inputs[0].links[0].from_node.type == 'TEX_IMAGE':" << Endl;
+	os << L"			mat['Traktor_AlphaTest'] = 1.0" << Endl;
+
 	os << L"bpy.ops.export_scene.fbx(" << Endl;
 	os << L"	filepath=\"" << scratchPath << L"/" << intermediate << L"\"," << Endl;
 	os << L"    object_types={'ARMATURE', 'MESH', 'OTHER'}," << Endl;

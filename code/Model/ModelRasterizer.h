@@ -67,8 +67,9 @@ public:
 	/*! Rasterize model through an explicit projection; target images are not cleared.
 	 *
 	 * \param outNormalImage Optional target, same size as outImage, receiving view space normals encoded as n * 0.5 + 0.5.
+	 * \param outDepthImage Optional target, same size as outImage, receiving projected depth; use a float format.
 	 */
-	bool generate(const Model* model, const Matrix44& modelView, const Matrix44& projection, const Options& options, drawing::Image* outImage, drawing::Image* outNormalImage = nullptr) const;
+	bool generate(const Model* model, const Matrix44& modelView, const Matrix44& projection, const Options& options, drawing::Image* outImage, drawing::Image* outNormalImage = nullptr, drawing::Image* outDepthImage = nullptr) const;
 };
 
 }

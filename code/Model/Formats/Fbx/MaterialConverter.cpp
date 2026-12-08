@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022-2025 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -296,6 +296,11 @@ bool convertMaterials(Model& outModel, SmallMap< int32_t, int32_t >& outMaterial
 			{
 				if (prop.value_real > 0.5f)
 					mm.setDoubleSided(true);
+			}
+			else if (compareIgnoreCase(name, L"Traktor_AlphaTest") == 0)
+			{
+				if (prop.value_real > 0.5f)
+					mm.setBlendOperator(Material::BoAlphaTest);
 			}
 		}
 

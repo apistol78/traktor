@@ -46,12 +46,14 @@ bool ModelRasterizer::generate(const Model* model, const Matrix44& modelView, dr
 	return generate(model, modelView, perspectiveLh(deg2rad(70.0f), r, 0.1f, 100.0f), Options(), outImage);
 }
 
-bool ModelRasterizer::generate(const Model* model, const Matrix44& modelView, const Matrix44& projection, const Options& options, drawing::Image* outImage, drawing::Image* outNormalImage) const
+bool ModelRasterizer::generate(const Model* model, const Matrix44& modelView, const Matrix44& projection, const Options& options, drawing::Image* outImage, drawing::Image* outNormalImage, drawing::Image* outDepthImage) const
 {
 	const int32_t width = outImage->getWidth();
 	const int32_t height = outImage->getHeight();
 
 	if (outNormalImage != nullptr && (outNormalImage->getWidth() != width || outNormalImage->getHeight() != height))
+		return false;
+	if (outDepthImage != nullptr && (outDepthImage->getWidth() != width || outDepthImage->getHeight() != height))
 		return false;
 	const float hw = (float)(width / 2.0f);
 	const float hh = (float)(height / 2.0f);
@@ -181,6 +183,9 @@ bool ModelRasterizer::generate(const Model* model, const Matrix44& modelView, co
 					nd.setAlpha(options.writeAlpha ? sourceAlpha : 1.0_simd);
 					outNormalImage->setPixelUnsafe(x, y, nd);
 				}
+
+				if (outDepthImage != nullptr)
+					outDepthImage->setPixelUnsafe(x, y, Color4f(p.z(), p.z(), p.z(), 1.0f));
 
 				zbuffer[offset] = p.z();
 			});

@@ -151,9 +151,12 @@ void EntityStreamingOperator::addDependencies(
 	editor::IPipelineDepends* pipelineDepends,
 	const ISerializable* operatorData) const
 {
-	// Shader of generated billboards.
+	// Shader and texture pipeline of generated billboards.
 	if (!m_targetEditor)
+	{
 		pipelineDepends->addDependency(c_billboardShader, editor::PdfBuild | editor::PdfResource);
+		pipelineDepends->addDependency< world::BillboardTextureAsset >();
+	}
 }
 
 bool EntityStreamingOperator::transform(

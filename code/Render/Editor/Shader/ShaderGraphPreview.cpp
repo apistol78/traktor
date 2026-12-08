@@ -15,6 +15,7 @@
 #include "Core/Thread/Acquire.h"
 #include "Database/Database.h"
 #include "Drawing/Filters/BrightnessContrastFilter.h"
+#include "Drawing/Filters/SaturationFilter.h"
 #include "Drawing/Filters/ScaleFilter.h"
 #include "Drawing/Image.h"
 #include "Editor/IEditor.h"
@@ -117,6 +118,12 @@ Ref< const drawing::Image > ShaderGraphPreview::generateUncached(const ShaderGra
 				{
 					const drawing::ScaleFilter scaleFilter(width, height, drawing::ScaleFilter::MnAverage, drawing::ScaleFilter::MgLinear);
 					image->apply(&scaleFilter);
+
+					if (abs(textureAsset->m_output.m_saturation - 1.0f) > FUZZY_EPSILON)
+					{
+						const drawing::SaturationFilter saturationFilter(textureAsset->m_output.m_saturation);
+						image->apply(&saturationFilter);
+					}
 
 					if (abs(textureAsset->m_output.m_brightness) > FUZZY_EPSILON || abs(textureAsset->m_output.m_contrast - 1.0f) > FUZZY_EPSILON)
 					{

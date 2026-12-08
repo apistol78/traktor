@@ -18,7 +18,9 @@
 #include "Core/Reflection/RfpMemberType.h"
 #include "Core/Serialization/DeepClone.h"
 #include "Core/Settings/PropertyString.h"
+#include "Drawing/Filters/BrightnessContrastFilter.h"
 #include "Drawing/Filters/GammaFilter.h"
+#include "Drawing/Filters/SaturationFilter.h"
 #include "Drawing/Image.h"
 #include "Drawing/PixelFormat.h"
 #include "Editor/IPipelineBuilder.h"
@@ -54,10 +56,26 @@ const float c_minCameraDistance = 2.0f;
 /*! Discard fragments below this alpha, cut out alpha mapped foliage. */
 const float c_alphaThreshold = 0.75f;
 
+/*! Sky directions occlusion is sampled from. */
+const int32_t c_occlusionDirections = 64;
+
+/*! Resolution of each occlusion depth map. */
+const int32_t c_occlusionSize = 256;
+
+/*! Occlusion depth bias, in occlusion map texels. */
+const float c_occlusionBias = 2.0f;
+
 struct SourceModel
 {
 	Ref< const model::Model > model;
 	Transform transform;
+};
+
+struct OcclusionMap
+{
+	Vector4 direction;
+	Matrix44 modelViewProjection;
+	Ref< drawing::Image > depth;
 };
 
 /*! Load images of materials which only reference their texture by guid; the rasterizer need the pixels. */
@@ -88,6 +106,18 @@ void resolveMaterialImages(editor::IPipelineCommon* pipelineCommon, const std::w
 			{
 				image = drawing::Image::load(file, textureAsset->getFileName().getExtension());
 				file->close();
+
+				if (image != nullptr && std::abs(textureAsset->m_output.m_saturation - 1.0f) > FUZZY_EPSILON)
+				{
+					const drawing::SaturationFilter saturationFilter(textureAsset->m_output.m_saturation);
+					image->apply(&saturationFilter);
+				}
+
+				if (image != nullptr && (std::abs(textureAsset->m_output.m_brightness) > FUZZY_EPSILON || std::abs(textureAsset->m_output.m_contrast - 1.0f) > FUZZY_EPSILON))
+				{
+					const drawing::BrightnessContrastFilter brightnessContrastFilter(textureAsset->m_output.m_brightness, textureAsset->m_output.m_contrast);
+					image->apply(&brightnessContrastFilter);
+				}
 
 				// Rasterizer expect gamma color space.
 				if (image != nullptr && textureAsset->m_output.m_assumeLinearGamma)
@@ -120,9 +150,98 @@ Ref< model::Model > createEntityModel(editor::IPipelineCommon* pipelineCommon, E
 	return nullptr;
 }
 
+/*! Depth maps of the model as seen from the sky; alpha tested so light pass through gaps in foliage. */
+bool createOcclusionMaps(const model::Model* model, const Vector4& center, float radius, const model::ModelRasterizer::Options& options, AlignedVector< OcclusionMap >& outOcclusionMaps)
+{
+	Ref< drawing::Image > color = new drawing::Image(drawing::PixelFormat::getR8G8B8A8(), c_occlusionSize, c_occlusionSize);
+	const Matrix44 projection = orthoLh(2.0f * radius, 2.0f * radius, 0.0f, 4.0f * radius);
+
+	for (int32_t i = 0; i < c_occlusionDirections; ++i)
+	{
+		// Golden angle spiral on a disc, lifted onto the hemisphere, give cosine distributed directions.
+		const float r = std::sqrt((i + 0.5f) / c_occlusionDirections);
+		const float phi = i * 2.39996323f;
+		const Vector4 direction(r * std::cos(phi), std::sqrt(1.0f - r * r), r * std::sin(phi), 0.0f);
+		const Vector4 up = (direction.y() < 0.9f) ? Vector4(0.0f, 1.0f, 0.0f, 0.0f) : Vector4(1.0f, 0.0f, 0.0f, 0.0f);
+		const Matrix44 modelView = lookAt(center + direction * Scalar(2.0f * radius), center, up);
+
+		Ref< drawing::Image > depth = new drawing::Image(drawing::PixelFormat::getR32F(), c_occlusionSize, c_occlusionSize);
+		depth->clear(Color4f(1.0f, 1.0f, 1.0f, 1.0f));
+
+		if (!model::ModelRasterizer().generate(model, modelView, projection, options, color, nullptr, depth))
+			return false;
+
+		outOcclusionMaps.push_back({ direction, projection * modelView, depth });
+	}
+
+	return true;
 }
 
-T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.world.BillboardTexturePipeline", 3, BillboardTexturePipeline, editor::DefaultPipeline)
+/*! Scale albedo by the part of the sky, as seen along the texel normal, which isn't hidden behind the model itself. */
+void applyOcclusion(const AlignedVector< OcclusionMap >& occlusionMaps, const Matrix44& modelView, const Matrix44& projection, const drawing::Image* normalTile, const drawing::Image* depthTile, drawing::Image* albedoTile)
+{
+	const int32_t tileSize = albedoTile->getWidth();
+	const float halfSize = tileSize / 2.0f;
+	const float bias = c_occlusionBias / (2.0f * c_occlusionSize);
+	const Matrix44 invModelViewProjection = (projection * modelView).inverse();
+	const float* depth = static_cast< const float* >(depthTile->getData());
+
+	AlignedVector< Vector4 > viewDirections;
+	for (const auto& occlusionMap : occlusionMaps)
+		viewDirections.push_back((modelView * occlusionMap.direction).normalized());
+
+	for (int32_t y = 0; y < tileSize; ++y)
+	{
+		for (int32_t x = 0; x < tileSize; ++x)
+		{
+			const float z = depth[x + y * tileSize];
+			if (z >= 1.0f)
+				continue;
+
+			const Vector4 position = invModelViewProjection * Vector4((x + 0.5f) / halfSize - 1.0f, 1.0f - (y + 0.5f) / halfSize, z, 1.0f);
+
+			Color4f encodedNormal;
+			normalTile->getPixelUnsafe(x, y, encodedNormal);
+			const Vector4 normal = (static_cast< const Vector4& >(encodedNormal) * 2.0_simd - 1.0_simd).xyz0().normalized();
+
+			// Weighted by facing, as lighting already account for surfaces turned away from the light.
+			Scalar lit = 0.0_simd;
+			Scalar total = 0.0_simd;
+			for (size_t i = 0; i < occlusionMaps.size(); ++i)
+			{
+				const Scalar weight = dot3(normal, viewDirections[i]);
+				if (weight <= 0.0_simd)
+					continue;
+
+				const OcclusionMap& occlusionMap = occlusionMaps[i];
+				const Vector4 p = occlusionMap.modelViewProjection * position;
+				const int32_t ox = std::clamp((int32_t)((p.x() * 0.5f + 0.5f) * c_occlusionSize), 0, c_occlusionSize - 1);
+				const int32_t oy = std::clamp((int32_t)((0.5f - p.y() * 0.5f) * c_occlusionSize), 0, c_occlusionSize - 1);
+				const float occluderDepth = static_cast< const float* >(occlusionMap.depth->getData())[ox + oy * c_occlusionSize];
+
+				if ((float)p.z() - bias <= occluderDepth)
+					lit += weight;
+				total += weight;
+			}
+			if (total <= FUZZY_EPSILON)
+				continue;
+
+			// Albedo is gamma encoded; scaled so visibility apply in linear space.
+			const Scalar visibility(std::pow((float)(lit / total), 1.0f / 2.2f));
+
+			Color4f albedo;
+			albedoTile->getPixelUnsafe(x, y, albedo);
+
+			Color4f occluded = albedo * visibility;
+			occluded.setAlpha(albedo.getAlpha());
+			albedoTile->setPixelUnsafe(x, y, occluded);
+		}
+	}
+}
+
+}
+
+T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.world.BillboardTexturePipeline", 6, BillboardTexturePipeline, editor::DefaultPipeline)
 
 bool BillboardTexturePipeline::create(const editor::IPipelineSettings* settings, db::Database* database)
 {
@@ -300,6 +419,7 @@ bool BillboardTexturePipeline::buildOutput(
 
 	Ref< drawing::Image > albedoTile = new drawing::Image(drawing::PixelFormat::getR8G8B8A8(), tileSize, tileSize);
 	Ref< drawing::Image > normalTile = new drawing::Image(drawing::PixelFormat::getR8G8B8A8(), tileSize, tileSize);
+	Ref< drawing::Image > depthTile = new drawing::Image(drawing::PixelFormat::getR32F(), tileSize, tileSize);
 
 	// Bake what the entity is, not how it happen to be lit; billboard shader light from baked normals.
 	model::ModelRasterizer::Options options;
@@ -307,6 +427,14 @@ bool BillboardTexturePipeline::buildOutput(
 	options.writeAlpha = true;
 	options.twoSided = true;
 	options.unlit = true;
+
+	// Self occlusion is baked into albedo; a flat billboard cannot shadow itself.
+	AlignedVector< OcclusionMap > occlusionMaps;
+	if (!normals && !createOcclusionMaps(mergedModel, center, (float)radius, options, occlusionMaps))
+	{
+		log::error << L"Billboard texture pipeline failed; unable to rasterize occlusion of entity \"" << rootEntityData->getName() << L"\"." << Endl;
+		return false;
+	}
 
 	for (int32_t ey = 0; ey < elevations; ++ey)
 	{
@@ -325,12 +453,16 @@ bool BillboardTexturePipeline::buildOutput(
 
 			albedoTile->clear(Color4f(0.0f, 0.0f, 0.0f, 0.0f));
 			normalTile->clear(c_clearNormal);
+			depthTile->clear(Color4f(1.0f, 1.0f, 1.0f, 1.0f));
 
-			if (!model::ModelRasterizer().generate(mergedModel, modelView, projection, options, albedoTile, normalTile))
+			if (!model::ModelRasterizer().generate(mergedModel, modelView, projection, options, albedoTile, normalTile, depthTile))
 			{
 				log::error << L"Billboard texture pipeline failed; unable to rasterize entity \"" << rootEntityData->getName() << L"\"." << Endl;
 				return false;
 			}
+
+			if (!normals)
+				applyOcclusion(occlusionMaps, modelView, projection, normalTile, depthTile, albedoTile);
 
 			atlas->copy(normals ? normalTile : albedoTile, ex * tileSize, ey * tileSize, 0, 0, tileSize, tileSize);
 		}
