@@ -164,6 +164,15 @@ private:
 		boundingBoxCache_t& inoutCache,
 		int32_t depth
 	) const;
+
+	/*! Ground contact bounding box of geometry rotated around entity origin, with slab measured along world up.
+	 * Measured from model positions since rotated bounds are loose.
+	 */
+	Aabb3 calculateRotatedContactBoundingBox(
+		const AlignedVector< GeometryPlacement >& placements,
+		const Quaternion& rotation,
+		float contactRatio
+	) const;
 };
 
 }

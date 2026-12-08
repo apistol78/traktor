@@ -45,14 +45,21 @@ public:
 		Highest	 //!< Highest terrain below the footprint; no part of the entity penetrates the terrain.
 	};
 
+	/*! How entity orientation is resolved. */
+	enum class Orientation
+	{
+		None,				//!< Keep entity orientation.
+		Align,				//!< Align to terrain surface normal.
+		AlignRandomHeading, //!< Align to terrain surface normal with random heading.
+		RandomHeading,		//!< Keep entity orientation with random heading.
+		Random				//!< Fully random orientation; lowest point of entity rests on terrain.
+	};
+
 	/*! Name of the layers whose entities are aligned. */
 	const AlignedVector< std::wstring >& getLayers() const { return m_layers; }
 
-	/*! Whether entity orientation is aligned to the terrain surface normal. */
-	bool getAlignOrientation() const { return m_alignOrientation; }
-
-	/*! Apply random local heading angle to entity. */
-	bool getRandomHeadingAngle() const { return m_randomHeadingAngle; }
+	/*! How entity orientation is resolved. */
+	Orientation getOrientation() const { return m_orientation; }
 
 	/*! Blend of the surface normal toward straight up; 0 = follow normal, 1 = upright. */
 	float getUpness() const { return m_upness; }
@@ -76,8 +83,7 @@ public:
 
 private:
 	AlignedVector< std::wstring > m_layers;
-	bool m_alignOrientation = false;
-	bool m_randomHeadingAngle = false;
+	Orientation m_orientation = Orientation::None;
 	float m_upness = 1.0f;
 	float m_offset = 0.0f;
 	GroundFit m_groundFit = GroundFit::Lowest;
