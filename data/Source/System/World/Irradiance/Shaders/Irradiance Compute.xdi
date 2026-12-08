@@ -282,8 +282,8 @@ if (pt.x < sz.x && pt.y < sz.y)
 				// outside [0, 1] and LambertianDirection takes its square root.
 				vec2 r = Hammersley(uint(frame * N + i + stratumOffset + I * (K / Ndisclose)) % uint(K), uint(K));
 				r.y = fract(r.y + azimuthOffset);
-				const vec3 rayOrigin = $Origin.xyz;
 				const vec3 rayDir = LambertianDirection($Direction.xyz, r);
+				const vec3 rayOrigin = $Origin.xyz + rayDir * 0.05f;
 				const float phi = 0.5f;
 		
 				HWRT_Material m;
@@ -291,6 +291,10 @@ if (pt.x < sz.x && pt.y < sz.y)
 		
 				if (HWRT_Trace($AS, rayOrigin, rayDir, Far, m, t))
 				{
+					// Back face hit; ray started inside geometry so it carries no light.
+					if (dot(m.normal, rayDir) >= 0.0f)
+						continue;
+
 					const vec3 hit = rayOrigin + rayDir * t;
 					const float attenuate = IndirectRangeFallOff(t);
 
@@ -329,7 +333,10 @@ if (pt.x < sz.x && pt.y < sz.y)
 						r.y = fract(r.y + azimuthOffset2);
 						const vec3 secondRayDir = LambertianDirection(m.normal.xyz, r);
 		
-						if (HWRT_Trace($AS, hit, secondRayDir, FarSecond, m2, t2))
+						if (
+							HWRT_Trace($AS, hit, secondRayDir, FarSecond, m2, t2) &&
+							dot(m2.normal, secondRayDir) < 0.0f
+						)
 						{
 							const vec3 hit2 = hit + secondRayDir * t2;
 							const float attenuate2 = IndirectRangeFallOff(t2);
