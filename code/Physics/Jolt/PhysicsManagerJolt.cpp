@@ -64,6 +64,7 @@
 #include <Jolt/Physics/Body/Body.h>
 #include <Jolt/Physics/Body/BodyActivationListener.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Body/BodyFilter.h>
 #include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/CollideShape.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
@@ -271,17 +272,40 @@ public:
 
 // GroupID holds the merged collision-group bits, SubGroupID the mask bits; two
 // bodies collide only if each appears in the other's mask.
+//
+// A body with a cluster id gets a filter of its own carrying that id, so bodies of
+// the same cluster (e.g. the limbs of one rag doll) are rejected here, in the broad
+// phase pair test, before any narrow phase; rejecting them in OnContactValidate
+// instead costs a full GJK/EPA penetration test per overlapping pair and step.
+// Every body of this physics system is created with a GroupFilterImpl.
 class GroupFilterImpl : public JPH::GroupFilter
 {
 public:
+	explicit GroupFilterImpl(uint32_t clusterId = ~0U)
+		: m_clusterId(clusterId)
+	{
+	}
+
 	virtual bool CanCollide(const JPH::CollisionGroup& group1, const JPH::CollisionGroup& group2) const override
 	{
+		if (m_clusterId != ~0U)
+		{
+			const GroupFilterImpl* other = static_cast< const GroupFilterImpl* >(group2.GetGroupFilter());
+			if (other != nullptr && other->m_clusterId == m_clusterId)
+				return false;
+		}
+
 		const uint32_t g1 = group1.GetGroupID();
 		const uint32_t m1 = group1.GetSubGroupID();
 		const uint32_t g2 = group2.GetGroupID();
 		const uint32_t m2 = group2.GetSubGroupID();
 		return (g1 & m2) != 0 && (g2 & m1) != 0;
 	}
+
+	uint32_t getClusterId() const { return m_clusterId; }
+
+private:
+	uint32_t m_clusterId;
 };
 
 class ContactListenerImpl : public JPH::ContactListener
@@ -298,7 +322,9 @@ public:
 		const BodyJolt* b2 = (const BodyJolt*)body2.GetUserData();
 		if (b1 && b2)
 		{
-			// Cluster id: bodies in the same valid cluster never collide.
+			// Cluster id: bodies in the same valid cluster never collide. Normally already
+			// rejected by GroupFilterImpl; this catches a cluster id assigned while the
+			// body was enabled, which only reaches the filter on the next enable.
 			const uint32_t c1 = b1->getClusterId();
 			if (c1 != ~0U && c1 == b2->getClusterId())
 				return JPH::ValidateResult::RejectAllContactsForThisBodyPair;
@@ -523,6 +549,39 @@ bool passesQueryTypes(const BodyJolt* body, uint32_t queryTypes)
 		return false;
 	return true;
 }
+
+/*! Applies a query's ignore body, filter and types before the narrow phase.
+ *
+ * The collectors check the same conditions again, but only after the shape test
+ * has been done, and a rejected body's shape test can be costly: a character
+ * sweep starts inside its own body, and with mReturnDeepestPoint Jolt runs EPA
+ * to measure that overlap only for the collector to discard the hit.
+ */
+class QueryBodyFilter final : public JPH::BodyFilter
+{
+public:
+	QueryBodyFilter(const BodyJolt* ignoreBody, const QueryFilter& queryFilter, uint32_t queryTypes = PhysicsManager::QtAll)
+		: m_ignoreBody(ignoreBody)
+		, m_queryFilter(queryFilter)
+		, m_queryTypes(queryTypes)
+	{
+	}
+
+	virtual bool ShouldCollideLocked(const JPH::Body& body) const override
+	{
+		const BodyJolt* unwrappedBody = (const BodyJolt*)body.GetUserData();
+		return
+			unwrappedBody != nullptr &&
+			unwrappedBody != m_ignoreBody &&
+			passesQueryFilter(unwrappedBody, m_queryFilter) &&
+			passesQueryTypes(unwrappedBody, m_queryTypes);
+	}
+
+private:
+	const BodyJolt* m_ignoreBody;
+	const QueryFilter& m_queryFilter;
+	uint32_t m_queryTypes;
+};
 
 class RayCollector : public JPH::CastRayCollector
 {
@@ -1340,7 +1399,8 @@ bool PhysicsManagerJolt::querySweep(
 	settings.mReturnDeepestPoint = true;
 
 	SweepCollector collector(this, shapeCast, queryFilter, outResult);
-	m_physicsSystem->GetNarrowPhaseQuery().CastShape(shapeCast, settings, JPH::Vec3::sZero(), collector);
+	const QueryBodyFilter bodyFilter(nullptr, queryFilter);
+	m_physicsSystem->GetNarrowPhaseQuery().CastShape(shapeCast, settings, JPH::Vec3::sZero(), collector, {}, {}, bodyFilter);
 
 	if (!collector.AnyHit())
 		return false;
@@ -1374,7 +1434,8 @@ bool PhysicsManagerJolt::querySweep(
 	settings.mReturnDeepestPoint = true;
 
 	SweepCollector collector(this, shapeCast, queryFilter, outResult, bj);
-	m_physicsSystem->GetNarrowPhaseQuery().CastShape(shapeCast, settings, JPH::Vec3::sZero(), collector);
+	const QueryBodyFilter bodyFilter(bj, queryFilter);
+	m_physicsSystem->GetNarrowPhaseQuery().CastShape(shapeCast, settings, JPH::Vec3::sZero(), collector, {}, {}, bodyFilter);
 
 	if (!collector.AnyHit())
 		return false;
@@ -1407,7 +1468,8 @@ void PhysicsManagerJolt::querySweep(
 	settings.mReturnDeepestPoint = true;
 
 	SweepMultiCollector collector(this, shapeCast, queryFilter, outResult);
-	m_physicsSystem->GetNarrowPhaseQuery().CastShape(shapeCast, settings, JPH::Vec3::sZero(), collector);
+	const QueryBodyFilter bodyFilter(nullptr, queryFilter);
+	m_physicsSystem->GetNarrowPhaseQuery().CastShape(shapeCast, settings, JPH::Vec3::sZero(), collector, {}, {}, bodyFilter);
 
 	for (auto& result : outResult)
 		result.distance = dot3(result.position - at, direction);
@@ -1433,6 +1495,7 @@ void PhysicsManagerJolt::queryContacts(
 	settings.mCollectFacesMode = JPH::ECollectFacesMode::NoFaces;
 
 	ContactCollector collector(this, bj, queryFilter, outResult);
+	const QueryBodyFilter bodyFilter(bj, queryFilter);
 
 	// Remove internal edges so shapes don't catch on edges between coplanar triangles.
 	m_physicsSystem->GetNarrowPhaseQuery().CollideShapeWithInternalEdgeRemoval(
@@ -1441,7 +1504,10 @@ void PhysicsManagerJolt::queryContacts(
 		JPH::RMat44::sRotationTranslation(convertToJolt(transform.rotation()), convertToJolt(transform.translation())),
 		settings,
 		JPH::Vec3::sZero(),
-		collector);
+		collector,
+		{},
+		{},
+		bodyFilter);
 }
 
 void PhysicsManagerJolt::queryTriangles(const Vector4& center, float radius, AlignedVector< TriangleResult >& outTriangles) const
@@ -1658,12 +1724,29 @@ void PhysicsManagerJolt::destroyBody(BodyJolt* body)
 
 void PhysicsManagerJolt::insertBody(BodyJolt* body, bool activate)
 {
+	// May be called from concurrent entity updates (a rag doll enabling its limbs);
+	// AddBody locks internally. Only a burst of thousands of inserts within one
+	// update reaches the optimize, which must not run concurrently with queries.
 	if (++m_insertedBodies > c_maxInsertedBodiesBeforeOptimize)
 	{
 		m_physicsSystem->OptimizeBroadPhase();
 		m_insertedBodies = 0;
 	}
-	m_physicsSystem->GetBodyInterface().AddBody(body->getJBody()->GetID(), activate ? JPH::EActivation::Activate : JPH::EActivation::DontActivate);
+
+	// Carry the body's cluster id into its collision group, so same-cluster pairs are
+	// rejected before narrow phase. The body isn't in the system yet, so it's safe to
+	// modify directly.
+	JPH::Body* jbody = body->getJBody();
+	const JPH::CollisionGroup& collisionGroup = jbody->GetCollisionGroup();
+	const GroupFilterImpl* filter = static_cast< const GroupFilterImpl* >(collisionGroup.GetGroupFilter());
+	const uint32_t clusterId = body->getClusterId();
+	if (filter != nullptr && filter->getClusterId() != clusterId)
+	{
+		JPH::GroupFilter* clusterFilter = (clusterId != ~0U) ? new GroupFilterImpl(clusterId) : m_groupFilter;
+		jbody->SetCollisionGroup(JPH::CollisionGroup(clusterFilter, collisionGroup.GetGroupID(), collisionGroup.GetSubGroupID()));
+	}
+
+	m_physicsSystem->GetBodyInterface().AddBody(jbody->GetID(), activate ? JPH::EActivation::Activate : JPH::EActivation::DontActivate);
 }
 
 void PhysicsManagerJolt::destroyConstraint(Joint* joint, JPH::Constraint* constraint)
@@ -1677,6 +1760,7 @@ void PhysicsManagerJolt::destroyConstraint(Joint* joint, JPH::Constraint* constr
 void PhysicsManagerJolt::insertConstraint(JPH::Constraint* constraint)
 {
 	// Add once, both bodies of a joint insert its constraint.
+	T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_activeConstraintsLock);
 	if (m_activeConstraints.insert(constraint))
 		m_physicsSystem->AddConstraint(constraint);
 }
@@ -1684,6 +1768,7 @@ void PhysicsManagerJolt::insertConstraint(JPH::Constraint* constraint)
 void PhysicsManagerJolt::removeConstraint(JPH::Constraint* constraint)
 {
 	// Remove once, only constraints which are still added.
+	T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_activeConstraintsLock);
 	auto it = m_activeConstraints.find(constraint);
 	if (it == m_activeConstraints.end())
 		return;

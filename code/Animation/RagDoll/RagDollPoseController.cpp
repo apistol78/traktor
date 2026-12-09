@@ -19,6 +19,36 @@
 
 namespace traktor::animation
 {
+namespace
+{
+
+// Limbs are created disabled, so a character whose animation graph merely has a rag
+// doll state doesn't simulate a hidden rag doll all its life; they're put into the
+// physics world when the rag doll is first used, i.e. its state is entered (reset)
+// or it's evaluated directly as the skeleton's pose controller.
+void enableLimbs(const RefArray< physics::Body >& limbs)
+{
+	for (auto limb : limbs)
+	{
+		if (limb && !limb->isEnable())
+			limb->setEnable(true);
+	}
+}
+
+// Before first use the limbs aren't in the physics world; an impulse then must be
+// dropped since the backend would activate a body outside of the world. Not a loss,
+// reset() starts the rag doll from rest anyway.
+bool limbsEnabled(const RefArray< physics::Body >& limbs)
+{
+	for (auto limb : limbs)
+	{
+		if (limb && !limb->isEnable())
+			return false;
+	}
+	return true;
+}
+
+}
 
 T_IMPLEMENT_RTTI_CLASS(L"traktor.animation.RagDollPoseController", RagDollPoseController, IPoseController)
 
@@ -87,6 +117,8 @@ void RagDollPoseController::reset(
 {
 	m_worldTransform = worldTransform;
 
+	enableLimbs(m_limbs);
+
 	// Place each limb so that, when evaluated, it reproduces the given pose; i.e. invert
 	// evaluate()'s "jointObject = worldInv * limbWorld * limbToJoint". Also clear motion so
 	// the rag doll starts from rest in the target pose.
@@ -123,6 +155,8 @@ bool RagDollPoseController::evaluate(
 	AlignedVector< Transform >& outPoseTransforms
 )
 {
+	enableLimbs(m_limbs);
+
 	Transform entityTransform = worldTransform;
 	if (m_driveBinding.limb >= 0)
 	{
@@ -211,6 +245,9 @@ void RagDollPoseController::getPoseControllersOf(const TypeInfo& type, bool acti
 
 void RagDollPoseController::addImpulse(const Vector4& impulse)
 {
+	if (!limbsEnabled(m_limbs))
+		return;
+
 	// Total mass of the dynamic limbs (inverse mass of 0 => static/kinematic; skipped).
 	Scalar totalMass = 0.0_simd;
 	for (auto limb : m_limbs)
@@ -243,6 +280,9 @@ void RagDollPoseController::addImpulse(const Vector4& impulse)
 
 void RagDollPoseController::addImpulseAt(const Vector4& at, const Vector4& impulse)
 {
+	if (!limbsEnabled(m_limbs))
+		return;
+
 	// Apply the impulse at a world-space point to the nearest limb, so it gains both
 	// linear and angular velocity (a localized hit); the joints then drag the rest of
 	// the rag doll along. Contrast with addImpulse, which shoves the whole body

@@ -15,6 +15,8 @@
 #include "Physics/Jolt/Types.h"
 #include "Resource/Proxy.h"
 
+#include <atomic>
+
 // import/export mechanism.
 #undef T_DLLCLASS
 #if defined(T_PHYSICS_JOLT_EXPORT)
@@ -168,9 +170,10 @@ private:
 	mutable Semaphore m_bodiesLock;
 	RefArray< Joint > m_joints;
 	SmallSet< JPH::Constraint* > m_activeConstraints;
+	Semaphore m_activeConstraintsLock;
 	float m_timeScale = 1.0f;
 	int32_t m_collisionSteps = 1;
-	uint32_t m_insertedBodies = 0;
+	std::atomic< uint32_t > m_insertedBodies = 0;
 	mutable uint32_t m_queryCount = 0;
 	mutable uint32_t m_queryCountLast = 0;
 

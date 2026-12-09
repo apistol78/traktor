@@ -26,12 +26,14 @@
 #include "Resource/Member.h"
 #include "Resource/Proxy.h"
 
+#include <atomic>
+
 namespace traktor::animation
 {
 namespace
 {
 
-uint32_t s_clusterId = 10000;
+std::atomic< uint32_t > s_clusterId = 10000;
 
 }
 
@@ -64,7 +66,8 @@ Ref< IPoseController > RagDollPoseControllerData::createInstance(
 
 	// Create a dynamic body for each rag doll limb.
 	// Collision group and mask are left at whatever the limb's shape defines
-	// (defaulted for now).
+	// (defaulted for now). Bodies are left disabled; the controller enables them
+	// when the rag doll is first used.
 	RefArray< physics::Body > limbBodies;
 	RefArray< const physics::ShapeDesc > limbShapes;
 	limbBodies.resize(limbs.size());
@@ -81,7 +84,6 @@ Ref< IPoseController > RagDollPoseControllerData::createInstance(
 
 		body->setTransform(worldTransform * limb.transform);
 		body->setClusterId(clusterId);
-		body->setEnable(true);
 
 		limbBodies[i] = body;
 		limbShapes[i] = limb.body->getShape();
