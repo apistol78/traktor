@@ -10,8 +10,8 @@
 
 #include "Core/Misc/ObjectStore.h"
 #include "Core/Serialization/DeepClone.h"
-#include "Render/IRenderSystem.h"
 #include "Render/Image2/ImageGraph.h"
+#include "Render/IRenderSystem.h"
 #include "Render/ITexture.h"
 #include "Render/Shader.h"
 #include "Resource/IResourceManager.h"
@@ -146,7 +146,22 @@ Ref< Entity > WorldEntityFactory::createEntity(const IEntityBuilder* builder, co
 
 		// Override component data.
 		for (auto componentData : entityData.getComponents())
+		{
+			// Groups are merged and not replaced if group also exist in resolved entity.
+			if (const world::GroupComponentData* externalGroupComponentData = dynamic_type_cast< const world::GroupComponentData* >(componentData))
+			{
+				world::GroupComponentData* resolvedGroupComponentData = mutableEntityData->getComponent< world::GroupComponentData >();
+				if (resolvedGroupComponentData)
+				{
+					for (auto externalEntityData : externalGroupComponentData->getEntityData())
+						resolvedGroupComponentData->addEntityData(externalEntityData);
+					continue;
+				}
+			}
+
+			// Not group or other kind of component; replace in resolved if already existing.
 			mutableEntityData->setComponent(componentData);
+		}
 
 		return builder->create(mutableEntityData);
 	}

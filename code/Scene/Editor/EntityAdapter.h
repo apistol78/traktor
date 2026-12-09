@@ -152,8 +152,6 @@ public:
 
 	bool isExternal() const;
 
-	bool isChildOfExternal() const;
-
 	bool getExternalGuid(Guid& outGuid) const;
 
 	//@}

@@ -263,7 +263,7 @@ bool TerrainEditModifier::activate()
 	if (m_context->findAdaptersOfType(
 			type_of< TerrainComponent >(),
 			entityAdapters,
-			scene::SceneEditorContext::GfDefault | scene::SceneEditorContext::GfNoExternalChild) != 1)
+			scene::SceneEditorContext::GfDefault) != 1)
 	{
 		// Must exist only one terrain in scene.
 		return false;
@@ -871,7 +871,7 @@ void TerrainEditModifier::flattenUnderSpline()
 	m_context->findAdaptersOfType(
 		type_of< shape::SplineComponent >(),
 		entityAdapters,
-		scene::SceneEditorContext::GfDefault | scene::SceneEditorContext::GfSelectedOnly | scene::SceneEditorContext::GfNoExternalChild);
+		scene::SceneEditorContext::GfDefault | scene::SceneEditorContext::GfSelectedOnly);
 
 	FlattenBrush flattenBrush(m_data);
 	m_brush = &flattenBrush;

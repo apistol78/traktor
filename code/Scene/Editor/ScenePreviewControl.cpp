@@ -510,7 +510,7 @@ void ScenePreviewControl::eventRedraw(RedrawEvent* event)
 					.alternateTime = scaledTime,
 					.deltaTime = scaledDeltaTime });
 
-			// Zero step only maintains broadphase, which otherwise runs out of nodes as bodies are added and removed.
+			// Zero step only maintains broadphase, keeping queries efficient as bodies are added, moved and removed.
 			m_context->getPhysicsManager()->update(0.0f, false);
 		}
 

@@ -94,7 +94,22 @@ Ref< const world::EntityData > resolveEntity(editor::IPipelineCommon* pipelineCo
 	Ref< world::EntityData > resolvedEntityData = DeepClone(referencedEntityData).create< world::EntityData >();
 	resolvedEntityData->setTransform(externalEntityData->getTransform());
 	for (auto componentData : externalEntityData->getComponents())
+	{
+		// Groups are merged and not replaced if group also exist in resolved entity.
+		if (const world::GroupComponentData* externalGroupComponentData = dynamic_type_cast< const world::GroupComponentData* >(componentData))
+		{
+			world::GroupComponentData* resolvedGroupComponentData = resolvedEntityData->getComponent< world::GroupComponentData >();
+			if (resolvedGroupComponentData)
+			{
+				for (auto externalEntityData : externalGroupComponentData->getEntityData())
+					resolvedGroupComponentData->addEntityData(externalEntityData);
+				continue;
+			}
+		}
+
+		// Not group or other kind of component; replace in resolved if already existing.
 		resolvedEntityData->setComponent(componentData);
+	}
 
 	return resolvedEntityData;
 }

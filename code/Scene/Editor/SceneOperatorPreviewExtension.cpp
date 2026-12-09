@@ -349,7 +349,13 @@ void SceneOperatorPreviewExtension::updateEntities()
 			current.rotation() != target.rotation()
 		)
 		{
+			// Entity re-enter world at target, thus components anchored in world, such as joints, follow.
+			world::World* world = entity->getWorld();
+			if (world)
+				world->removeEntity(entity);
 			entity->setTransform(target);
+			if (world)
+				world->addEntity(entity);
 			anyChanged = true;
 		}
 	}

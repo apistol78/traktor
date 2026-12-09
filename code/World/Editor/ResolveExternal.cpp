@@ -1,17 +1,19 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022-2024 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
+#include "World/Editor/ResolveExternal.h"
+
 #include "Core/Reflection/Reflection.h"
 #include "Core/Reflection/RfmObject.h"
 #include "Core/Reflection/RfpMemberType.h"
 #include "Core/Serialization/ISerializable.h"
-#include "World/Editor/ResolveExternal.h"
 #include "World/Entity/ExternalEntityData.h"
+#include "World/Entity/GroupComponentData.h"
 
 namespace traktor::world
 {
@@ -20,15 +22,14 @@ Ref< ISerializable > resolveExternal(
 	const std::function< Ref< const ISerializable >(const Guid& objectId) >& getObjectFn,
 	const ISerializable* object,
 	const Guid& seed,
-	AlignedVector< Guid >* outExternalEntities
-)
+	AlignedVector< Guid >* outExternalEntities)
 {
 	Ref< Reflection > reflection = Reflection::create(object);
 	if (!reflection)
 		return nullptr;
 
- 	RefArray< ReflectionMember > objectMembers;
- 	reflection->findMembers(RfpMemberType(type_of< RfmObject >()), objectMembers);
+	RefArray< ReflectionMember > objectMembers;
+	reflection->findMembers(RfpMemberType(type_of< RfmObject >()), objectMembers);
 
 	for (auto member : objectMembers)
 	{
@@ -54,7 +55,22 @@ Ref< ISerializable > resolveExternal(
 			resolvedEntityData->setTransform(externalEntityDataRef->getTransform());
 
 			for (auto componentData : externalEntityDataRef->getComponents())
-				resolvedEntityData->setComponent(componentData);			
+			{
+				// Groups are merged and not replaced if group also exist in resolved entity.
+				if (const world::GroupComponentData* externalGroupComponentData = dynamic_type_cast< const world::GroupComponentData* >(componentData))
+				{
+					world::GroupComponentData* resolvedGroupComponentData = resolvedEntityData->getComponent< world::GroupComponentData >();
+					if (resolvedGroupComponentData)
+					{
+						for (auto externalEntityData : externalGroupComponentData->getEntityData())
+							resolvedGroupComponentData->addEntityData(externalEntityData);
+						continue;
+					}
+				}
+
+				// Not group or other kind of component; replace in resolved if already existing.
+				resolvedEntityData->setComponent(componentData);
+			}
 
 			objectMember->set(resolvedEntityData);
 		}

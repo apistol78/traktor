@@ -1281,9 +1281,7 @@ Ref< ui::GridRow > SceneEditorPage::createInstanceGridRow(EntityAdapter* entityA
 	row->add(entityAdapter->isResident(false) ? m_imageResident : m_imageStreamed); // c_instanceGridResident
 
 	// Recursively add children.
-	if (
-		!entityAdapter->isExternal() &&
-		!entityAdapter->isChildrenPrivate())
+	if (!entityAdapter->isChildrenPrivate())
 	{
 		for (auto child : entityAdapter->getChildren())
 		{
@@ -1515,17 +1513,43 @@ bool SceneEditorPage::resolveExternal()
 	resolvedEntityData->setName(externalAdapter->getName());
 	resolvedEntityData->setTransform(externalAdapter->getTransform0());
 
+	for (auto componentData : externalAdapter->getEntityData()->getComponents())
+	{
+		// Groups are merged and not replaced if group also exist in resolved entity.
+		if (const world::GroupComponentData* externalGroupComponentData = dynamic_type_cast< const world::GroupComponentData* >(componentData))
+		{
+			world::GroupComponentData* resolvedGroupComponentData = resolvedEntityData->getComponent< world::GroupComponentData >();
+			if (resolvedGroupComponentData)
+			{
+				for (auto externalEntityData : externalGroupComponentData->getEntityData())
+					resolvedGroupComponentData->addEntityData(externalEntityData);
+				continue;
+			}
+		}
+
+		// Not group or other kind of component; replace in resolved if already existing.
+		resolvedEntityData->setComponent(componentData);
+	}
+
 	auto parent = externalAdapter->getParent();
 	T_FATAL_ASSERT(parent != nullptr);
 
+	m_context->getDocument()->push();
+
 	Ref< EntityAdapter > resolvedEntityAdapter = new EntityAdapter(m_context);
 	resolvedEntityAdapter->prepare(resolvedEntityData, nullptr);
+
+	// Select resolved entity in place of external.
+	m_context->selectAllEntities(false);
+	m_context->selectEntity(resolvedEntityAdapter);
 
 	parent->addChild(externalAdapter, resolvedEntityAdapter);
 	parent->removeChild(externalAdapter);
 
 	updateScene();
 	createInstanceGrid();
+
+	m_context->raiseSelect(false);
 	return true;
 }
 

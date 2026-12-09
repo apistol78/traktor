@@ -58,7 +58,7 @@ bool isEntityInside(const world::Entity* parent, const world::Entity* entity)
 /*! Find adapter of picked entity, nullptr if adapter isn't pickable.
  *
  * Entities instantiated from an external have no adapters of their own thus
- * the external is picked, as are the parents of private adapters.
+ * the innermost external is picked, as are the parents of private adapters.
  */
 EntityAdapter* findPickedAdapter(SceneEditorContext* context, const world::Entity* entity)
 {
@@ -68,14 +68,11 @@ EntityAdapter* findPickedAdapter(SceneEditorContext* context, const world::Entit
 		for (auto externalAdapter : context->getEntities(SceneEditorContext::GfDescendants | SceneEditorContext::GfExternalOnly))
 		{
 			if (externalAdapter->getEntity() != nullptr && isEntityInside(externalAdapter->getEntity(), entity))
-			{
 				entityAdapter = externalAdapter;
-				break;
-			}
 		}
 	}
 
-	while (entityAdapter != nullptr && (entityAdapter->isPrivate() || entityAdapter->isChildOfExternal()))
+	while (entityAdapter != nullptr && entityAdapter->isPrivate())
 		entityAdapter = entityAdapter->getParent();
 
 	// Must be unlocked, visible and pickable.

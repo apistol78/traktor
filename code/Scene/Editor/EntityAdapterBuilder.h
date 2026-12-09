@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022-2024 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -16,6 +16,7 @@
 namespace traktor::world
 {
 
+class ExternalEntityData;
 class IEntityFactory;
 class World;
 
@@ -62,6 +63,7 @@ private:
 	mutable Ref< EntityAdapter > m_currentAdapter;
 	mutable Ref< EntityAdapter > m_rootAdapter;
 	mutable Ref< const world::EntityData > m_currentEntityData;
+	mutable Ref< const world::ExternalEntityData > m_currentExternalEntityData;
 };
 
 }

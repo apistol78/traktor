@@ -663,11 +663,6 @@ RefArray< EntityAdapter > SceneEditorContext::getEntities(uint32_t flags) const
 			if (flags & GfNoExternal)
 				include &= !entityAdapter->isExternal();
 
-			if (flags & GfExternalChildOnly)
-				include &= entityAdapter->isChildOfExternal();
-			if (flags & GfNoExternalChild)
-				include &= !entityAdapter->isChildOfExternal();
-
 			if (include)
 				entityAdapters.push_back(entityAdapter);
 
@@ -687,7 +682,7 @@ RefArray< EntityAdapter > SceneEditorContext::getEntities(uint32_t flags) const
 
 RefArray< IModifierAnchor > SceneEditorContext::getModifierAnchors() const
 {
-	const RefArray< EntityAdapter > entityAdapters = getEntities(GfDefault | GfSelectedOnly | GfNoExternalChild);
+	const RefArray< EntityAdapter > entityAdapters = getEntities(GfDefault | GfSelectedOnly);
 
 	RefArray< IModifierAnchor > anchors;
 	anchors.reserve(entityAdapters.size());
@@ -733,11 +728,6 @@ uint32_t SceneEditorContext::findAdaptersOfType(const TypeInfo& entityType, RefA
 				if (flags & GfNoExternal)
 					include &= !entityAdapter->isExternal();
 
-				if (flags & GfExternalChildOnly)
-					include &= entityAdapter->isChildOfExternal();
-				if (flags & GfNoExternalChild)
-					include &= !entityAdapter->isChildOfExternal();
-
 				if (include)
 					outEntityAdapters.push_back(entityAdapter);
 			}
@@ -779,12 +769,11 @@ EntityAdapter* SceneEditorContext::queryRay(const Vector4& worldRayOrigin, const
 
 	for (auto entityAdapter : getEntities())
 	{
-		// Must be public, unlocked, visible and no child of external.
+		// Must be public, unlocked and visible.
 		if (
 			entityAdapter->isPrivate() ||
 			entityAdapter->isLocked() ||
-			!entityAdapter->isVisible() ||
-			entityAdapter->isChildOfExternal())
+			!entityAdapter->isVisible())
 			continue;
 
 		IEntityEditor* entityEditor = entityAdapter->getEntityEditor();
@@ -819,12 +808,11 @@ RefArray< EntityAdapter > SceneEditorContext::queryFrustum(const Frustum& worldF
 	RefArray< EntityAdapter > outEntityAdapters;
 	for (auto entityAdapter : getEntities())
 	{
-		// Must be public, unlocked, visible and no child of external.
+		// Must be public, unlocked and visible.
 		if (
 			entityAdapter->isPrivate() ||
 			entityAdapter->isLocked() ||
-			!entityAdapter->isVisible() ||
-			entityAdapter->isChildOfExternal())
+			!entityAdapter->isVisible())
 			continue;
 
 		IEntityEditor* entityEditor = entityAdapter->getEntityEditor();

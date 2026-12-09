@@ -109,8 +109,6 @@ public:
 		GfNoSelected = 1 << 2,
 		GfExternalOnly = 1 << 5,
 		GfNoExternal = 1 << 6,
-		GfExternalChildOnly = 1 << 7,
-		GfNoExternalChild = 1 << 8,
 		GfDefault = (GfDescendants)
 	};
 

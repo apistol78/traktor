@@ -219,15 +219,7 @@ Aabb3 EntityAdapter::getBoundingBox() const
 
 bool EntityAdapter::isExternal() const
 {
-	for (const EntityAdapter* entityAdapter = this; entityAdapter; entityAdapter = entityAdapter->m_parent)
-		if (is_a< world::ExternalEntityData >(entityAdapter->getEntityData()))
-			return true;
-	return false;
-}
-
-bool EntityAdapter::isChildOfExternal() const
-{
-	return m_parent ? m_parent->isExternal() : false;
+	return is_a< world::ExternalEntityData >(m_entityData);
 }
 
 bool EntityAdapter::getExternalGuid(Guid& outGuid) const

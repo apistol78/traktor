@@ -6,6 +6,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
+#include <algorithm>
 #include <limits>
 #include "Core/Log/Log.h"
 #include "Core/Misc/Save.h"
@@ -111,11 +112,23 @@ Ref< world::Entity > EntityAdapterBuilder::create(const world::EntityData* entit
 	if (!entityData)
 		return nullptr;
 
-	// Do not create adapters when we're inside an external entity.
-	if (is_a< world::ExternalEntityData >(m_currentEntityData))
+	// Resolved entity of an external; shares adapter with the external.
+	if (auto externalEntityData = dynamic_type_cast< const world::ExternalEntityData* >(m_currentEntityData))
 	{
-		const world::EntityBuilder entityBuilder(m_entityFactory);
-		return m_entityFactory->createEntity(&entityBuilder, *entityData);
+		T_ANONYMOUS_VAR(Save< Ref< const world::EntityData > >)(m_currentEntityData, entityData);
+		T_ANONYMOUS_VAR(Save< Ref< const world::ExternalEntityData > >)(m_currentExternalEntityData, externalEntityData);
+		return m_entityFactory->createEntity(this, *entityData);
+	}
+
+	// Inside resolved entity of an external; only children owned by the external get adapters.
+	if (m_currentExternalEntityData)
+	{
+		const world::GroupComponentData* groupComponentData = m_currentExternalEntityData->getComponent< world::GroupComponentData >();
+		if (!groupComponentData || std::find(groupComponentData->getEntityData().begin(), groupComponentData->getEntityData().end(), entityData) == groupComponentData->getEntityData().end())
+		{
+			const world::EntityBuilder entityBuilder(m_entityFactory);
+			return m_entityFactory->createEntity(&entityBuilder, *entityData);
+		}
 	}
 
 	const uint32_t hash = DeepHash(entityData).get();
@@ -170,6 +183,7 @@ Ref< world::Entity > EntityAdapterBuilder::create(const world::EntityData* entit
 	{
 		T_ANONYMOUS_VAR(Save< Ref< EntityAdapter > >)(m_currentAdapter, entityAdapter);
 		T_ANONYMOUS_VAR(Save< Ref< const world::EntityData > >)(m_currentEntityData, entityData);
+		T_ANONYMOUS_VAR(Save< Ref< const world::ExternalEntityData > >)(m_currentExternalEntityData, nullptr);
 		entity = m_entityFactory->createEntity(this, *entityData);
 	}
 

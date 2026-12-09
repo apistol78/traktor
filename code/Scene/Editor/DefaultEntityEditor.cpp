@@ -48,7 +48,7 @@ bool DefaultEntityEditor::isPickable() const
 	if (entityData->getComponent< world::VolumeComponentData >() != nullptr)
 		return false;
 
-	return !isGroup();
+	return !isGroup() || m_entityAdapter->isExternal();
 }
 
 bool DefaultEntityEditor::isGroup() const
