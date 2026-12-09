@@ -30,6 +30,8 @@ struct IWorldCallback
 
 	virtual void destroyBody(BodyJolt* body) = 0;
 
+	virtual void insertBody(BodyJolt* body, bool activate) = 0;
+
 	virtual void destroyConstraint(Joint* joint, JPH::Constraint* constraint) = 0;
 
 	virtual void insertConstraint(JPH::Constraint* constraint) = 0;

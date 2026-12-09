@@ -46,8 +46,11 @@ void JointComponent::setOwner(world::Entity* owner)
 
 void JointComponent::setWorld(world::World* world)
 {
+	// Joint is anchored where entity enter world, thus recreated when entity re-enter.
 	if (world != nullptr)
 		createJoint();
+	else
+		safeDestroy(m_joint);
 }
 
 void JointComponent::setTransform(const Transform& transform)

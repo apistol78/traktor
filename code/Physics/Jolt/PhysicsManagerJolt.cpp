@@ -95,6 +95,10 @@ namespace traktor::physics
 {
 namespace
 {
+
+// Single inserts allocate broadphase nodes which are only reclaimed by update or optimize.
+const uint32_t c_maxInsertedBodiesBeforeOptimize = 4096;
+
 namespace Layers
 {
 constexpr JPH::ObjectLayer NON_MOVING = 0;
@@ -1168,6 +1172,7 @@ Ref< Joint > PhysicsManagerJolt::createJoint(const JointDesc* desc, const Transf
 void PhysicsManagerJolt::update(float simulationDeltaTime, bool issueCollisionEvents)
 {
 	m_physicsSystem->Update(simulationDeltaTime * m_timeScale, m_collisionSteps, m_tempAllocator.ptr(), m_jobSystem.ptr());
+	m_insertedBodies = 0;
 
 	if (issueCollisionEvents)
 	{
@@ -1649,6 +1654,16 @@ void PhysicsManagerJolt::destroyBody(BodyJolt* body)
 	T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_bodiesLock);
 	const bool removed = m_bodies.remove(body);
 	T_FATAL_ASSERT(removed);
+}
+
+void PhysicsManagerJolt::insertBody(BodyJolt* body, bool activate)
+{
+	if (++m_insertedBodies > c_maxInsertedBodiesBeforeOptimize)
+	{
+		m_physicsSystem->OptimizeBroadPhase();
+		m_insertedBodies = 0;
+	}
+	m_physicsSystem->GetBodyInterface().AddBody(body->getJBody()->GetID(), activate ? JPH::EActivation::Activate : JPH::EActivation::DontActivate);
 }
 
 void PhysicsManagerJolt::destroyConstraint(Joint* joint, JPH::Constraint* constraint)

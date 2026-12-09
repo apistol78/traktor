@@ -170,6 +170,7 @@ private:
 	SmallSet< JPH::Constraint* > m_activeConstraints;
 	float m_timeScale = 1.0f;
 	int32_t m_collisionSteps = 1;
+	uint32_t m_insertedBodies = 0;
 	mutable uint32_t m_queryCount = 0;
 	mutable uint32_t m_queryCountLast = 0;
 
@@ -180,6 +181,8 @@ private:
 	// IWorldCallback
 
 	virtual void destroyBody(BodyJolt* body) override final;
+
+	virtual void insertBody(BodyJolt* body, bool activate) override final;
 
 	virtual void destroyConstraint(Joint* joint, JPH::Constraint* constraint) override final;
 

@@ -183,11 +183,9 @@ void BodyJolt::setEnable(bool enable)
 	if (!m_body || enable == m_enabled)
 		return;
 
-	JPH::BodyInterface& bodyInterface = m_physicsSystem->GetBodyInterface();
 	if (enable)
 	{
-		const bool activate = !m_body->IsStatic() && m_activateOnEnable;
-		bodyInterface.AddBody(m_body->GetID(), activate ? JPH::EActivation::Activate : JPH::EActivation::DontActivate);
+		m_callback->insertBody(this, !m_body->IsStatic() && m_activateOnEnable);
 		for (auto constraint : m_constraints)
 			m_callback->insertConstraint(constraint);
 	}
@@ -196,7 +194,7 @@ void BodyJolt::setEnable(bool enable)
 		m_activateOnEnable = m_body->IsActive();
 		for (auto constraint : m_constraints)
 			m_callback->removeConstraint(constraint);
-		bodyInterface.RemoveBody(m_body->GetID());
+		m_physicsSystem->GetBodyInterface().RemoveBody(m_body->GetID());
 	}
 
 	m_enabled = enable;
