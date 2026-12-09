@@ -51,6 +51,7 @@ struct Corner
 	Vector2 texCoord;
 	float weights[3]; //!< Barycentric weights within the source triangle.
 	float alpha;
+	uint32_t key; //!< Lattice point or lattice edge identifier, shares vertices between micro triangles.
 };
 
 /*! Bilinearly sample the alpha channel of an image with wrap addressing. */
@@ -91,7 +92,7 @@ float sampleAlpha(const drawing::Image* image, const Vector2& uv)
 }
 
 /*! Construct a corner from barycentric weights within a source triangle, sampling coverage. */
-Corner barycentricCorner(const Corner src[3], float w0, float w1, float w2, const drawing::Image* image)
+Corner barycentricCorner(const Corner src[3], float w0, float w1, float w2, const drawing::Image* image, uint32_t key)
 {
 	Corner c;
 	c.position = src[0].position * Scalar(w0) + src[1].position * Scalar(w1) + src[2].position * Scalar(w2);
@@ -104,6 +105,7 @@ Corner barycentricCorner(const Corner src[3], float w0, float w1, float w2, cons
 	c.weights[1] = w1;
 	c.weights[2] = w2;
 	c.alpha = sampleAlpha(image, c.texCoord);
+	c.key = key;
 	return c;
 }
 
@@ -123,6 +125,7 @@ Corner intersectCorner(const Corner& a, const Corner& b, float threshold)
 	c.weights[1] = a.weights[1] + (b.weights[1] - a.weights[1]) * t;
 	c.weights[2] = a.weights[2] + (b.weights[2] - a.weights[2]) * t;
 	c.alpha = threshold;
+	c.key = 0x10000 | (std::min(a.key, b.key) << 8) | std::max(a.key, b.key);
 	return c;
 }
 
@@ -145,8 +148,8 @@ int32_t clipTriangleToCoverage(const Corner in[3], float threshold, Corner out[4
 	return n;
 }
 
-/*! Emit one clipped triangle as a model polygon, generating new vertices whose attributes
- *  are the barycentric blend of the source triangle (joint influences included). */
+/*! Emit one clipped triangle as a model polygon; new vertices blend the source triangle's attributes,
+ *  joint influences included, and are shared through corner keys within the source triangle. */
 void emitTriangle(
 	Model& model,
 	const Corner& a,
@@ -155,6 +158,7 @@ void emitTriangle(
 	const Attributes& attributes,
 	const SmallMap< uint32_t, float > sourceInfluences[3],
 	uint32_t materialId,
+	SmallMap< uint32_t, uint32_t >& vertexIds,
 	AlignedVector< Polygon >& outPolygons)
 {
 	Polygon polygon;
@@ -163,17 +167,24 @@ void emitTriangle(
 	const Corner* corners[] = { &a, &b, &c };
 	for (const Corner* corner : corners)
 	{
+		const auto it = vertexIds.find(corner->key);
+		if (it != vertexIds.end())
+		{
+			polygon.addVertex(it->second);
+			continue;
+		}
+
 		Vertex vertex;
-		vertex.setPosition(model.addUniquePosition(corner->position));
+		vertex.setPosition(model.addPosition(corner->position));
 		if (attributes.normal)
-			vertex.setNormal(model.addUniqueNormal(corner->normal.normalized()));
+			vertex.setNormal(model.addNormal(corner->normal.normalized()));
 		if (attributes.tangent)
-			vertex.setTangent(model.addUniqueNormal(corner->tangent.normalized()));
+			vertex.setTangent(model.addNormal(corner->tangent.normalized()));
 		if (attributes.binormal)
-			vertex.setBinormal(model.addUniqueNormal(corner->binormal.normalized()));
+			vertex.setBinormal(model.addNormal(corner->binormal.normalized()));
 		if (attributes.color)
-			vertex.setColor(model.addUniqueColor(corner->color));
-		vertex.setTexCoord(0, model.addUniqueTexCoord(corner->texCoord));
+			vertex.setColor(model.addColor(corner->color));
+		vertex.setTexCoord(0, model.addTexCoord(corner->texCoord));
 
 		// Skin the generated vertex by blending the source triangle's influences.
 		for (int32_t k = 0; k < 3; ++k)
@@ -185,14 +196,17 @@ void emitTriangle(
 				vertex.setJointInfluence(influence.first, vertex.getJointInfluence(influence.first) + w * influence.second);
 		}
 
-		polygon.addVertex(model.addUniqueVertex(vertex));
+		const uint32_t vertexId = model.addVertex(vertex);
+		vertexIds.insert(corner->key, vertexId);
+		polygon.addVertex(vertexId);
 	}
 
 	outPolygons.push_back(polygon);
 }
 
-/*! Clip and tessellate a single alpha tested triangle to its coverage mask. */
-void clipTriangle(
+/*! Clip and tessellate a single alpha tested triangle to its coverage mask; returns true if the
+ *  triangle is entirely covered and should be kept as is. */
+bool clipTriangle(
 	Model& model,
 	const Corner src[3],
 	const Attributes& attributes,
@@ -204,8 +218,7 @@ void clipTriangle(
 	const int32_t texW = image->getWidth();
 	const int32_t texH = image->getHeight();
 
-	// Determine subdivision level from the triangle's texel footprint so a cell is roughly the
-	// size of a texel; keeps the coverage field ~linear per cell.
+	// Subdivide by the triangle's texel footprint so each lattice cell spans about c_targetTexelsPerCell texels.
 	Vector2 uvMin = src[0].texCoord;
 	Vector2 uvMax = src[0].texCoord;
 	for (int32_t i = 1; i < 3; ++i)
@@ -222,38 +235,53 @@ void clipTriangle(
 
 	const float invN = 1.0f / (float)N;
 
+	// Sample coverage at lattice point (a, b), weights ( (N-a-b)/N, a/N, b/N ).
+	Corner lattice[c_maxSubdivisions + 1][c_maxSubdivisions + 1];
+	int32_t count = 0;
+	int32_t covered = 0;
+	for (int32_t a = 0; a <= N; ++a)
+	{
+		for (int32_t b = 0; b <= N - a; ++b, ++count)
+		{
+			const float w1 = a * invN;
+			const float w2 = b * invN;
+			lattice[a][b] = barycentricCorner(src, 1.0f - w1 - w2, w1, w2, image, a * (c_maxSubdivisions + 1) + b);
+			if (lattice[a][b].alpha >= c_alphaThreshold)
+				++covered;
+		}
+	}
+	if (covered == count)
+		return true;
+	if (covered == 0)
+		return false;
+
 	// Walk the barycentric lattice, clipping each micro triangle to the coverage.
+	SmallMap< uint32_t, uint32_t > vertexIds;
 	for (int32_t i = 0; i < N; ++i)
 	{
 		for (int32_t j = 0; j < N - i; ++j)
 		{
-			// Lattice point (a, b) -> weights ( (N-a-b)/N, a/N, b/N ).
-			const auto corner = [&](int32_t a, int32_t b) -> Corner {
-				const float w1 = a * invN;
-				const float w2 = b * invN;
-				return barycentricCorner(src, 1.0f - w1 - w2, w1, w2, image);
-			};
-
 			// Lower ("up") micro triangle.
 			{
-				const Corner tri[3] = { corner(i, j), corner(i + 1, j), corner(i, j + 1) };
+				const Corner tri[3] = { lattice[i][j], lattice[i + 1][j], lattice[i][j + 1] };
 				Corner poly[4];
 				const int32_t nc = clipTriangleToCoverage(tri, c_alphaThreshold, poly);
 				for (int32_t k = 1; k + 1 < nc; ++k)
-					emitTriangle(model, poly[0], poly[k], poly[k + 1], attributes, sourceInfluences, materialId, outPolygons);
+					emitTriangle(model, poly[0], poly[k], poly[k + 1], attributes, sourceInfluences, materialId, vertexIds, outPolygons);
 			}
 
 			// Upper ("down") micro triangle.
 			if (j < N - i - 1)
 			{
-				const Corner tri[3] = { corner(i + 1, j), corner(i + 1, j + 1), corner(i, j + 1) };
+				const Corner tri[3] = { lattice[i + 1][j], lattice[i + 1][j + 1], lattice[i][j + 1] };
 				Corner poly[4];
 				const int32_t nc = clipTriangleToCoverage(tri, c_alphaThreshold, poly);
 				for (int32_t k = 1; k + 1 < nc; ++k)
-					emitTriangle(model, poly[0], poly[k], poly[k + 1], attributes, sourceInfluences, materialId, outPolygons);
+					emitTriangle(model, poly[0], poly[k], poly[k + 1], attributes, sourceInfluences, materialId, vertexIds, outPolygons);
 			}
 		}
 	}
+	return false;
 }
 
 /*! Coverage mask of an alpha tested material, or null if the material is not cut. */
@@ -324,7 +352,8 @@ bool CutAlpha::apply(Model& model) const
 			sourceInfluences[j] = vertex.getJointInfluences();
 		}
 
-		clipTriangle(model, src, attributes, sourceInfluences, mask, materialId, outPolygons);
+		if (clipTriangle(model, src, attributes, sourceInfluences, mask, materialId, outPolygons))
+			outPolygons.push_back(polygon);
 	}
 
 	model.setPolygons(outPolygons);
