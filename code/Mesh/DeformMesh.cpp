@@ -295,7 +295,7 @@ bool DeformMesh::createDeform(
 	m_renderSystem = renderSystem;
 	m_deformVertexCount = deformVertices->getBufferSize() / sizeof(DeformVertex);
 
-	log::info << L"Mesh deform; " << m_deformVertexCount << L" vertices, " << (m_deformVertexCount * sizeof(DeformPosition)) / 1024 << L" KiB per deform slot and pooled allocation." << Endl;
+	T_DEBUG(L"Mesh deform; " << m_deformVertexCount << L" vertices, " << (m_deformVertexCount * sizeof(DeformPosition)) / 1024 << L" KiB per deform slot and pooled allocation.");
 	return true;
 }
 

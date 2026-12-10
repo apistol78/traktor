@@ -10,6 +10,7 @@
 
 #include "Core/Log/Log.h"
 #include "Core/Math/Const.h"
+#include "Core/Misc/String.h"
 #include "Core/Reflection/Reflection.h"
 #include "Core/Reflection/RfmObject.h"
 #include "Core/Reflection/RfpMemberType.h"
@@ -446,7 +447,7 @@ bool EntityStreamingOperator::createBillboard(
 		billboard.size = size;
 		billboard.offset = offset;
 
-		log::info << L"Entity streaming; billboard of \"" << entityData->getName() << L"\", size " << size << L"." << Endl;
+		log::info << L"Entity streaming; billboard of \"" << entityData->getName() << L"\", size " << str(L"%.1f", size) << L" metres." << Endl;
 		it = inoutBillboards.find(hash);
 	}
 

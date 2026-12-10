@@ -67,6 +67,7 @@ namespace
 const float c_oceanThreshold = 0.25f;
 const float c_heightfieldMaxError = 0.05f;
 const int32_t c_chunkMaxTilePolys = 256;	//!< Leaves 14 bits of a poly reference for tiles, room for 10 chunks of 40x40 tiles.
+const int32_t c_entitiesPerTask = 256;		//!< Entities replicated per forked task, keeps job count low in heavily scattered scenes.
 const Guid c_guidChunkSeed(L"{E3CE3750-CF25-4140-AD12-69220FA956C7}");
 
 class BuildContext : public rcContext
@@ -567,14 +568,16 @@ bool gatherSource(
 		return world::Traverser::Result::Continue;
 	});
 
-	// Models of entities are created in parallel; entities with identical components share model.
-	AlignedVector< Ref< const model::Model > > entityModels(entities.size());
+	// Models of entities are created in parallel batches; entities with identical components share model.
+	const int32_t entityCount = (int32_t)entities.size();
+	AlignedVector< Ref< const model::Model > > entityModels(entityCount);
 	AlignedVector< Job::task_t > tasks;
-	for (int32_t i = 0; i < (int32_t)entities.size(); ++i)
+	for (int32_t i = 0; i < entityCount; i += c_entitiesPerTask)
 		tasks.push_back([&, i]() {
-			for (auto componentData : entities[i]->getComponents())
-				if ((entityModels[i] = entityReplicatorCache->createModel(pipelineBuilder, entities[i], componentData, world::IEntityReplicator::Usage::Collision, world::IEntityReplicator::Flags::SkipMaterials)) != nullptr)
-					break;
+			for (int32_t j = i; j < std::min(i + c_entitiesPerTask, entityCount); ++j)
+				for (auto componentData : entities[j]->getComponents())
+					if ((entityModels[j] = entityReplicatorCache->createModel(pipelineBuilder, entities[j], componentData, world::IEntityReplicator::Usage::Collision, world::IEntityReplicator::Flags::SkipMaterials)) != nullptr)
+						break;
 		});
 	JobManager::getInstance().fork(tasks.c_ptr(), tasks.size());
 
