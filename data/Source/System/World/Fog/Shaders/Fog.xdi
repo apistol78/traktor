@@ -47,7 +47,7 @@
 		</item>
 		<item type="traktor.render.Branch" version="traktor.render.Node:1">
 			<id>{A7820AE1-D35B-44B5-AB8E-61578F65FF64}</id>
-			<comment><![CDATA[With the volume enabled the distance fog has already been applied over the far range, so all that is left is to add the volume's in-scattering.]]></comment>
+			<comment/>
 			<position>
 				<first>1085</first>
 				<second>1463</second>
@@ -58,8 +58,8 @@
 			<id>{F44AEA6B-1A54-4CFE-A4DD-1D63BD652E16}</id>
 			<comment/>
 			<position>
-				<first>861</first>
-				<second>1424</second>
+				<first>844</first>
+				<second>1473</second>
 			</position>
 			<name>L_VolumetricFog</name>
 		</item>
@@ -67,8 +67,8 @@
 			<id>{F0C3D2BF-5188-4A87-9BD7-114F69753A59}</id>
 			<comment/>
 			<position>
-				<first>861</first>
-				<second>1488</second>
+				<first>844</first>
+				<second>1537</second>
 			</position>
 			<name>L_SimpleDepthFog</name>
 		</item>
@@ -155,7 +155,7 @@
 			<id>{F91CDC89-5C04-9D4C-97BC-855DE857BFD0}</id>
 			<comment/>
 			<position>
-				<first>1080</first>
+				<first>1125</first>
 				<second>889</second>
 			</position>
 			<name>L_InputColor</name>
@@ -164,17 +164,17 @@
 			<id>{ECEB6EC7-82AC-9645-A30E-39863ACF1C9A}</id>
 			<comment/>
 			<position>
-				<first>1080</first>
+				<first>1125</first>
 				<second>1067</second>
 			</position>
 			<name>L_ViewPosition</name>
 		</item>
 		<item type="traktor.render.External" version="3,traktor.render.Node:1">
 			<id>{B8D53C83-DFFA-8C48-A5D0-4356D110542C}</id>
-			<comment><![CDATA[Adds the volume's in-scattering on top of the already far-fogged colour. The volume sits in front of the far range, so it is not attenuated by it.]]></comment>
+			<comment/>
 			<position>
-				<first>1314</first>
-				<second>1163</second>
+				<first>1279</first>
+				<second>1198</second>
 			</position>
 			<fragmentGuid>{BF83F770-E001-2F4A-BC65-99BD090A8EA5}</fragmentGuid>
 			<inputPins>
@@ -200,8 +200,8 @@
 			<id>{00C2631D-DA0C-5745-822A-76C3C689B39A}</id>
 			<comment/>
 			<position>
-				<first>1090</first>
-				<second>1156</second>
+				<first>1040</first>
+				<second>1200</second>
 			</position>
 			<name>L_SimpleDepthFog</name>
 		</item>
@@ -209,8 +209,8 @@
 			<id>{6F3AD76F-31AA-A748-B8FE-3E13D9ACABBD}</id>
 			<comment/>
 			<position>
-				<first>1098</first>
-				<second>1220</second>
+				<first>1072</first>
+				<second>1247</second>
 			</position>
 			<name>L_ViewPosition</name>
 		</item>
@@ -218,14 +218,14 @@
 			<id>{FFE4F3B3-C20E-D14A-B4A3-C3BF6255773C}</id>
 			<comment/>
 			<position>
-				<first>1612</first>
-				<second>1180</second>
+				<first>1577</first>
+				<second>1215</second>
 			</position>
 			<name>L_VolumetricFog</name>
 		</item>
 		<item type="traktor.render.Script" version="8,traktor.render.Node:1">
 			<id>{E5750540-5799-491D-B6B3-03EB2D11BCB5}</id>
-			<comment><![CDATA[Where the view ray leaves the volumetric fog volume.]]></comment>
+			<comment/>
 			<position>
 				<first>705</first>
 				<second>929</second>
@@ -276,8 +276,8 @@ $Output = clamp(farZ * len / max(vp.z, 0.0001f), 0.0f, len);
 			<id>{1ADCF2A8-6E31-4453-B931-0E8680E8295A}</id>
 			<comment/>
 			<position>
-				<first>433</first>
-				<second>946</second>
+				<first>431</first>
+				<second>973</second>
 			</position>
 			<parameterDeclaration>{128A2894-9C6A-6144-AE39-E2F8451ED097}</parameterDeclaration>
 		</item>
@@ -285,23 +285,23 @@ $Output = clamp(farZ * len / max(vp.z, 0.0001f), 0.0f, len);
 			<id>{A86ED884-77C6-4856-8B1E-4A22490EE378}</id>
 			<comment/>
 			<position>
-				<first>465</first>
-				<second>1010</second>
+				<first>495</first>
+				<second>933</second>
 			</position>
 			<name>L_ViewPosition</name>
 		</item>
 		<item type="traktor.render.Scalar" version="traktor.render.Node:1">
 			<id>{563BABCC-79F9-4601-B272-92881446FD70}</id>
-			<comment><![CDATA[No volume, so the distance fog covers the whole ray.]]></comment>
+			<comment/>
 			<position>
-				<first>771</first>
+				<first>837</first>
 				<second>1028</second>
 			</position>
 			<value>0</value>
 		</item>
 		<item type="traktor.render.Branch" version="traktor.render.Node:1">
 			<id>{D693FC37-7578-43FA-8116-1910702C2A4F}</id>
-			<comment><![CDATA[Hand-over distance: the volume's far plane when it is enabled, otherwise the camera.]]></comment>
+			<comment/>
 			<position>
 				<first>1035</first>
 				<second>953</second>

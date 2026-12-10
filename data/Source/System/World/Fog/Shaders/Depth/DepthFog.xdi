@@ -117,8 +117,8 @@
 					<type>Scalar</type>
 				</item>
 			</outputPins>
-			<script><![CDATA[			
-$Output = 1.0f - 1.0f / exp($Distance * $Density);
+			<script><![CDATA[const float density = $Density * 0.2f;
+$Output = 1.0f - 1.0f / exp($Distance * density);
 			]]></script>
 		</item>
 		<item type="traktor.render.Parameter" version="traktor.render.Node:1">
