@@ -17,11 +17,12 @@ namespace traktor::scene
 
 void generateEntityIds(SceneEditorContext* context, world::EntityData* entityData)
 {
-	if (context->findAdapterById(entityData->getId()) == nullptr)
+	// Keep ids not already in use, such as of entities being pasted after cut.
+	if (entityData->getId().isNull() || context->findAdapterById(entityData->getId()) != nullptr)
 		entityData->setId(Guid::create());
 
 	world::Traverser::visit(entityData, [&](world::EntityData* ed) -> world::Traverser::Result {
-		if (context->findAdapterById(ed->getId()) == nullptr)
+		if (ed->getId().isNull() || context->findAdapterById(ed->getId()) != nullptr)
 			ed->setId(Guid::create());
 		return world::Traverser::Result::Continue;
 	});

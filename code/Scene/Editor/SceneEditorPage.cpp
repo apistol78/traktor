@@ -254,6 +254,9 @@ bool SceneEditorPage::create(ui::Container* parent)
 		physicsManager,
 		scriptContext);
 
+	// Create our "own" extensions first, thus their tools are placed before those of plugins.
+	m_context->addUIExtension(new SceneOperatorPreviewExtension(m_context));
+
 	// Create plugins, UI extensions, resource factories, entity editors and guide ids.
 	for (auto pluginType : type_of< ISceneEditorPlugin >().findAllOf())
 	{
@@ -277,9 +280,6 @@ bool SceneEditorPage::create(ui::Container* parent)
 
 		plugin->getGuideDrawIds(guideIds);
 	}
-
-	// Create our "own" extensions.
-	m_context->addUIExtension(new SceneOperatorPreviewExtension(m_context));
 
 	// Create entity and component editor factories.
 	m_context->createEditorFactories();

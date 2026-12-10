@@ -13,9 +13,15 @@
 #include "Core/RefArray.h"
 #include "Core/Containers/AlignedVector.h"
 #include "Core/Containers/SmallMap.h"
-#include "Core/Containers/SmallSet.h"
 #include "Core/Math/Transform.h"
 #include "Scene/Editor/ISceneEditorUIExtension.h"
+
+namespace traktor::ui
+{
+
+class ToolBarButton;
+
+}
 
 namespace traktor::world
 {
@@ -51,25 +57,36 @@ public:
 	virtual void handleDatabaseEvent(db::Database* database, const Guid& eventId) override final;
 
 private:
+	/*! Transform operators derived for an authored entity, and the authored transform it was derived from. */
+	struct DerivedTransform
+	{
+		Transform authored;
+		Transform derived;
+	};
+
 	/*! Transforms, and entities, the operators derived for one state of the scene. */
 	struct CachedState
 	{
 		uint32_t hash;
-		SmallMap< Guid, Transform > transforms;
+		SmallMap< Guid, DerivedTransform > transforms;
 		Ref< world::EntityStreamingComponentData > derived;
 	};
 
 	SceneEditorContext* m_context;
+	Ref< ui::ToolBar > m_toolBar;
+	Ref< ui::ToolBarButton > m_toolRunOperators;
 	Ref< scene::SceneOperatorChain > m_chain;
-	SmallMap< Guid, Transform > m_transforms;
+	SmallMap< Guid, DerivedTransform > m_transforms;
 	Ref< world::EntityStreamingComponentData > m_derived;	//!< Cells of entities which only operators create; null if none.
 	Ref< world::EntityStreamingComponentData > m_streamed;	//!< Cells which streaming were created from.
 	Ref< world::EntityStreamingComponent > m_streaming;
 	AlignedVector< CachedState > m_cache;
 	bool m_pending = false;
 	bool m_restream = false;	//!< Streamed entities are created again even if same are derived, since what they're created from might have changed.
+	bool m_autoUpdate = true;	//!< Operators run as scene is edited, else only when requested.
 
-	void apply();
+	/*! Apply what operators derive for current state of scene; unless run, only a state derived earlier is used. */
+	void apply(bool run);
 
 	/*! Take the state derived for a state of the scene into use; false if there is none. */
 	bool useCachedState(uint32_t hash);
@@ -78,7 +95,7 @@ private:
 	void cacheState(uint32_t hash);
 
 	/*! Collect transforms of authored entities, and entities which only operators create, from children of parent; derived entities of hidden parents are hidden. */
-	void collectEntities(const world::EntityData* parent, bool hidden, const SmallSet< Guid >& authoredIds, RefArray< world::EntityData >& outDerived);
+	void collectEntities(const world::EntityData* parent, bool hidden, const SmallMap< Guid, Transform >& authoredTransforms, RefArray< world::EntityData >& outDerived);
 
 	/*! Group entities into cells, streamed as entity streaming operation of scene would. */
 	Ref< world::EntityStreamingComponentData > createDerived(const SceneAsset* sceneAsset, const RefArray< world::EntityData >& entityData) const;

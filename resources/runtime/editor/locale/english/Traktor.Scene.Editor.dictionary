@@ -146,8 +146,16 @@
 			<second>Rotate</second>
 		</item>
 		<item>
+			<first>SCENE_EDITOR_RUN_OPERATORS</first>
+			<second>Run scene operators</second>
+		</item>
+		<item>
 			<first>SCENE_EDITOR_SETTINGS</first>
 			<second>Scene</second>
+		</item>
+		<item>
+			<first>SCENE_EDITOR_SETTINGS_AUTO_UPDATE_OPERATORS</first>
+			<second>Auto-update scene operators while editing</second>
 		</item>
 		<item>
 			<first>SCENE_EDITOR_SETTINGS_BUILD_NAVMESH</first>

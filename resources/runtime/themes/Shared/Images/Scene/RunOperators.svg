@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg version="1.1" viewBox="0 0 32 32" height="16" width="16" xmlns="http://www.w3.org/2000/svg">
+	<style>
+	.theme_fill {
+		fill: green;
+	}
+	.theme_stroke {
+		stroke: green;
+	}
+	</style>
+	<path d="M 16,7 C 20.97,7 25,11.03 25,16 C 25,20.97 20.97,25 16,25 C 11.03,25 7,20.97 7,16" style="fill:none;stroke-width:2" class="theme_stroke"/>
+	<path d="M 7,10.5 11,17 H 3 Z" class="theme_fill"/>
+	<path d="m 14,12 6,4 -6,4 z" class="theme_fill"/>
+</svg>

@@ -107,6 +107,10 @@ bool SceneEditorSettingsPage::create(ui::Container* parent, const PropertyGroup*
 	m_checkBuildNavMesh->create(m_container, i18n::Text(L"SCENE_EDITOR_SETTINGS_BUILD_NAVMESH"));
 	m_checkBuildNavMesh->setChecked(settings->getProperty< bool >(L"NavMeshPipeline.Build", true));
 
+	m_checkAutoUpdateOperators = new ui::CheckBox();
+	m_checkAutoUpdateOperators->create(m_container, i18n::Text(L"SCENE_EDITOR_SETTINGS_AUTO_UPDATE_OPERATORS"));
+	m_checkAutoUpdateOperators->setChecked(settings->getProperty< bool >(L"SceneEditor.AutoUpdateOperators", true));
+
 	Ref< ui::Container > containerQuality = new ui::Container();
 	containerQuality->create(m_container, ui::WsNone, new ui::TableLayout(L"*,100%", L"*", 0_ut, 4_ut));
 
@@ -228,6 +232,7 @@ bool SceneEditorSettingsPage::apply(PropertyGroup* settings)
 	settings->setProperty< PropertyBoolean >(L"SceneEditor.InvertPanY", m_checkInvertPanY->isChecked());
 	settings->setProperty< PropertyBoolean >(L"SceneEditor.BuildWhenDrop", m_checkBuildWhenDrop->isChecked());
 	settings->setProperty< PropertyBoolean >(L"NavMeshPipeline.Build", m_checkBuildNavMesh->isChecked());
+	settings->setProperty< PropertyBoolean >(L"SceneEditor.AutoUpdateOperators", m_checkAutoUpdateOperators->isChecked());
 	settings->setProperty< PropertyInteger >(L"SceneEditor.MotionBlurQuality", m_dropDownMotionBlur->getSelected());
 	settings->setProperty< PropertyInteger >(L"SceneEditor.ShadowQuality", m_dropDownShadows->getSelected());
 	settings->setProperty< PropertyInteger >(L"SceneEditor.ReflectionsQuality", m_dropDownReflections->getSelected());

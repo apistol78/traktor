@@ -9,16 +9,17 @@
 #include "Scene/Editor/SceneOperatorPreviewExtension.h"
 
 #include "Core/Containers/SmallMap.h"
-#include "Core/Containers/SmallSet.h"
 #include "Core/Log/Log.h"
 #include "Core/Math/Transform.h"
 #include "Core/Misc/ObjectStore.h"
 #include "Core/Serialization/DeepClone.h"
 #include "Core/Serialization/DeepHash.h"
+#include "Core/Settings/PropertyBoolean.h"
 #include "Core/Settings/PropertyGroup.h"
 #include "Database/Database.h"
 #include "Editor/IEditor.h"
 #include "Editor/Pipeline/PipelineSettings.h"
+#include "I18N/Text.h"
 #include "Physics/PhysicsManager.h"
 #include "Render/IRenderSystem.h"
 #include "Resource/IResourceManager.h"
@@ -33,6 +34,9 @@
 #include "Scene/Editor/SceneEditorContext.h"
 #include "Scene/Editor/SceneOperatorChain.h"
 #include "Scene/Scene.h"
+#include "Ui/StyleBitmap.h"
+#include "Ui/ToolBar/ToolBar.h"
+#include "Ui/ToolBar/ToolBarButton.h"
 #include "World/Editor/Traverser.h"
 #include "World/Entity.h"
 #include "World/Entity/EntityStreamingComponent.h"
@@ -136,6 +140,13 @@ bool SceneOperatorPreviewExtension::create(ui::Widget* parent, ui::ToolBar* tool
 		m_chain = nullptr;
 	}
 
+	m_autoUpdate = m_context->getEditor()->getSettings()->getProperty< bool >(L"SceneEditor.AutoUpdateOperators", true);
+
+	m_toolBar = toolBar;
+	m_toolRunOperators = new ui::ToolBarButton(i18n::Text(L"SCENE_EDITOR_RUN_OPERATORS"), toolBar->addImage(new ui::StyleBitmap(L"Scene.RunOperators")), ui::Command(L"Scene.Editor.RunOperators"));
+	m_toolRunOperators->setEnable(!m_autoUpdate);
+	toolBar->addItem(m_toolRunOperators);
+
 	m_context->addEventHandler< PostBuildEvent >(this, &SceneOperatorPreviewExtension::eventPostBuild);
 	m_context->addEventHandler< PostFrameEvent >(this, &SceneOperatorPreviewExtension::eventPostFrame);
 	m_context->addEventHandler< PostModifyEvent >(this, &SceneOperatorPreviewExtension::eventPostModify);
@@ -144,6 +155,24 @@ bool SceneOperatorPreviewExtension::create(ui::Widget* parent, ui::ToolBar* tool
 
 bool SceneOperatorPreviewExtension::handleCommand(const ui::Command& command)
 {
+	if (command == L"Scene.Editor.RunOperators")
+	{
+		apply(true);
+		return true;
+	}
+	else if (command == L"Editor.SettingsChanged")
+	{
+		// Catch up with edits made while operators weren't updated automatically.
+		const bool autoUpdate = m_context->getEditor()->getSettings()->getProperty< bool >(L"SceneEditor.AutoUpdateOperators", true);
+		if (autoUpdate && !m_autoUpdate)
+		{
+			m_pending = true;
+			m_context->enqueueRedraw(nullptr);
+		}
+		m_autoUpdate = autoUpdate;
+		m_toolRunOperators->setEnable(!m_autoUpdate);
+		m_toolBar->update();
+	}
 	return false;
 }
 
@@ -156,7 +185,7 @@ void SceneOperatorPreviewExtension::handleDatabaseEvent(db::Database* database, 
 	m_context->enqueueRedraw(nullptr);
 }
 
-void SceneOperatorPreviewExtension::apply()
+void SceneOperatorPreviewExtension::apply(bool run)
 {
 	SceneAsset* authored = m_context->getSceneAsset();
 	if (!m_chain || m_chain->empty() || !authored || authored->getOperationData().empty())
@@ -180,6 +209,14 @@ void SceneOperatorPreviewExtension::apply()
 	const uint32_t hash = DeepHash(authored).get();
 	if (!useCachedState(hash))
 	{
+		// Until operators run again, what they derived last is kept for entities not moved since.
+		if (!run)
+		{
+			updateEntities();
+			updateStreaming();
+			return;
+		}
+
 		Scene* scene = m_context->getScene();
 		EditorTransformContext context(m_context->getSourceDatabase(), scene ? scene->getWorld() : nullptr);
 
@@ -190,17 +227,17 @@ void SceneOperatorPreviewExtension::apply()
 		if (!m_chain->apply(working, context))
 			return;
 
-		SmallSet< Guid > authoredIds;
+		SmallMap< Guid, Transform > authoredTransforms;
 		for (auto layer : authored->getLayers())
 			world::Traverser::visit(layer, [&](const world::EntityData* entityData) -> world::Traverser::Result {
-				authoredIds.insert(entityData->getId());
+				authoredTransforms[entityData->getId()] = entityData->getTransform();
 				return world::Traverser::Result::Continue;
 			});
 
 		RefArray< world::EntityData > derived;
 		m_transforms.clear();
 		for (auto layer : working->getLayers())
-			collectEntities(layer, !layer->getState().visible, authoredIds, derived);
+			collectEntities(layer, !layer->getState().visible, authoredTransforms, derived);
 
 		m_derived = createDerived(authored, derived);
 		cacheState(hash);
@@ -250,7 +287,7 @@ void SceneOperatorPreviewExtension::cacheState(uint32_t hash)
 	m_cache.insert(m_cache.begin(), cached);
 }
 
-void SceneOperatorPreviewExtension::collectEntities(const world::EntityData* parent, bool hidden, const SmallSet< Guid >& authoredIds, RefArray< world::EntityData >& outDerived)
+void SceneOperatorPreviewExtension::collectEntities(const world::EntityData* parent, bool hidden, const SmallMap< Guid, Transform >& authoredTransforms, RefArray< world::EntityData >& outDerived)
 {
 	world::Traverser::visit(parent, [&](const world::EntityData* entityData) -> world::Traverser::Result {
 		const bool entityHidden = hidden || !entityData->getState().visible;
@@ -259,8 +296,9 @@ void SceneOperatorPreviewExtension::collectEntities(const world::EntityData* par
 		if (!id.isNull())
 		{
 			// Entities which aren't authored are derived, except groups which operators create, such as layers.
-			if (authoredIds.find(id) != authoredIds.end())
-				m_transforms[id] = entityData->getTransform();
+			const auto it = authoredTransforms.find(id);
+			if (it != authoredTransforms.end())
+				m_transforms[id] = { it->second, entityData->getTransform() };
 			else if (entityData->getComponent< world::GroupComponentData >() == nullptr)
 			{
 				// Hidden entities are derived as well, thus showing them doesn't stream them again.
@@ -276,7 +314,7 @@ void SceneOperatorPreviewExtension::collectEntities(const world::EntityData* par
 		if (entityHidden == hidden)
 			return world::Traverser::Result::Continue;
 
-		collectEntities(entityData, true, authoredIds, outDerived);
+		collectEntities(entityData, true, authoredTransforms, outDerived);
 		return world::Traverser::Result::Skip;
 	});
 }
@@ -342,7 +380,11 @@ void SceneOperatorPreviewExtension::updateEntities()
 		if (it == m_transforms.end())
 			continue;
 
-		const Transform& target = it->second;
+		// Entities moved since operators ran are kept where authored.
+		if (adapter->getTransform0() != it->second.authored)
+			continue;
+
+		const Transform& target = it->second.derived;
 		const Transform current = entity->getTransform();
 		if (
 			(current.translation() - target.translation()).length() > c_positionEpsilon ||
@@ -474,7 +516,7 @@ void SceneOperatorPreviewExtension::updateStreaming()
 
 void SceneOperatorPreviewExtension::eventPostBuild(PostBuildEvent* event)
 {
-	apply();
+	apply(m_autoUpdate);
 
 	// Entities have been recreated and lost the transforms the operators calculated, and streamed entities.
 	if (m_pending)
@@ -488,7 +530,7 @@ void SceneOperatorPreviewExtension::eventPostFrame(PostFrameEvent* event)
 {
 	// Catch up with an apply which was deferred during a modification, else keep streaming around camera.
 	if (m_pending)
-		apply();
+		apply(m_autoUpdate);
 	else
 		updateStreaming();
 }
@@ -497,7 +539,7 @@ void SceneOperatorPreviewExtension::eventPostModify(PostModifyEvent* event)
 {
 	// Nothing the operators derive change unless something has moved.
 	if (event->transformsChanged())
-		apply();
+		apply(m_autoUpdate);
 }
 
 }

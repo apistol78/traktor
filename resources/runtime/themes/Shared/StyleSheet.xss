@@ -285,6 +285,10 @@
 			<second>$(Images.Path)/Scene/Rotate.svg</second>
 		</item>
 		<item>
+			<first>Scene.RunOperators</first>
+			<second>$(Images.Path)/Scene/RunOperators.svg</second>
+		</item>
+		<item>
 			<first>Scene.Scale</first>
 			<second>$(Images.Path)/Scene/Scale.svg</second>
 		</item>
