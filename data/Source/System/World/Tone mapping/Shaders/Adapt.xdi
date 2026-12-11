@@ -31,9 +31,9 @@
 			<outputPins/>
 			<script><![CDATA[
 			
-const float AdapationRate = 0.1f;
+const float AdapationRate = 0.02f;
 
-const float MinIllum = 0.03f;
+const float MinIllum = 0.3f;
 const float MaxIllum = 100.0f;
 
 const float last = $Buffer[0].value.x;
