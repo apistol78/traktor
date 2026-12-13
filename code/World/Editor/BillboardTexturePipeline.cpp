@@ -53,8 +53,11 @@ const Color4f c_clearNormal(0.5f, 0.5f, 0.0f, 0.0f);
 /*! Smallest distance from camera to framed centre, in normalized model extents. */
 const float c_minCameraDistance = 2.0f;
 
-/*! Discard fragments below this alpha, cut out alpha mapped foliage. */
-const float c_alphaThreshold = 0.75f;
+/*! Discard fragments below this alpha, cut out alpha mapped foliage; same cut-off as MaterialOutput use at runtime. */
+const float c_alphaThreshold = 0.5f;
+
+/*! Each atlas texel is rasterized as this many samples along each axis. */
+const int32_t c_supersample = 4;
 
 /*! Sky directions occlusion is sampled from. */
 const int32_t c_occlusionDirections = 64;
@@ -239,9 +242,87 @@ void applyOcclusion(const AlignedVector< OcclusionMap >& occlusionMaps, const Ma
 	}
 }
 
+/*! Resolve samples into tile texels; alpha is the covered fraction, albedo, normal and depth the average of covered samples. */
+void resolveSamples(const drawing::Image* albedoSamples, const drawing::Image* normalSamples, const drawing::Image* depthSamples, drawing::Image* albedoTile, drawing::Image* normalTile, drawing::Image* depthTile)
+{
+	const int32_t tileSize = albedoTile->getWidth();
+	const int32_t sampleSize = albedoSamples->getWidth();
+	const int32_t factor = sampleSize / tileSize;
+	const float invSampleCount = 1.0f / (float)(factor * factor);
+	const float* sampleDepth = static_cast< const float* >(depthSamples->getData());
+	float* tileDepth = static_cast< float* >(depthTile->getData());
+
+	// Albedo is gamma encoded; averaged in linear space so mixed texels don't darken.
+	float toLinear[256];
+	for (int32_t i = 0; i < 256; ++i)
+		toLinear[i] = std::pow(i / 255.0f, 2.2f);
+
+	const auto linear = [&](float v) {
+		return toLinear[std::clamp((int32_t)(v * 255.0f + 0.5f), 0, 255)];
+	};
+
+	for (int32_t y = 0; y < tileSize; ++y)
+	{
+		for (int32_t x = 0; x < tileSize; ++x)
+		{
+			Vector4 albedo = Vector4::zero();
+			Vector4 normal = Vector4::zero();
+			float depth = 0.0f;
+			int32_t covered = 0;
+
+			for (int32_t sy = y * factor; sy < (y + 1) * factor; ++sy)
+			{
+				for (int32_t sx = x * factor; sx < (x + 1) * factor; ++sx)
+				{
+					const float z = sampleDepth[sx + sy * sampleSize];
+					if (z >= 1.0f)
+						continue;
+
+					Color4f c;
+					albedoSamples->getPixelUnsafe(sx, sy, c);
+					albedo += Vector4(linear(c.getRed()), linear(c.getGreen()), linear(c.getBlue()), 0.0f);
+
+					normalSamples->getPixelUnsafe(sx, sy, c);
+					normal += (static_cast< const Vector4& >(c) * 2.0_simd - 1.0_simd).xyz0();
+
+					depth += z;
+					++covered;
+				}
+			}
+
+			if (covered == 0)
+			{
+				albedoTile->setPixelUnsafe(x, y, Color4f(0.0f, 0.0f, 0.0f, 0.0f));
+				normalTile->setPixelUnsafe(x, y, c_clearNormal);
+				tileDepth[x + y * tileSize] = 1.0f;
+				continue;
+			}
+
+			const float coverage = covered * invSampleCount;
+			albedo /= Scalar((float)covered);
+
+			// Opposing normals can cancel out; such texel face the view, as empty texels do.
+			const Scalar normalLength = normal.length();
+			normal = (normalLength > FUZZY_EPSILON) ? normal / normalLength : Vector4(0.0f, 0.0f, -1.0f, 0.0f);
+
+			albedoTile->setPixelUnsafe(x, y, Color4f(
+				std::pow((float)albedo.x(), 1.0f / 2.2f),
+				std::pow((float)albedo.y(), 1.0f / 2.2f),
+				std::pow((float)albedo.z(), 1.0f / 2.2f),
+				coverage));
+
+			Color4f encodedNormal(normal * 0.5_simd + Vector4(0.5f, 0.5f, 0.5f, 0.0f));
+			encodedNormal.setAlpha(Scalar(coverage));
+			normalTile->setPixelUnsafe(x, y, encodedNormal);
+
+			tileDepth[x + y * tileSize] = depth / covered;
+		}
+	}
 }
 
-T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.world.BillboardTexturePipeline", 6, BillboardTexturePipeline, editor::DefaultPipeline)
+}
+
+T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.world.BillboardTexturePipeline", 8, BillboardTexturePipeline, editor::DefaultPipeline)
 
 bool BillboardTexturePipeline::create(const editor::IPipelineSettings* settings, db::Database* database)
 {
@@ -421,10 +502,17 @@ bool BillboardTexturePipeline::buildOutput(
 	Ref< drawing::Image > normalTile = new drawing::Image(drawing::PixelFormat::getR8G8B8A8(), tileSize, tileSize);
 	Ref< drawing::Image > depthTile = new drawing::Image(drawing::PixelFormat::getR32F(), tileSize, tileSize);
 
+	// Rasterized at a multiple of tile resolution and resolved down; anti alias silhouettes and average foliage texels.
+	const int32_t sampleSize = tileSize * c_supersample;
+	Ref< drawing::Image > albedoSamples = new drawing::Image(drawing::PixelFormat::getR8G8B8A8(), sampleSize, sampleSize);
+	Ref< drawing::Image > normalSamples = new drawing::Image(drawing::PixelFormat::getR8G8B8A8(), sampleSize, sampleSize);
+	Ref< drawing::Image > depthSamples = new drawing::Image(drawing::PixelFormat::getR32F(), sampleSize, sampleSize);
+
 	// Bake what the entity is, not how it happen to be lit; billboard shader light from baked normals.
+	// Covered samples are written opaque; texel alpha is resolved from the number of covered samples.
 	model::ModelRasterizer::Options options;
 	options.alphaThreshold = c_alphaThreshold;
-	options.writeAlpha = true;
+	options.writeAlpha = false;
 	options.twoSided = true;
 	options.unlit = true;
 
@@ -451,15 +539,17 @@ bool BillboardTexturePipeline::buildOutput(
 				rotateY(yaw) *
 				translate(-center);
 
-			albedoTile->clear(Color4f(0.0f, 0.0f, 0.0f, 0.0f));
-			normalTile->clear(c_clearNormal);
-			depthTile->clear(Color4f(1.0f, 1.0f, 1.0f, 1.0f));
+			albedoSamples->clear(Color4f(0.0f, 0.0f, 0.0f, 0.0f));
+			normalSamples->clear(c_clearNormal);
+			depthSamples->clear(Color4f(1.0f, 1.0f, 1.0f, 1.0f));
 
-			if (!model::ModelRasterizer().generate(mergedModel, modelView, projection, options, albedoTile, normalTile, depthTile))
+			if (!model::ModelRasterizer().generate(mergedModel, modelView, projection, options, albedoSamples, normalSamples, depthSamples))
 			{
 				log::error << L"Billboard texture pipeline failed; unable to rasterize entity \"" << rootEntityData->getName() << L"\"." << Endl;
 				return false;
 			}
+
+			resolveSamples(albedoSamples, normalSamples, depthSamples, albedoTile, normalTile, depthTile);
 
 			if (!normals)
 				applyOcclusion(occlusionMaps, modelView, projection, normalTile, depthTile, albedoTile);

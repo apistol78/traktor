@@ -452,6 +452,15 @@
 			</inputPins>
 			<outputPins/>
 		</item>
+		<item type="traktor.render.Scalar" version="traktor.render.Node:1">
+			<id>{DE730DCC-9641-40B3-B8AA-CAB6CF934AFD}</id>
+			<comment><![CDATA[Roughness of the tree leaf materials.]]></comment>
+			<position>
+				<first>450</first>
+				<second>380</second>
+			</position>
+			<value>0.5</value>
+		</item>
 	</nodes>
 	<edges>
 		<item type="traktor.render.Edge" version="1">
@@ -882,6 +891,16 @@
 			<destination>
 				<node ref="/object/nodes/item[36]"/>
 				<id>{AAF55877-5DC7-E249-B955-565B5D3EEFBA}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[37]"/>
+				<id>{D33F8931-C90C-4EBA-8A04-A31D3E08FAB7}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[35]"/>
+				<id>{98A97471-F8FE-4946-9379-DD12C5FD39D7}</id>
 			</destination>
 		</item>
 	</edges>
