@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -115,18 +115,18 @@ T_MATH_INLINE void Color4f::setEV(const Scalar& ev)
 T_MATH_INLINE Color4f Color4f::sRGB() const
 {
 	return Color4f(
-		std::pow(getRed(), 2.2f),
-		std::pow(getGreen(), 2.2f),
-		std::pow(getBlue(), 2.2f),
+		std::pow(getRed(), 1.0f / 2.2f),
+		std::pow(getGreen(), 1.0f / 2.2f),
+		std::pow(getBlue(), 1.0f / 2.2f),
 		getAlpha());
 }
 
 T_MATH_INLINE Color4f Color4f::linear() const
 {
 	return Color4f(
-		std::pow(getRed(), 1.0f / 2.2f),
-		std::pow(getGreen(), 1.0f / 2.2f),
-		std::pow(getBlue(), 1.0f / 2.2f),
+		std::pow(getRed(), 2.2f),
+		std::pow(getGreen(), 2.2f),
+		std::pow(getBlue(), 2.2f),
 		getAlpha());
 }
 
