@@ -324,6 +324,8 @@ if (pt.x < sz.x && pt.y < sz.y)
 					Nacc += m.albedo * m.emissive * attenuate * phi * PI;
 
 #if USE_SECOND_BOUNCE
+					// Field already carries further bounces; only trace second bounce when lights are sampled directly.
+					if ($UseIrradianceField == 0)
 					{
 						vec3 Sacc = vec3(0.0f);
 						HWRT_Material m2;
@@ -340,32 +342,8 @@ if (pt.x < sz.x && pt.y < sz.y)
 						{
 							const vec3 hit2 = hit + secondRayDir * t2;
 							const float attenuate2 = IndirectRangeFallOff(t2);
-	
-							if (false && $UseIrradianceField == 0)
-							{
-								const ivec4 cell2 = $LightGrid[LightGrid_Cell($ViewInverse, hit2)].LightOffsetAndCount;
-								for (int j = 0; j < cell2.y; ++j)
-								{
-									const $typeof(Lights) light = $Lights[$LightGridIndices[cell2.x + j].LightIndex.x];
-				
-									const vec4 incident = HWRT_Light_CalculateIncidentLight(
-										$AS,
-										$ViewInverse,
-										light,
-										hit2,
-										m2.normal.xyz,
-										true
-									);
-				
-									Sacc += (m2.albedo * incident.xyz * attenuate2 * phi * PI).xyz;
-								}
-							}
-							else
-							{
-								const vec3 incident = SampleIrradianceField($IrradianceField, $ViewInverse, hit2);
-								Sacc += (m2.albedo * incident * attenuate2 * phi * PI).xyz;
-							}		
-
+							const vec3 incident = SampleIrradianceField($IrradianceField, $ViewInverse, hit2);
+							Sacc += (m2.albedo * incident * attenuate2 * phi * PI).xyz;
 							Sacc += m2.albedo * m2.emissive * attenuate2 * phi * PI;
 						}
 			
