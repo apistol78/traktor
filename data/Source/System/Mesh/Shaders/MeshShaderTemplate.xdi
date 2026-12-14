@@ -93,6 +93,11 @@
 					<optional>true</optional>
 				</item>
 				<item>
+					<id>{751BF73A-D540-4A0C-98CF-B0C532608DD9}</id>
+					<name>Translucency</name>
+					<optional>true</optional>
+				</item>
+				<item>
 					<id>{65D9215E-45E9-BA48-8F10-4BCC7C576CC6}</id>
 					<name>View detail normal</name>
 					<optional>true</optional>
@@ -169,7 +174,7 @@
 			<comment/>
 			<position>
 				<first>2189</first>
-				<second>554</second>
+				<second>514</second>
 			</position>
 			<name>Albedo</name>
 		</item>
@@ -178,7 +183,7 @@
 			<comment/>
 			<position>
 				<first>2189</first>
-				<second>298</second>
+				<second>278</second>
 			</position>
 			<name>Metalness</name>
 		</item>
@@ -187,7 +192,7 @@
 			<comment/>
 			<position>
 				<first>2189</first>
-				<second>426</second>
+				<second>396</second>
 			</position>
 			<name>Roughness</name>
 		</item>
@@ -205,7 +210,7 @@
 			<comment/>
 			<position>
 				<first>2189</first>
-				<second>490</second>
+				<second>455</second>
 			</position>
 			<name>Specular</name>
 		</item>
@@ -223,7 +228,7 @@
 			<comment/>
 			<position>
 				<first>2189</first>
-				<second>746</second>
+				<second>750</second>
 			</position>
 			<name>ViewPosition</name>
 		</item>
@@ -241,7 +246,7 @@
 			<comment/>
 			<position>
 				<first>2189</first>
-				<second>810</second>
+				<second>809</second>
 			</position>
 			<name>ViewVelocity</name>
 		</item>
@@ -352,7 +357,7 @@ Tag_LightmapTexCoord
 			<comment/>
 			<position>
 				<first>2189</first>
-				<second>234</second>
+				<second>219</second>
 			</position>
 			<name>Irradiance</name>
 		</item>
@@ -370,7 +375,7 @@ Tag_LightmapTexCoord
 			<comment/>
 			<position>
 				<first>2189</first>
-				<second>682</second>
+				<second>691</second>
 			</position>
 			<name>ViewNormal</name>
 		</item>
@@ -379,7 +384,7 @@ Tag_LightmapTexCoord
 			<comment/>
 			<position>
 				<first>2189</first>
-				<second>106</second>
+				<second>101</second>
 			</position>
 			<name>DecalResponse</name>
 		</item>
@@ -537,7 +542,7 @@ Tag_LightmapTexCoord
 			<comment/>
 			<position>
 				<first>2189</first>
-				<second>170</second>
+				<second>160</second>
 			</position>
 			<name>Emissive</name>
 		</item>
@@ -555,7 +560,7 @@ Tag_LightmapTexCoord
 			<comment/>
 			<position>
 				<first>2189</first>
-				<second>362</second>
+				<second>337</second>
 			</position>
 			<name>Opaque</name>
 		</item>
@@ -652,6 +657,10 @@ Tag_LightmapTexCoord
 					<name>Specular</name>
 				</item>
 				<item>
+					<id>{738EA421-C1AF-48FD-B6AC-85FC5FC5FB84}</id>
+					<name>Translucency</name>
+				</item>
+				<item>
 					<id>{6273D970-BDAA-48E6-96DE-5DB4268034E4}</id>
 					<name>VertexAttributes</name>
 				</item>
@@ -665,8 +674,8 @@ Tag_LightmapTexCoord
 			<id>{FB8C108B-1BA5-4345-8CCF-C8E01673F7F6}</id>
 			<comment/>
 			<position>
-				<first>1139</first>
-				<second>664</second>
+				<first>1135</first>
+				<second>660</second>
 			</position>
 			<name>Opaque</name>
 		</item>
@@ -674,8 +683,8 @@ Tag_LightmapTexCoord
 			<id>{B15305C0-C72A-458E-9408-599A88CF9F72}</id>
 			<comment/>
 			<position>
-				<first>1139</first>
-				<second>600</second>
+				<first>1135</first>
+				<second>595</second>
 			</position>
 			<name>DecalResponse</name>
 		</item>
@@ -683,8 +692,8 @@ Tag_LightmapTexCoord
 			<id>{5D0633F8-AFB5-4826-83D6-01F863ACA3A9}</id>
 			<comment/>
 			<position>
-				<first>1139</first>
-				<second>536</second>
+				<first>1135</first>
+				<second>530</second>
 			</position>
 			<name>Alpha</name>
 		</item>
@@ -692,8 +701,8 @@ Tag_LightmapTexCoord
 			<id>{075B5C6C-9A62-495B-A8A3-AE261BAB1AF7}</id>
 			<comment/>
 			<position>
-				<first>1139</first>
-				<second>216</second>
+				<first>1135</first>
+				<second>205</second>
 			</position>
 			<swizzle>x</swizzle>
 		</item>
@@ -719,8 +728,8 @@ Tag_LightmapTexCoord
 			<id>{F45A83D6-69D4-4BB7-9846-470BCBC003F0}</id>
 			<comment/>
 			<position>
-				<first>1139</first>
-				<second>472</second>
+				<first>1135</first>
+				<second>465</second>
 			</position>
 			<swizzle>x</swizzle>
 		</item>
@@ -737,8 +746,8 @@ Tag_LightmapTexCoord
 			<id>{1D101FC2-B08A-4CA0-BFB9-6662580D4819}</id>
 			<comment/>
 			<position>
-				<first>1139</first>
-				<second>344</second>
+				<first>1135</first>
+				<second>335</second>
 			</position>
 			<swizzle>xyz</swizzle>
 		</item>
@@ -746,8 +755,8 @@ Tag_LightmapTexCoord
 			<id>{AB277976-A228-4938-B520-C57910D2D0D2}</id>
 			<comment/>
 			<position>
-				<first>1139</first>
-				<second>408</second>
+				<first>1135</first>
+				<second>400</second>
 			</position>
 			<swizzle>x</swizzle>
 		</item>
@@ -773,8 +782,8 @@ Tag_LightmapTexCoord
 			<id>{0444A5C0-9EAE-42E4-9418-D03BCBAF1FF1}</id>
 			<comment/>
 			<position>
-				<first>1139</first>
-				<second>280</second>
+				<first>1135</first>
+				<second>270</second>
 			</position>
 			<swizzle>x</swizzle>
 		</item>
@@ -895,7 +904,7 @@ Tag_LightmapTexCoord
 			<comment/>
 			<position>
 				<first>2173</first>
-				<second>618</second>
+				<second>632</second>
 			</position>
 			<name>ViewDetailNormal</name>
 		</item>
@@ -1092,8 +1101,8 @@ update read. Dropped by the mesh pipeline for materials without WPO.]]></comment
 			<id>{3FC6D12D-8C7C-4F54-8407-EDC06709B1D0}</id>
 			<comment/>
 			<position>
-				<first>-767</first>
-				<second>1196</second>
+				<first>-776</first>
+				<second>1182</second>
 			</position>
 			<fragmentGuid>{9CF439FA-A6CE-410B-B4EA-6E945C992342}</fragmentGuid>
 			<inputPins>
@@ -1145,6 +1154,10 @@ update read. Dropped by the mesh pipeline for materials without WPO.]]></comment
 					<name>Specular</name>
 				</item>
 				<item>
+					<id>{738EA421-C1AF-48FD-B6AC-85FC5FC5FB84}</id>
+					<name>Translucency</name>
+				</item>
+				<item>
 					<id>{8DA998CC-C69E-4E88-BC55-F5C9FDA1CA6A}</id>
 					<name>VertexAttributes</name>
 				</item>
@@ -1175,7 +1188,7 @@ update read. Dropped by the mesh pipeline for materials without WPO.]]></comment
 			<id>{2438E41F-0B9A-40BD-9F88-13DBED8A8302}</id>
 			<comment/>
 			<position>
-				<first>-389</first>
+				<first>-357</first>
 				<second>1617</second>
 			</position>
 			<parameterDeclaration>{6880E795-07C0-5147-8419-284573E746AD}</parameterDeclaration>
@@ -1285,7 +1298,7 @@ if (gid < uint($Count))
 			<id>{481EF513-DCA0-4DC4-9AD3-A5B56FACE8B1}</id>
 			<comment/>
 			<position>
-				<first>-413</first>
+				<first>-405</first>
 				<second>1809</second>
 			</position>
 			<parameterDeclaration>{A35CDA46-1684-44C1-92B9-47B99B684D90}</parameterDeclaration>
@@ -1294,7 +1307,7 @@ if (gid < uint($Count))
 			<id>{3AE471ED-C485-4E12-979F-8872D7A7DB7A}</id>
 			<comment/>
 			<position>
-				<first>-405</first>
+				<first>-389</first>
 				<second>1873</second>
 			</position>
 			<parameterDeclaration>{C1FFA687-8FE7-C54E-AA46-23305604D4F5}</parameterDeclaration>
@@ -1343,6 +1356,24 @@ if (gid < uint($Count))
 				</item>
 			</inputPins>
 			<outputPins/>
+		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{1A9CA7D6-FF65-439E-B343-10BA1DA7669D}</id>
+			<comment/>
+			<position>
+				<first>1135</first>
+				<second>725</second>
+			</position>
+			<name>Translucency</name>
+		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{DF7009C9-614D-452E-B618-7C6ABA32A518}</id>
+			<comment/>
+			<position>
+				<first>2189</first>
+				<second>573</second>
+			</position>
+			<name>Translucency</name>
 		</item>
 	</nodes>
 	<edges>
@@ -2354,6 +2385,26 @@ if (gid < uint($Count))
 			<destination>
 				<node ref="/object/nodes/item[95]"/>
 				<id>{94473F95-5BF7-42EA-954E-391CB3839798}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[37]"/>
+				<id>{738EA421-C1AF-48FD-B6AC-85FC5FC5FB84}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[96]"/>
+				<id>{11585EBC-914D-4E6D-A10D-D01694FF9840}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[97]"/>
+				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[1]"/>
+				<id>{751BF73A-D540-4A0C-98CF-B0C532608DD9}</id>
 			</destination>
 		</item>
 	</edges>

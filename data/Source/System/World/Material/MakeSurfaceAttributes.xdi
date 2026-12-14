@@ -14,7 +14,7 @@
 			<id>{5E226B83-0061-4026-B5B7-ED42DBF63446}</id>
 			<comment/>
 			<position>
-				<first>235</first>
+				<first>266</first>
 				<second>-101</second>
 			</position>
 			<name>Inherit</name>
@@ -24,8 +24,8 @@
 			<id>{AAB0F959-D4F8-42B4-95ED-08AE1EABD898}</id>
 			<comment/>
 			<position>
-				<first>235</first>
-				<second>-37</second>
+				<first>266</first>
+				<second>-41</second>
 			</position>
 			<name>Albedo</name>
 			<optional>true</optional>
@@ -34,8 +34,8 @@
 			<id>{E2BC6128-4B47-45F2-90DD-EAB08727C84C}</id>
 			<comment/>
 			<position>
-				<first>227</first>
-				<second>155</second>
+				<first>250</first>
+				<second>139</second>
 			</position>
 			<name>Metalness</name>
 			<optional>true</optional>
@@ -44,8 +44,8 @@
 			<id>{90D3E596-1415-4837-89CF-F3507AAAE050}</id>
 			<comment/>
 			<position>
-				<first>227</first>
-				<second>219</second>
+				<first>250</first>
+				<second>199</second>
 			</position>
 			<name>Roughness</name>
 			<optional>true</optional>
@@ -54,8 +54,8 @@
 			<id>{B3745189-7FD6-48F0-A2AC-E5769DA17166}</id>
 			<comment/>
 			<position>
-				<first>235</first>
-				<second>91</second>
+				<first>266</first>
+				<second>79</second>
 			</position>
 			<name>Specular</name>
 			<optional>true</optional>
@@ -64,8 +64,8 @@
 			<id>{5D56B51C-EF42-4669-9F88-07D446673255}</id>
 			<comment/>
 			<position>
-				<first>235</first>
-				<second>347</second>
+				<first>266</first>
+				<second>379</second>
 			</position>
 			<name>Normal</name>
 			<optional>true</optional>
@@ -74,8 +74,8 @@
 			<id>{851EEB8C-0FDE-4133-8821-8AFDCA63A98E}</id>
 			<comment/>
 			<position>
-				<first>243</first>
-				<second>475</second>
+				<first>282</first>
+				<second>499</second>
 			</position>
 			<name>Alpha</name>
 			<optional>true</optional>
@@ -94,6 +94,7 @@
 				<item>Metalness</item>
 				<item>Roughness</item>
 				<item>Emissive</item>
+				<item>Translucency</item>
 				<item>Normal</item>
 				<item>Height</item>
 				<item>Alpha</item>
@@ -108,6 +109,7 @@
 				<item>{EEB495BD-DE7F-4DE8-953A-7E9B220B927F}</item>
 				<item>{EEB495BD-DE7F-4DE8-963A-7E9B220B927F}</item>
 				<item>{EEB495BD-DE7F-4DE8-9C3A-7E9B220B927F}</item>
+				<item>{0C458A0D-C8A3-45F8-8343-0D8DF9EF0264}</item>
 				<item>{EEB495BD-DE7F-4DE8-983A-7E9B220B927F}</item>
 				<item>{EEB495BD-DE7F-4DE8-9D3A-7E9B220B927F}</item>
 				<item>{EEB495BD-DE7F-4DE8-993A-7E9B220B927F}</item>
@@ -121,8 +123,8 @@
 			<id>{D7F0FE21-607C-48DB-98F1-BEA2607C6733}</id>
 			<comment/>
 			<position>
-				<first>219</first>
-				<second>539</second>
+				<first>234</first>
+				<second>559</second>
 			</position>
 			<name>Decal response</name>
 			<optional>true</optional>
@@ -131,8 +133,8 @@
 			<id>{E17C87D4-085A-409D-9642-1926DBAADBBC}</id>
 			<comment/>
 			<position>
-				<first>203</first>
-				<second>603</second>
+				<first>202</first>
+				<second>619</second>
 			</position>
 			<name>World position offset</name>
 			<optional>true</optional>
@@ -141,8 +143,8 @@
 			<id>{69D2DC0A-88A3-6B47-BFD0-2417B8C08B41}</id>
 			<comment/>
 			<position>
-				<first>235</first>
-				<second>283</second>
+				<first>266</first>
+				<second>259</second>
 			</position>
 			<name>Emissive</name>
 			<optional>true</optional>
@@ -151,8 +153,8 @@
 			<id>{778D0A8C-73B5-0241-8911-91FC33A40DA0}</id>
 			<comment/>
 			<position>
-				<first>235</first>
-				<second>27</second>
+				<first>266</first>
+				<second>19</second>
 			</position>
 			<name>Opaque</name>
 			<optional>true</optional>
@@ -161,8 +163,8 @@
 			<id>{ECADF42E-FB90-4F53-9B99-7129FF825B9A}</id>
 			<comment/>
 			<position>
-				<first>211</first>
-				<second>667</second>
+				<first>218</first>
+				<second>679</second>
 			</position>
 			<name>VertexAttributes</name>
 			<optional>true</optional>
@@ -179,10 +181,20 @@
 			<id>{BB9BD084-AAC9-406B-921B-41FDD533B988}</id>
 			<comment/>
 			<position>
-				<first>235</first>
-				<second>411</second>
+				<first>266</first>
+				<second>439</second>
 			</position>
 			<name>Height</name>
+			<optional>true</optional>
+		</item>
+		<item type="traktor.render.InputPort" version="3,traktor.render.Node:1">
+			<id>{F723039A-F76D-4EEE-A2EC-7FCEE66DEC7A}</id>
+			<comment/>
+			<position>
+				<first>234</first>
+				<second>319</second>
+			</position>
+			<name>Translucency</name>
 			<optional>true</optional>
 		</item>
 	</nodes>
@@ -259,6 +271,26 @@
 		</item>
 		<item type="traktor.render.Edge" version="1">
 			<source>
+				<node ref="/object/nodes/item[12]"/>
+				<id>{9AE16BB1-EB68-45A0-A878-8D01C210082B}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[8]"/>
+				<id>{EEB495BD-DE7F-4DE8-9E3A-7E9B220B927F}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[11]"/>
+				<id>{9AE16BB1-EB68-45A0-A878-8D01C210082B}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[8]"/>
+				<id>{EEB495BD-DE7F-4DE8-9C3A-7E9B220B927F}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
 				<node ref="/object/nodes/item[9]"/>
 				<id>{9AE16BB1-EB68-45A0-A878-8D01C210082B}</id>
 			</source>
@@ -289,32 +321,12 @@
 		</item>
 		<item type="traktor.render.Edge" version="1">
 			<source>
-				<node ref="/object/nodes/item[12]"/>
-				<id>{9AE16BB1-EB68-45A0-A878-8D01C210082B}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[8]"/>
-				<id>{EEB495BD-DE7F-4DE8-9E3A-7E9B220B927F}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
 				<node ref="/object/nodes/item[6]"/>
 				<id>{9AE16BB1-EB68-45A0-A878-8D01C210082B}</id>
 			</source>
 			<destination>
 				<node ref="/object/nodes/item[8]"/>
 				<id>{EEB495BD-DE7F-4DE8-983A-7E9B220B927F}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
-				<node ref="/object/nodes/item[11]"/>
-				<id>{9AE16BB1-EB68-45A0-A878-8D01C210082B}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[8]"/>
-				<id>{EEB495BD-DE7F-4DE8-9C3A-7E9B220B927F}</id>
 			</destination>
 		</item>
 		<item type="traktor.render.Edge" version="1">
@@ -335,6 +347,16 @@
 			<destination>
 				<node ref="/object/nodes/item[8]"/>
 				<id>{EEB495BD-DE7F-4DE8-9D3A-7E9B220B927F}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[16]"/>
+				<id>{9AE16BB1-EB68-45A0-A878-8D01C210082B}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[8]"/>
+				<id>{0C458A0D-C8A3-45F8-8343-0D8DF9EF0264}</id>
 			</destination>
 		</item>
 	</edges>

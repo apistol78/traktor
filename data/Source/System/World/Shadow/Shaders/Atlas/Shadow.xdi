@@ -5,8 +5,8 @@
 			<id>{DFBE684D-C1FF-9644-9A8D-7E562F232CE9}</id>
 			<comment/>
 			<position>
-				<first>-529</first>
-				<second>2012</second>
+				<first>-526</first>
+				<second>2045</second>
 			</position>
 			<name>ViewPosition</name>
 			<optional>false</optional>
@@ -15,8 +15,8 @@
 			<id>{5AD1E6A5-CBF8-2642-A06D-D78DAD2D920C}</id>
 			<comment/>
 			<position>
-				<first>-251</first>
-				<second>2076</second>
+				<first>-248</first>
+				<second>2109</second>
 			</position>
 			<name>ViewToLight</name>
 			<optional>false</optional>
@@ -42,11 +42,7 @@
 		</item>
 		<item type="traktor.render.MulAdd" version="traktor.render.Node:1">
 			<id>{C382007F-F7E0-794C-A803-C22441CA6A50}</id>
-			<comment><![CDATA[
-			
-Shadow map texcoord
-			
-			]]></comment>
+			<comment><![CDATA[Shadow map texcoord			]]></comment>
 			<position>
 				<first>747</first>
 				<second>1955</second>
@@ -62,22 +58,18 @@ Shadow map texcoord
 		</item>
 		<item type="traktor.render.Transform" version="traktor.render.Node:1">
 			<id>{01CC22A9-449D-F24E-8329-C6158838EC09}</id>
-			<comment><![CDATA[
-			
-Light space position
-			
-			]]></comment>
+			<comment><![CDATA[Light space position]]></comment>
 			<position>
-				<first>27</first>
-				<second>2019</second>
+				<first>29</first>
+				<second>2052</second>
 			</position>
 		</item>
 		<item type="traktor.render.Swizzle" version="traktor.render.Node:1">
 			<id>{C7BDA450-3EE1-0E40-B8FC-C5305072B146}</id>
 			<comment/>
 			<position>
-				<first>-216</first>
-				<second>2012</second>
+				<first>-213</first>
+				<second>2045</second>
 			</position>
 			<swizzle>xyz1</swizzle>
 		</item>
@@ -85,8 +77,8 @@ Light space position
 			<id>{749E2D95-B2A6-3445-B4F9-1B946C4B13D3}</id>
 			<comment/>
 			<position>
-				<first>293</first>
-				<second>2012</second>
+				<first>302</first>
+				<second>2134</second>
 			</position>
 			<swizzle>w</swizzle>
 		</item>
@@ -132,8 +124,8 @@ Light space position
 			<id>{61CBC4A4-25BA-BB42-9E2A-6A97004D4AB9}</id>
 			<comment/>
 			<position>
-				<first>3520</first>
-				<second>699</second>
+				<first>3528</first>
+				<second>792</second>
 			</position>
 		</item>
 		<item type="traktor.render.Swizzle" version="traktor.render.Node:1">
@@ -149,8 +141,8 @@ Light space position
 			<id>{A205F677-47A3-4A4E-8C02-040DB7E7971F}</id>
 			<comment/>
 			<position>
-				<first>3046</first>
-				<second>699</second>
+				<first>3051</first>
+				<second>616</second>
 			</position>
 			<minFilter>Linear</minFilter>
 			<mipFilter>Linear</mipFilter>
@@ -167,8 +159,8 @@ Light space position
 			<id>{E682DEC5-CEBE-004A-B7D1-9EBB1312004A}</id>
 			<comment/>
 			<position>
-				<first>2812</first>
-				<second>752</second>
+				<first>2817</first>
+				<second>670</second>
 			</position>
 		</item>
 		<item type="traktor.render.Swizzle" version="traktor.render.Node:1">
@@ -303,8 +295,8 @@ Light space position
 			<id>{9BF7BAA5-1A93-834C-955B-1D1BEC105033}</id>
 			<comment/>
 			<position>
-				<first>1433</first>
-				<second>788</second>
+				<first>1438</first>
+				<second>826</second>
 			</position>
 			<value>0</value>
 		</item>
@@ -595,8 +587,8 @@ Light space position
 			<id>{4164E15A-ED47-4058-A314-F832BAC60D23}</id>
 			<comment/>
 			<position>
-				<first>2825</first>
-				<second>688</second>
+				<first>2830</first>
+				<second>606</second>
 			</position>
 			<name>L_ShadowMap</name>
 		</item>
@@ -672,6 +664,24 @@ Light space position
 			</position>
 			<swizzle>x</swizzle>
 		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{3F186344-F1BE-447E-91D9-A38E68BA0FAB}</id>
+			<comment/>
+			<position>
+				<first>3724</first>
+				<second>832</second>
+			</position>
+			<name>L_Sample</name>
+		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{D94EC989-7E32-4559-931C-43803E607DF9}</id>
+			<comment/>
+			<position>
+				<first>1428</first>
+				<second>776</second>
+			</position>
+			<name>L_Sample</name>
+		</item>
 	</nodes>
 	<edges>
 		<item type="traktor.render.Edge" version="1">
@@ -732,16 +742,6 @@ Light space position
 			<destination>
 				<node ref="/object/nodes/item[4]"/>
 				<id>{567A2DC4-F113-4DE2-917A-791917DA5DA5}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
-				<node ref="/object/nodes/item[13]"/>
-				<id>{32FD3DAA-16C1-44C8-8A1E-E9ECF97F31D2}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[12]"/>
-				<id>{416E14C7-223F-4249-8B99-DF2D33E1925F}</id>
 			</destination>
 		</item>
 		<item type="traktor.render.Edge" version="1">
@@ -1414,6 +1414,26 @@ Light space position
 				<id>{11585EBC-914D-4E6D-A10D-D01694FF9840}</id>
 			</destination>
 		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[13]"/>
+				<id>{32FD3DAA-16C1-44C8-8A1E-E9ECF97F31D2}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[73]"/>
+				<id>{11585EBC-914D-4E6D-A10D-D01694FF9840}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[74]"/>
+				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[12]"/>
+				<id>{416E14C7-223F-4249-8B99-DF2D33E1925F}</id>
+			</destination>
+		</item>
 	</edges>
 	<groups>
 		<item type="traktor.render.Group">
@@ -1424,8 +1444,8 @@ Light space position
 				<second>495</second>
 			</position>
 			<size>
-				<first>2502</first>
-				<second>579</second>
+				<first>2546</first>
+				<second>586</second>
 			</size>
 		</item>
 		<item type="traktor.render.Group">

@@ -56,6 +56,42 @@
 			</position>
 			<parameterDeclaration>{3D8E8785-5460-2D4A-A114-F70E69EFE6C5}</parameterDeclaration>
 		</item>
+		<item type="traktor.render.Script" version="8,traktor.render.Node:1">
+			<id>{1D250B9C-97D9-4B21-BD21-D1733588B4C9}</id>
+			<comment/>
+			<position>
+				<first>1821</first>
+				<second>260</second>
+			</position>
+			<name>Unpack Decal Response</name>
+			<technique/>
+			<domain>Undefined</domain>
+			<localSize>
+				<X>1</X>
+				<Y>1</Y>
+				<Z>1</Z>
+			</localSize>
+			<useRayTracing>false</useRayTracing>
+			<include/>
+			<inputPins>
+				<item>
+					<id>{B91BE517-A43D-4F8D-945D-C9ED40467D12}</id>
+					<name>Input</name>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{0C608B76-2148-4E8C-AC22-494063FA8939}</id>
+					<name>Output</name>
+					<type>Scalar</type>
+				</item>
+			</outputPins>
+			<script><![CDATA[
+// See "Pack Decal Response" in GBufferWrite; decal response is in the high nibble.
+const uint v = uint($Input.x * 255.0f + 0.5f);
+$Output = float(v >> 4) / 15.0f;
+]]></script>
+		</item>
 	</nodes>
 	<edges>
 		<item type="traktor.render.Edge" version="1">
@@ -84,8 +120,8 @@
 				<id>{ADB4FC1D-3726-4CC5-B4D5-1E2468274325}</id>
 			</source>
 			<destination>
-				<node ref="/object/nodes/item[1]"/>
-				<id>{731844D4-AFDC-4EAA-8B41-C4BA2455898F}</id>
+				<node ref="/object/nodes/item[5]"/>
+				<id>{B91BE517-A43D-4F8D-945D-C9ED40467D12}</id>
 			</destination>
 		</item>
 		<item type="traktor.render.Edge" version="1">
@@ -96,6 +132,16 @@
 			<destination>
 				<node ref="/object/nodes/item[2]"/>
 				<id>{32EB5230-1F0D-40B8-93F6-9C8E5469454E}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[5]"/>
+				<id>{0C608B76-2148-4E8C-AC22-494063FA8939}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[1]"/>
+				<id>{731844D4-AFDC-4EAA-8B41-C4BA2455898F}</id>
 			</destination>
 		</item>
 	</edges>

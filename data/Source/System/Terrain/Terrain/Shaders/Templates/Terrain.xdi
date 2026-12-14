@@ -1317,8 +1317,8 @@ $Output = gl_DrawID;
 			<id>{C0605AFC-305C-4C66-B1FB-9B0820D04AE3}</id>
 			<comment/>
 			<position>
-				<first>1172</first>
-				<second>-1719</second>
+				<first>1146</first>
+				<second>-1781</second>
 			</position>
 			<fragmentGuid>{9CF439FA-A6CE-410B-B4EA-6E945C992342}</fragmentGuid>
 			<inputPins>
@@ -1346,6 +1346,10 @@ $Output = gl_DrawID;
 					<name>Emissive</name>
 				</item>
 				<item>
+					<id>{733B8764-2882-4E32-966A-4C35D355349D}</id>
+					<name>Height</name>
+				</item>
+				<item>
 					<id>{FF21298E-FCDC-4239-8465-31F94AC4F39A}</id>
 					<name>Metalness</name>
 				</item>
@@ -1364,6 +1368,10 @@ $Output = gl_DrawID;
 				<item>
 					<id>{4798B70B-BF13-4668-A68B-F0FFCE76CCD3}</id>
 					<name>Specular</name>
+				</item>
+				<item>
+					<id>{738EA421-C1AF-48FD-B6AC-85FC5FC5FB84}</id>
+					<name>Translucency</name>
 				</item>
 				<item>
 					<id>{6273D970-BDAA-48E6-96DE-5DB4268034E4}</id>
@@ -1636,8 +1644,8 @@ $Output = gl_DrawID;
 			<id>{FAE9FEFC-FA41-4EDC-8043-B5579E7A8BA6}</id>
 			<comment/>
 			<position>
-				<first>948</first>
-				<second>-1642</second>
+				<first>932</first>
+				<second>-1702</second>
 			</position>
 			<name>SurfaceAttributes</name>
 		</item>

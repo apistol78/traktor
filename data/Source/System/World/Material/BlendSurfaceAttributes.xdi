@@ -88,6 +88,10 @@
 					<name>Specular</name>
 				</item>
 				<item>
+					<id>{738EA421-C1AF-48FD-B6AC-85FC5FC5FB84}</id>
+					<name>Translucency</name>
+				</item>
+				<item>
 					<id>{6273D970-BDAA-48E6-96DE-5DB4268034E4}</id>
 					<name>VertexAttributes</name>
 				</item>
@@ -152,6 +156,10 @@
 				<item>
 					<id>{1F2A1E66-8934-4B85-8018-2826F53BB222}</id>
 					<name>Specular</name>
+				</item>
+				<item>
+					<id>{738EA421-C1AF-48FD-B6AC-85FC5FC5FB84}</id>
+					<name>Translucency</name>
 				</item>
 				<item>
 					<id>{6273D970-BDAA-48E6-96DE-5DB4268034E4}</id>
@@ -225,6 +233,11 @@
 				<item>
 					<id>{3DBD80CA-6AB3-4B71-AE84-21B1505D9308}</id>
 					<name>Specular</name>
+					<optional>true</optional>
+				</item>
+				<item>
+					<id>{F723039A-F76D-4EEE-A2EC-7FCEE66DEC7A}</id>
+					<name>Translucency</name>
 					<optional>true</optional>
 				</item>
 				<item>

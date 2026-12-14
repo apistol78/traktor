@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <object type="traktor.render.ShaderGraph" version="traktor.render.Graph:1">
 	<nodes>
-		<item type="traktor.render.BundleSplit" version="traktor.render.Node:1">
+		<item type="traktor.render.BundleSplit" version="1,traktor.render.Node:1">
 			<id>{CE356640-AA3B-4438-A964-6D331A68DFEA}</id>
 			<comment/>
 			<position>
@@ -18,10 +18,26 @@
 				<item>Decal response</item>
 				<item>World position offset</item>
 				<item>Emissive</item>
+				<item>Translucency</item>
 				<item>Height</item>
 				<item>Opaque</item>
 				<item>VertexAttributes</item>
 			</names>
+			<ids>
+				<item>{D596E4E4-1A78-4D80-BD6B-6DEEF934EDEC}</item>
+				<item>{D596E4E4-1A78-4D80-BE6B-6DEEF934EDEC}</item>
+				<item>{D596E4E4-1A78-4D80-BF6B-6DEEF934EDEC}</item>
+				<item>{D596E4E4-1A78-4D80-C06B-6DEEF934EDEC}</item>
+				<item>{D596E4E4-1A78-4D80-C16B-6DEEF934EDEC}</item>
+				<item>{D596E4E4-1A78-4D80-C26B-6DEEF934EDEC}</item>
+				<item>{D596E4E4-1A78-4D80-C36B-6DEEF934EDEC}</item>
+				<item>{D596E4E4-1A78-4D80-C46B-6DEEF934EDEC}</item>
+				<item>{D596E4E4-1A78-4D80-C56B-6DEEF934EDEC}</item>
+				<item>{0AAE96F8-8069-430A-858F-0E30DD764162}</item>
+				<item>{D596E4E4-1A78-4D80-C66B-6DEEF934EDEC}</item>
+				<item>{D596E4E4-1A78-4D80-C76B-6DEEF934EDEC}</item>
+				<item>{D596E4E4-1A78-4D80-C86B-6DEEF934EDEC}</item>
+			</ids>
 		</item>
 		<item type="traktor.render.InputPort" version="3,traktor.render.Node:1">
 			<id>{D55AC672-5F6E-429B-9759-E8CFD9383F73}</id>
@@ -38,7 +54,7 @@
 			<comment/>
 			<position>
 				<first>786</first>
-				<second>21</second>
+				<second>-18</second>
 			</position>
 			<name>Albedo</name>
 		</item>
@@ -47,7 +63,7 @@
 			<comment/>
 			<position>
 				<first>786</first>
-				<second>57</second>
+				<second>18</second>
 			</position>
 			<name>Metalness</name>
 		</item>
@@ -56,7 +72,7 @@
 			<comment/>
 			<position>
 				<first>786</first>
-				<second>93</second>
+				<second>54</second>
 			</position>
 			<name>Roughness</name>
 		</item>
@@ -65,7 +81,7 @@
 			<comment/>
 			<position>
 				<first>786</first>
-				<second>129</second>
+				<second>90</second>
 			</position>
 			<name>Specular</name>
 		</item>
@@ -74,7 +90,7 @@
 			<comment/>
 			<position>
 				<first>786</first>
-				<second>165</second>
+				<second>126</second>
 			</position>
 			<name>Normal</name>
 		</item>
@@ -83,7 +99,7 @@
 			<comment/>
 			<position>
 				<first>786</first>
-				<second>201</second>
+				<second>162</second>
 			</position>
 			<name>Alpha</name>
 		</item>
@@ -92,7 +108,7 @@
 			<comment/>
 			<position>
 				<first>786</first>
-				<second>237</second>
+				<second>198</second>
 			</position>
 			<name>Decal response</name>
 		</item>
@@ -101,7 +117,7 @@
 			<comment/>
 			<position>
 				<first>786</first>
-				<second>273</second>
+				<second>234</second>
 			</position>
 			<name>World position offset</name>
 		</item>
@@ -110,7 +126,7 @@
 			<comment/>
 			<position>
 				<first>786</first>
-				<second>309</second>
+				<second>270</second>
 			</position>
 			<name>Emissive</name>
 		</item>
@@ -119,7 +135,7 @@
 			<comment/>
 			<position>
 				<first>786</first>
-				<second>381</second>
+				<second>378</second>
 			</position>
 			<name>Opaque</name>
 		</item>
@@ -128,7 +144,7 @@
 			<comment/>
 			<position>
 				<first>786</first>
-				<second>417</second>
+				<second>414</second>
 			</position>
 			<name>VertexAttributes</name>
 		</item>
@@ -137,9 +153,18 @@
 			<comment/>
 			<position>
 				<first>786</first>
-				<second>345</second>
+				<second>342</second>
 			</position>
 			<name>Height</name>
+		</item>
+		<item type="traktor.render.OutputPort" version="traktor.render.Node:1">
+			<id>{738EA421-C1AF-48FD-B6AC-85FC5FC5FB84}</id>
+			<comment/>
+			<position>
+				<first>786</first>
+				<second>306</second>
+			</position>
+			<name>Translucency</name>
 		</item>
 	</nodes>
 	<edges>
@@ -270,6 +295,16 @@
 			</source>
 			<destination>
 				<node ref="/object/nodes/item[13]"/>
+				<id>{731844D4-AFDC-4EAA-8B41-C4BA2455898F}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item"/>
+				<id>{0AAE96F8-8069-430A-858F-0E30DD764162}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[14]"/>
 				<id>{731844D4-AFDC-4EAA-8B41-C4BA2455898F}</id>
 			</destination>
 		</item>

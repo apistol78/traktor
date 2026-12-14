@@ -47,6 +47,10 @@
 					<name>Specular</name>
 				</item>
 				<item>
+					<id>{99A3F719-5ABD-446E-97AF-29A892385B62}</id>
+					<name>Translucency</name>
+				</item>
+				<item>
 					<id>{F26708F9-F91E-8E4F-9D47-3FCBAA6CE65A}</id>
 					<name>ViewNormal</name>
 				</item>
@@ -203,8 +207,8 @@
 			<id>{87E006FB-B6AF-3A40-B149-4B02D2BD9081}</id>
 			<comment/>
 			<position>
-				<first>3206</first>
-				<second>-1594</second>
+				<first>3214</first>
+				<second>-1597</second>
 			</position>
 			<name>L_ViewDirection</name>
 		</item>
@@ -213,7 +217,7 @@
 			<comment/>
 			<position>
 				<first>3214</first>
-				<second>-1338</second>
+				<second>-1353</second>
 			</position>
 			<name>L_Roughness</name>
 		</item>
@@ -487,7 +491,7 @@
 			<comment/>
 			<position>
 				<first>3214</first>
-				<second>-1530</second>
+				<second>-1536</second>
 			</position>
 			<name>L_Direction</name>
 		</item>
@@ -504,7 +508,7 @@
 			<comment/>
 			<position>
 				<first>382</first>
-				<second>-1106</second>
+				<second>-1112</second>
 			</position>
 			<name>L_ViewPosition</name>
 		</item>
@@ -513,7 +517,7 @@
 			<comment/>
 			<position>
 				<first>382</first>
-				<second>-1170</second>
+				<second>-1166</second>
 			</position>
 			<name>L_ViewNormal</name>
 		</item>
@@ -522,7 +526,7 @@
 			<comment/>
 			<position>
 				<first>382</first>
-				<second>-1298</second>
+				<second>-1328</second>
 			</position>
 			<name>L_Roughness</name>
 		</item>
@@ -540,7 +544,7 @@
 			<comment/>
 			<position>
 				<first>3214</first>
-				<second>-1274</second>
+				<second>-1292</second>
 			</position>
 			<name>L_Color</name>
 		</item>
@@ -622,7 +626,7 @@
 			<comment/>
 			<position>
 				<first>382</first>
-				<second>-1362</second>
+				<second>-1382</second>
 			</position>
 			<name>L_Metalness</name>
 		</item>
@@ -700,7 +704,7 @@
 			<comment/>
 			<position>
 				<first>382</first>
-				<second>-1234</second>
+				<second>-1274</second>
 			</position>
 			<name>L_SpecularG</name>
 		</item>
@@ -1002,7 +1006,7 @@ else
 			<id>{EC854AD8-5264-5D4C-83FF-8167663DA901}</id>
 			<comment/>
 			<position>
-				<first>4147</first>
+				<first>4145</first>
 				<second>-2889</second>
 			</position>
 			<name>L_AtlasTransform</name>
@@ -1407,7 +1411,7 @@ Eye direction
 			<comment/>
 			<position>
 				<first>3214</first>
-				<second>-1402</second>
+				<second>-1414</second>
 			</position>
 			<name>L_Metalness</name>
 		</item>
@@ -1820,7 +1824,7 @@ $Output = vec4(Lout.xyz, 0.0f);
 			<comment/>
 			<position>
 				<first>3214</first>
-				<second>-1466</second>
+				<second>-1475</second>
 			</position>
 			<name>L_Albedo</name>
 		</item>
@@ -2155,7 +2159,7 @@ $F0 = vec4(CalculateF0(albedo, metallic), 0.0f);
 			<comment/>
 			<position>
 				<first>3214</first>
-				<second>-1210</second>
+				<second>-1231</second>
 			</position>
 			<name>L_SpecularG</name>
 		</item>
@@ -2730,7 +2734,7 @@ $Output = vec4(
 			<comment/>
 			<position>
 				<first>382</first>
-				<second>-1426</second>
+				<second>-1436</second>
 			</position>
 			<name>L_Emissive</name>
 		</item>
@@ -3087,8 +3091,8 @@ $U = 1.0f - d;
 			<id>{9DF5B021-D529-4945-B25E-6D25A3B050B1}</id>
 			<comment/>
 			<position>
-				<first>3561</first>
-				<second>-3136</second>
+				<first>3527</first>
+				<second>-3086</second>
 			</position>
 		</item>
 		<item type="traktor.render.MemberValue" version="traktor.render.Node:1">
@@ -3632,8 +3636,8 @@ $Output = $MetricBias * $ShadowType.z / (depth * depth);
 			<id>{8338333C-B7A9-42A9-9057-916AF3F9D495}</id>
 			<comment/>
 			<position>
-				<first>2100</first>
-				<second>1100</second>
+				<first>2102</first>
+				<second>1150</second>
 			</position>
 			<name>L_ShadowPosition</name>
 		</item>
@@ -3641,8 +3645,8 @@ $Output = $MetricBias * $ShadowType.z / (depth * depth);
 			<id>{930D7697-4749-4E24-BEC1-97E693F0AA8A}</id>
 			<comment/>
 			<position>
-				<first>2100</first>
-				<second>1160</second>
+				<first>2102</first>
+				<second>1191</second>
 			</position>
 			<name>L_ShadowPosition</name>
 		</item>
@@ -3711,7 +3715,7 @@ $Output = $MetricBias * $ShadowType.z / (depth * depth);
 			<id>{2C5C4774-DD62-4685-8EF6-2DF1773BA536}</id>
 			<comment/>
 			<position>
-				<first>2137</first>
+				<first>2182</first>
 				<second>1462</second>
 			</position>
 			<name>L_ShadowPosition</name>
@@ -3738,8 +3742,8 @@ $Output = $MetricBias * $ShadowType.z / (depth * depth);
 			<id>{5CC66985-650D-4847-9D65-416AB470B66B}</id>
 			<comment/>
 			<position>
-				<first>2221</first>
-				<second>1610</second>
+				<first>2182</first>
+				<second>1687</second>
 			</position>
 			<parameterDeclaration>{F67DC97C-6998-3743-9E39-137850D48C97}</parameterDeclaration>
 		</item>
@@ -3751,6 +3755,199 @@ $Output = $MetricBias * $ShadowType.z / (depth * depth);
 				<second>1561</second>
 			</position>
 			<parameterDeclaration>{4FAD9362-0B48-CC41-A154-D6806896E9E6}</parameterDeclaration>
+		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{0751AE64-493B-4491-A081-4747B417F446}</id>
+			<comment/>
+			<position>
+				<first>384</first>
+				<second>-1220</second>
+			</position>
+			<name>L_Translucency</name>
+		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{9779780A-AC15-4EBA-A9F5-4F1EB5992A28}</id>
+			<comment/>
+			<position>
+				<first>3214</first>
+				<second>-1170</second>
+			</position>
+			<name>L_Translucency</name>
+		</item>
+		<item type="traktor.render.Script" version="8,traktor.render.Node:1">
+			<id>{B9ED4690-2C24-454D-8F11-A76EC1545D84}</id>
+			<comment/>
+			<position>
+				<first>3475</first>
+				<second>-1300</second>
+			</position>
+			<name>CalculateTransmission</name>
+			<technique/>
+			<domain>Undefined</domain>
+			<localSize>
+				<X>1</X>
+				<Y>1</Y>
+				<Z>1</Z>
+			</localSize>
+			<useRayTracing>false</useRayTracing>
+			<include/>
+			<inputPins>
+				<item>
+					<id>{D7B04A35-8A97-47CE-AF4F-E7DC3923597C}</id>
+					<name>N</name>
+				</item>
+				<item>
+					<id>{B0F1B762-E012-4E44-BBDE-AF9C18DFEE8B}</id>
+					<name>L</name>
+				</item>
+				<item>
+					<id>{0D7B1AB3-51D5-4717-804F-D7442A817C79}</id>
+					<name>Albedo</name>
+				</item>
+				<item>
+					<id>{83CEC53B-89A5-4A1A-9D68-41EEC8E5AC8F}</id>
+					<name>Radiance</name>
+				</item>
+				<item>
+					<id>{9899C833-17A5-4140-8C57-AC04B2CBC87E}</id>
+					<name>Translucency</name>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{7B455FF1-7E87-43E6-A09C-9EDF05DA10BD}</id>
+					<name>Output</name>
+					<type>Vector</type>
+				</item>
+			</outputPins>
+			<script><![CDATA[
+// Diffuse transmission through thin translucent surfaces, such as leaves;
+// light arriving at the back side scatters out of the front side.
+// Wrapped slightly so the transition from front to back lit is soft.
+// Not shadowed since the surface is mostly occluded by the very canopy
+// the light is passing through.
+const float PI = 3.14159265359f;
+const vec3 N = $N.xyz;
+const vec3 L = $L.xyz;
+const float back = clamp((0.25f - dot(N, L)) / 1.25f, 0.0f, 1.0f);
+$Output = vec4($Albedo.xyz * $Radiance.xyz * ($Translucency.x * back / PI), 0.0f);
+]]></script>
+		</item>
+		<item type="traktor.render.Add" version="traktor.render.Node:1">
+			<id>{CD32B0ED-A164-4D0D-B4E7-C02EF8E486D1}</id>
+			<comment/>
+			<position>
+				<first>3739</first>
+				<second>-1577</second>
+			</position>
+		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{9D02371B-A944-4A04-9045-D035FFFFCDA0}</id>
+			<comment/>
+			<position>
+				<first>4145</first>
+				<second>-3324</second>
+			</position>
+			<name>L_ViewToLight0</name>
+		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{81FDFFD9-468C-49FB-A5CE-8649224B924E}</id>
+			<comment/>
+			<position>
+				<first>2118</first>
+				<second>986</second>
+			</position>
+			<name>L_ViewToLight0</name>
+		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{93F2227B-D734-4DDA-911B-A62A4293EDA3}</id>
+			<comment/>
+			<position>
+				<first>2198</first>
+				<second>1507</second>
+			</position>
+			<name>L_ViewToLight0</name>
+		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{F238CE2A-12E1-412B-B6AF-A22965BD2D6E}</id>
+			<comment/>
+			<position>
+				<first>4145</first>
+				<second>-3251</second>
+			</position>
+			<name>L_ViewToLight1</name>
+		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{261EF16A-C922-42A3-B1B0-B54CDDE3CBDB}</id>
+			<comment/>
+			<position>
+				<first>2118</first>
+				<second>1027</second>
+			</position>
+			<name>L_ViewToLight1</name>
+		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{9BFB96EA-A43B-457B-B0C4-248CAFEFF2BB}</id>
+			<comment/>
+			<position>
+				<first>2198</first>
+				<second>1552</second>
+			</position>
+			<name>L_ViewToLight1</name>
+		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{B01C8ADA-30B8-4657-83D9-9216884F9277}</id>
+			<comment/>
+			<position>
+				<first>4145</first>
+				<second>-3031</second>
+			</position>
+			<name>L_ViewToLight2</name>
+		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{600F3B85-9209-4062-9C45-E56CE8740C23}</id>
+			<comment/>
+			<position>
+				<first>2118</first>
+				<second>1068</second>
+			</position>
+			<name>L_ViewToLight2</name>
+		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{7A5B69FC-D41A-46B8-AE1D-C1C8E8BF0BB4}</id>
+			<comment/>
+			<position>
+				<first>2198</first>
+				<second>1597</second>
+			</position>
+			<name>L_ViewToLight2</name>
+		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{76E5A2A5-108D-4780-9D8B-E64BB5A0807B}</id>
+			<comment/>
+			<position>
+				<first>4145</first>
+				<second>-2951</second>
+			</position>
+			<name>L_ViewToLight3</name>
+		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{95ACA9E3-8F48-47D8-8975-C2E6D68C47F1}</id>
+			<comment/>
+			<position>
+				<first>2198</first>
+				<second>1642</second>
+			</position>
+			<name>L_ViewToLight3</name>
+		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{08B2B6F3-5FA2-47B8-9DD2-404426706177}</id>
+			<comment/>
+			<position>
+				<first>2118</first>
+				<second>1109</second>
+			</position>
+			<name>L_ViewToLight3</name>
 		</item>
 	</nodes>
 	<edges>
@@ -4732,26 +4929,6 @@ $Output = $MetricBias * $ShadowType.z / (depth * depth);
 			<destination>
 				<node ref="/object/nodes/item[157]"/>
 				<id>{FC909227-92BE-AE40-B66F-96092F18AAD5}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
-				<node ref="/object/nodes/item[157]"/>
-				<id>{F0ECF6D5-D9C3-6B43-80DD-37D789913937}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[43]"/>
-				<id>{69997292-C813-490C-910C-620B9AD3A2BB}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
-				<node ref="/object/nodes/item[43]"/>
-				<id>{9E839249-E9B9-4736-8BDD-A95A1C892B42}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[41]"/>
-				<id>{11585EBC-914D-4E6D-A10D-D01694FF9840}</id>
 			</destination>
 		</item>
 		<item type="traktor.render.Edge" version="1">
@@ -6286,16 +6463,6 @@ $Output = $MetricBias * $ShadowType.z / (depth * depth);
 		</item>
 		<item type="traktor.render.Edge" version="1">
 			<source>
-				<node ref="/object/nodes/item[140]"/>
-				<id>{E6DBE5B6-98AA-419A-92EA-B7D3E76D207C}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[43]"/>
-				<id>{D2D716D6-C4A1-471F-894A-D718515F6281}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
 				<node ref="/object/nodes/item[268]"/>
 				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
 			</source>
@@ -6636,46 +6803,6 @@ $Output = $MetricBias * $ShadowType.z / (depth * depth);
 		</item>
 		<item type="traktor.render.Edge" version="1">
 			<source>
-				<node ref="/object/nodes/item[252]"/>
-				<id>{E0CC277C-5538-4F0E-82FC-CC85217F4E53}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[286]"/>
-				<id>{545C91E3-2AFE-405C-9903-DC85F3267F26}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
-				<node ref="/object/nodes/item[253]"/>
-				<id>{E0CC277C-5538-4F0E-82FC-CC85217F4E53}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[286]"/>
-				<id>{DF5E6E34-BF76-4A95-AA84-A3507F162985}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
-				<node ref="/object/nodes/item[254]"/>
-				<id>{E0CC277C-5538-4F0E-82FC-CC85217F4E53}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[286]"/>
-				<id>{0C8B8777-9A38-4A69-87CB-F583D647B185}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
-				<node ref="/object/nodes/item[255]"/>
-				<id>{E0CC277C-5538-4F0E-82FC-CC85217F4E53}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[286]"/>
-				<id>{6B36E56F-E6BA-4D51-ACD5-E8391D4BEBFE}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
 				<node ref="/object/nodes/item[288]"/>
 				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
 			</source>
@@ -6712,46 +6839,6 @@ $Output = $MetricBias * $ShadowType.z / (depth * depth);
 			<destination>
 				<node ref="/object/nodes/item[289]"/>
 				<id>{9A3DA6D6-9118-4C9D-9FB9-06B5887425CF}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
-				<node ref="/object/nodes/item[252]"/>
-				<id>{E0CC277C-5538-4F0E-82FC-CC85217F4E53}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[289]"/>
-				<id>{6C760F7F-A445-4155-B495-6360E32D3DB8}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
-				<node ref="/object/nodes/item[253]"/>
-				<id>{E0CC277C-5538-4F0E-82FC-CC85217F4E53}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[289]"/>
-				<id>{2841D452-EE8B-4E6C-8B50-03D9A8E49921}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
-				<node ref="/object/nodes/item[254]"/>
-				<id>{E0CC277C-5538-4F0E-82FC-CC85217F4E53}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[289]"/>
-				<id>{B37D5E24-4EC3-4599-81DF-C1B297032582}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
-				<node ref="/object/nodes/item[255]"/>
-				<id>{E0CC277C-5538-4F0E-82FC-CC85217F4E53}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[289]"/>
-				<id>{4368592D-6FDA-443D-B779-E04857E34D42}</id>
 			</destination>
 		</item>
 		<item type="traktor.render.Edge" version="1">
@@ -6814,6 +6901,236 @@ $Output = $MetricBias * $ShadowType.z / (depth * depth);
 				<id>{11585EBC-914D-4E6D-A10D-D01694FF9840}</id>
 			</destination>
 		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item"/>
+				<id>{99A3F719-5ABD-446E-97AF-29A892385B62}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[295]"/>
+				<id>{11585EBC-914D-4E6D-A10D-D01694FF9840}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[15]"/>
+				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[297]"/>
+				<id>{D7B04A35-8A97-47CE-AF4F-E7DC3923597C}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[42]"/>
+				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[297]"/>
+				<id>{B0F1B762-E012-4E44-BBDE-AF9C18DFEE8B}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[158]"/>
+				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[297]"/>
+				<id>{0D7B1AB3-51D5-4717-804F-D7442A817C79}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[48]"/>
+				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[297]"/>
+				<id>{83CEC53B-89A5-4A1A-9D68-41EEC8E5AC8F}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[252]"/>
+				<id>{E0CC277C-5538-4F0E-82FC-CC85217F4E53}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[299]"/>
+				<id>{11585EBC-914D-4E6D-A10D-D01694FF9840}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[300]"/>
+				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[286]"/>
+				<id>{545C91E3-2AFE-405C-9903-DC85F3267F26}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[301]"/>
+				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[289]"/>
+				<id>{6C760F7F-A445-4155-B495-6360E32D3DB8}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[253]"/>
+				<id>{E0CC277C-5538-4F0E-82FC-CC85217F4E53}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[302]"/>
+				<id>{11585EBC-914D-4E6D-A10D-D01694FF9840}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[303]"/>
+				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[286]"/>
+				<id>{DF5E6E34-BF76-4A95-AA84-A3507F162985}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[304]"/>
+				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[289]"/>
+				<id>{2841D452-EE8B-4E6C-8B50-03D9A8E49921}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[254]"/>
+				<id>{E0CC277C-5538-4F0E-82FC-CC85217F4E53}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[305]"/>
+				<id>{11585EBC-914D-4E6D-A10D-D01694FF9840}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[306]"/>
+				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[286]"/>
+				<id>{0C8B8777-9A38-4A69-87CB-F583D647B185}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[307]"/>
+				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[289]"/>
+				<id>{B37D5E24-4EC3-4599-81DF-C1B297032582}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[255]"/>
+				<id>{E0CC277C-5538-4F0E-82FC-CC85217F4E53}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[308]"/>
+				<id>{11585EBC-914D-4E6D-A10D-D01694FF9840}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[309]"/>
+				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[289]"/>
+				<id>{4368592D-6FDA-443D-B779-E04857E34D42}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[310]"/>
+				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[286]"/>
+				<id>{6B36E56F-E6BA-4D51-ACD5-E8391D4BEBFE}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[157]"/>
+				<id>{F0ECF6D5-D9C3-6B43-80DD-37D789913937}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[298]"/>
+				<id>{3DE04294-4DEA-4A13-A460-2274647357EA}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[297]"/>
+				<id>{7B455FF1-7E87-43E6-A09C-9EDF05DA10BD}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[298]"/>
+				<id>{9F45B2C3-B513-4646-B0C1-663748FD169C}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[298]"/>
+				<id>{32FD3DAA-16C1-44C8-8A1E-E9ECF97F31D2}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[43]"/>
+				<id>{D2D716D6-C4A1-471F-894A-D718515F6281}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[140]"/>
+				<id>{E6DBE5B6-98AA-419A-92EA-B7D3E76D207C}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[43]"/>
+				<id>{69997292-C813-490C-910C-620B9AD3A2BB}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[296]"/>
+				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[297]"/>
+				<id>{9899C833-17A5-4140-8C57-AC04B2CBC87E}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[43]"/>
+				<id>{9E839249-E9B9-4736-8BDD-A95A1C892B42}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[41]"/>
+				<id>{11585EBC-914D-4E6D-A10D-D01694FF9840}</id>
+			</destination>
+		</item>
 	</edges>
 	<groups>
 		<item type="traktor.render.Group">
@@ -6824,8 +7141,8 @@ $Output = $MetricBias * $ShadowType.z / (depth * depth);
 				<second>-2038</second>
 			</position>
 			<size>
-				<first>2146</first>
-				<second>924</second>
+				<first>2158</first>
+				<second>948</second>
 			</size>
 		</item>
 		<item type="traktor.render.Group">

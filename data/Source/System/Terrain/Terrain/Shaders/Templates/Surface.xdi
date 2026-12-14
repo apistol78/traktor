@@ -294,6 +294,10 @@
 					<name>Specular</name>
 				</item>
 				<item>
+					<id>{738EA421-C1AF-48FD-B6AC-85FC5FC5FB84}</id>
+					<name>Translucency</name>
+				</item>
+				<item>
 					<id>{6273D970-BDAA-48E6-96DE-5DB4268034E4}</id>
 					<name>VertexAttributes</name>
 				</item>

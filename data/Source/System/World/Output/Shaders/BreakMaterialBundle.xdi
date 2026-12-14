@@ -11,7 +11,7 @@
 			<name>Input</name>
 			<optional>true</optional>
 		</item>
-		<item type="traktor.render.BundleSplit" version="traktor.render.Node:1">
+		<item type="traktor.render.BundleSplit" version="1,traktor.render.Node:1">
 			<id>{F66C33E8-65A1-7A46-BC9F-AC70C53799B3}</id>
 			<comment/>
 			<position>
@@ -23,6 +23,7 @@
 				<item>Alpha</item>
 				<item>Cast shadows</item>
 				<item>Emissive</item>
+				<item>Translucency</item>
 				<item>Irradiance</item>
 				<item>Metalness</item>
 				<item>Roughness</item>
@@ -35,6 +36,24 @@
 				<item>Decal response</item>
 				<item>Opaque</item>
 			</names>
+			<ids>
+				<item>{D596E4E4-1A78-4D80-BD6B-6DEEF934EDEC}</item>
+				<item>{D596E4E4-1A78-4D80-BE6B-6DEEF934EDEC}</item>
+				<item>{D596E4E4-1A78-4D80-BF6B-6DEEF934EDEC}</item>
+				<item>{D596E4E4-1A78-4D80-C06B-6DEEF934EDEC}</item>
+				<item>{F4F2614C-C166-478D-B04C-8E71D05DEBE3}</item>
+				<item>{D596E4E4-1A78-4D80-C16B-6DEEF934EDEC}</item>
+				<item>{D596E4E4-1A78-4D80-C26B-6DEEF934EDEC}</item>
+				<item>{D596E4E4-1A78-4D80-C36B-6DEEF934EDEC}</item>
+				<item>{D596E4E4-1A78-4D80-C46B-6DEEF934EDEC}</item>
+				<item>{D596E4E4-1A78-4D80-C56B-6DEEF934EDEC}</item>
+				<item>{D596E4E4-1A78-4D80-C66B-6DEEF934EDEC}</item>
+				<item>{D596E4E4-1A78-4D80-C76B-6DEEF934EDEC}</item>
+				<item>{D596E4E4-1A78-4D80-C86B-6DEEF934EDEC}</item>
+				<item>{D596E4E4-1A78-4D80-C96B-6DEEF934EDEC}</item>
+				<item>{D596E4E4-1A78-4D80-CA6B-6DEEF934EDEC}</item>
+				<item>{D596E4E4-1A78-4D80-CB6B-6DEEF934EDEC}</item>
+			</ids>
 		</item>
 		<item type="traktor.render.OutputPort" version="traktor.render.Node:1">
 			<id>{CDD9EBBD-D70A-1A4A-9C19-F5B41F15D295}</id>
@@ -50,7 +69,7 @@
 			<comment/>
 			<position>
 				<first>1185</first>
-				<second>666</second>
+				<second>631</second>
 			</position>
 			<name>SurfaceColor</name>
 		</item>
@@ -59,7 +78,7 @@
 			<comment/>
 			<position>
 				<first>1185</first>
-				<second>715</second>
+				<second>679</second>
 			</position>
 			<name>Alpha</name>
 		</item>
@@ -68,7 +87,7 @@
 			<comment/>
 			<position>
 				<first>1185</first>
-				<second>764</second>
+				<second>727</second>
 			</position>
 			<name>Cast shadows</name>
 		</item>
@@ -77,7 +96,7 @@
 			<comment/>
 			<position>
 				<first>1185</first>
-				<second>813</second>
+				<second>775</second>
 			</position>
 			<name>Emissive</name>
 		</item>
@@ -86,7 +105,7 @@
 			<comment/>
 			<position>
 				<first>1185</first>
-				<second>862</second>
+				<second>871</second>
 			</position>
 			<name>Irradiance</name>
 		</item>
@@ -95,7 +114,7 @@
 			<comment/>
 			<position>
 				<first>1185</first>
-				<second>911</second>
+				<second>919</second>
 			</position>
 			<name>Metalness</name>
 		</item>
@@ -104,7 +123,7 @@
 			<comment/>
 			<position>
 				<first>1185</first>
-				<second>960</second>
+				<second>967</second>
 			</position>
 			<name>Roughness</name>
 		</item>
@@ -113,7 +132,7 @@
 			<comment/>
 			<position>
 				<first>1185</first>
-				<second>1009</second>
+				<second>1015</second>
 			</position>
 			<name>Specular</name>
 		</item>
@@ -122,7 +141,7 @@
 			<comment/>
 			<position>
 				<first>1185</first>
-				<second>1058</second>
+				<second>1063</second>
 			</position>
 			<name>Discard</name>
 		</item>
@@ -131,7 +150,7 @@
 			<comment/>
 			<position>
 				<first>1185</first>
-				<second>1107</second>
+				<second>1111</second>
 			</position>
 			<name>View normal</name>
 		</item>
@@ -140,7 +159,7 @@
 			<comment/>
 			<position>
 				<first>1185</first>
-				<second>1156</second>
+				<second>1159</second>
 			</position>
 			<name>View position</name>
 		</item>
@@ -149,7 +168,7 @@
 			<comment/>
 			<position>
 				<first>1185</first>
-				<second>1205</second>
+				<second>1207</second>
 			</position>
 			<name>View velocity</name>
 		</item>
@@ -158,7 +177,7 @@
 			<comment/>
 			<position>
 				<first>1185</first>
-				<second>1254</second>
+				<second>1255</second>
 			</position>
 			<name>View detail normal</name>
 		</item>
@@ -176,9 +195,18 @@
 			<comment/>
 			<position>
 				<first>1185</first>
-				<second>1352</second>
+				<second>1351</second>
 			</position>
 			<name>Opaque</name>
+		</item>
+		<item type="traktor.render.OutputPort" version="traktor.render.Node:1">
+			<id>{F7503CD5-3203-47DB-A75F-F6A7D43FD93F}</id>
+			<comment/>
+			<position>
+				<first>1185</first>
+				<second>823</second>
+			</position>
+			<name>Translucency</name>
 		</item>
 	</nodes>
 	<edges>
@@ -349,6 +377,16 @@
 			</source>
 			<destination>
 				<node ref="/object/nodes/item[17]"/>
+				<id>{731844D4-AFDC-4EAA-8B41-C4BA2455898F}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[1]"/>
+				<id>{F4F2614C-C166-478D-B04C-8E71D05DEBE3}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[18]"/>
 				<id>{731844D4-AFDC-4EAA-8B41-C4BA2455898F}</id>
 			</destination>
 		</item>

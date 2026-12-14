@@ -5,8 +5,8 @@
 			<id>{C1A5D7C6-4EF4-284A-A094-1327ECBED212}</id>
 			<comment/>
 			<position>
-				<first>-89</first>
-				<second>847</second>
+				<first>-90</first>
+				<second>846</second>
 			</position>
 			<fragmentGuid>{ED628E05-EA7F-B24F-9E38-97F53A90CCDA}</fragmentGuid>
 			<inputPins>
@@ -27,8 +27,8 @@
 			<id>{9B7F2F9B-720A-964A-99AA-C33238BCC68F}</id>
 			<comment/>
 			<position>
-				<first>-89</first>
-				<second>928</second>
+				<first>-90</first>
+				<second>926</second>
 			</position>
 			<fragmentGuid>{B8A2B203-34E6-3543-8502-522D0F16791C}</fragmentGuid>
 			<inputPins>
@@ -49,8 +49,8 @@
 			<id>{4347F93E-B4CD-2749-9FEC-2AEB9C237ADC}</id>
 			<comment/>
 			<position>
-				<first>-89</first>
-				<second>1009</second>
+				<first>-90</first>
+				<second>1006</second>
 			</position>
 			<fragmentGuid>{FDCA9563-2389-4B43-A8E5-5262EC02EC1F}</fragmentGuid>
 			<inputPins>
@@ -149,8 +149,8 @@
 			<id>{390927E0-37D2-4370-AC2E-667ACCFD1856}</id>
 			<comment/>
 			<position>
-				<first>-89</first>
-				<second>1090</second>
+				<first>-90</first>
+				<second>1086</second>
 			</position>
 			<fragmentGuid>{42F70BA2-042F-F74D-9FEB-2A8DA946AF95}</fragmentGuid>
 			<inputPins>
@@ -180,7 +180,7 @@
 			<id>{9057D628-8B47-4B77-A7D9-6622A5ECF7DD}</id>
 			<comment/>
 			<position>
-				<first>-89</first>
+				<first>-90</first>
 				<second>766</second>
 			</position>
 			<fragmentGuid>{197F1BBB-E153-A846-90E9-23789D16EE15}</fragmentGuid>
@@ -211,8 +211,8 @@
 			<id>{37228771-975E-B547-84AB-8C8FF2E61027}</id>
 			<comment/>
 			<position>
-				<first>-89</first>
-				<second>1171</second>
+				<first>-90</first>
+				<second>1166</second>
 			</position>
 			<fragmentGuid>{F5F800CD-4CF7-524E-AC4F-2AF7591871E0}</fragmentGuid>
 			<inputPins>
@@ -250,8 +250,8 @@
 			<id>{F837005E-32E6-0F44-AC0C-13E3CD59E268}</id>
 			<comment/>
 			<position>
-				<first>-89</first>
-				<second>1414</second>
+				<first>-90</first>
+				<second>1406</second>
 			</position>
 			<fragmentGuid>{8738ADC8-D071-CF46-84E2-917B4AAE00DA}</fragmentGuid>
 			<inputPins>
@@ -308,8 +308,8 @@
 			<id>{EBD94596-7BF8-FF43-87EE-2AF1023EA2EE}</id>
 			<comment/>
 			<position>
-				<first>-89</first>
-				<second>1495</second>
+				<first>-90</first>
+				<second>1486</second>
 			</position>
 			<fragmentGuid>{4911FA1E-20CF-FB41-A808-7D057E37D82C}</fragmentGuid>
 			<inputPins>
@@ -382,8 +382,8 @@
 			<id>{F8979C9D-40F9-E645-A58A-467836B07C0D}</id>
 			<comment/>
 			<position>
-				<first>-89</first>
-				<second>1576</second>
+				<first>-90</first>
+				<second>1566</second>
 			</position>
 			<fragmentGuid>{46EDEFDA-FE69-7B40-86E9-F0F8D45FAFAB}</fragmentGuid>
 			<inputPins>
@@ -484,8 +484,8 @@
 			<id>{0FF942B7-0546-48D3-9A4B-5ACB97B00E94}</id>
 			<comment/>
 			<position>
-				<first>-89</first>
-				<second>1333</second>
+				<first>-90</first>
+				<second>1326</second>
 			</position>
 			<fragmentGuid>{4B6551E6-E8F8-4E55-A3F5-8E6BCEFE6945}</fragmentGuid>
 			<inputPins>
@@ -558,8 +558,8 @@
 			<id>{2202BE06-7E97-6F4E-87C5-1F5DFB206B0A}</id>
 			<comment/>
 			<position>
-				<first>-89</first>
-				<second>1252</second>
+				<first>-90</first>
+				<second>1246</second>
 			</position>
 			<fragmentGuid>{06EA091F-4965-0A4A-8192-D79DA9443781}</fragmentGuid>
 			<inputPins>
@@ -593,6 +593,37 @@
 				<second>480</second>
 			</position>
 			<parameterDeclaration>{3BA1C3DB-450E-7446-BC4A-B65117C2C087}</parameterDeclaration>
+		</item>
+		<item type="traktor.render.OutputPort" version="traktor.render.Node:1">
+			<id>{99A3F719-5ABD-446E-97AF-29A892385B62}</id>
+			<comment/>
+			<position>
+				<first>247</first>
+				<second>1649</second>
+			</position>
+			<name>Translucency</name>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{D9ED472A-1B8E-40E5-85D2-F38126785868}</id>
+			<comment/>
+			<position>
+				<first>-90</first>
+				<second>1646</second>
+			</position>
+			<fragmentGuid>{E56E851C-6829-4F48-B4ED-5D4220212B95}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{05AD0C4A-450D-4565-9B9C-404A328F3B6B}</id>
+					<name>UV</name>
+					<optional>false</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{C7542640-3C91-4EE5-BA29-7268A9589B03}</id>
+					<name>Output</name>
+				</item>
+			</outputPins>
 		</item>
 	</nodes>
 	<edges>
@@ -1144,6 +1175,26 @@
 			<destination>
 				<node ref="/object/nodes/item[3]"/>
 				<id>{D2D716D6-C4A1-471F-894A-D718515F6281}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[52]"/>
+				<id>{C7542640-3C91-4EE5-BA29-7268A9589B03}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[51]"/>
+				<id>{731844D4-AFDC-4EAA-8B41-C4BA2455898F}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[18]"/>
+				<id>{8FFB3BDB-A00E-4406-994C-0D52FAF04871}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[52]"/>
+				<id>{05AD0C4A-450D-4565-9B9C-404A328F3B6B}</id>
 			</destination>
 		</item>
 	</edges>
