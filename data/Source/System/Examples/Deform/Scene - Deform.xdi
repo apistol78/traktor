@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <object type="traktor.scene.SceneAsset" version="10">
-	<worldRenderSettings type="traktor.world.WorldRenderSettings" version="42">
+	<worldRenderSettings type="traktor.world.WorldRenderSettings" version="44">
 		<viewNearZ>0.1</viewNearZ>
 		<viewFarZ>1000</viewFarZ>
 		<exposureMode>Adaptive</exposureMode>
@@ -47,14 +47,6 @@
 				<quantizeProjection>true</quantizeProjection>
 			</ultra>
 		</shadowSettings>
-		<imageProcess>
-			<disabled>{00000000-0000-0000-0000-000000000000}</disabled>
-			<low>{00000000-0000-0000-0000-000000000000}</low>
-			<medium>{00000000-0000-0000-0000-000000000000}</medium>
-			<high>{00000000-0000-0000-0000-000000000000}</high>
-			<ultra>{00000000-0000-0000-0000-000000000000}</ultra>
-		</imageProcess>
-		<colorGrading>{3DEEC673-EDF5-364A-B796-BAC7EF575258}</colorGrading>
 	</worldRenderSettings>
 	<worldComponents>
 		<item type="traktor.world.ColorCorrectionComponentData">
@@ -62,13 +54,14 @@
 		</item>
 	</worldComponents>
 	<layers>
-		<item type="traktor.world.EntityData" version="2">
+		<item type="traktor.world.EntityData" version="3">
 			<id>{3F87C80E-FB5B-7F4E-89C8-EA333BCF79A5}</id>
 			<name>Environment</name>
 			<state>
 				<visible>true</visible>
 				<dynamic>false</dynamic>
 				<locked>false</locked>
+				<resident>false</resident>
 			</state>
 			<transform>
 				<translation>0, 0, 0, 0</translation>
@@ -77,13 +70,14 @@
 			<components>
 				<item type="traktor.world.GroupComponentData">
 					<entityData>
-						<item type="traktor.world.EntityData" version="2">
+						<item type="traktor.world.EntityData" version="3">
 							<id>{0ED8CE22-EB16-CB47-9CB5-3B9CB053C195}</id>
 							<name>Sky</name>
 							<state>
 								<visible>true</visible>
 								<dynamic>false</dynamic>
 								<locked>false</locked>
+								<resident>false</resident>
 							</state>
 							<transform>
 								<translation>0, 0, 0, 0</translation>
@@ -95,8 +89,8 @@
 									<texture>{00000000-0000-0000-0000-000000000000}</texture>
 									<intensity>1</intensity>
 									<saturation>0</saturation>
-									<skyOverHorizon>0.2, 0.5, 0.85, 0</skyOverHorizon>
-									<skyUnderHorizon>0.07451, 0.2, 0.352941, 0</skyUnderHorizon>
+									<skyOverHorizon>0.662745, 0.807843, 0.984314, 0</skyOverHorizon>
+									<skyUnderHorizon>0.431373, 0.568628, 0.733333, 0</skyUnderHorizon>
 									<clouds>true</clouds>
 									<cloudAmbientTop>0.99, 0.98, 1.18, 1</cloudAmbientTop>
 									<cloudAmbientBottom>0.23, 0.39, 0.51, 1</cloudAmbientBottom>
@@ -116,13 +110,14 @@
 								</item>
 							</components>
 						</item>
-						<item type="traktor.world.EntityData" version="2">
+						<item type="traktor.world.EntityData" version="3">
 							<id>{6B292D65-6E50-C244-8193-449975DA9881}</id>
 							<name>Reflections</name>
 							<state>
 								<visible>true</visible>
 								<dynamic>false</dynamic>
 								<locked>false</locked>
+								<resident>false</resident>
 							</state>
 							<transform>
 								<translation>0, 10, 0, 0</translation>
@@ -135,13 +130,14 @@
 								</item>
 							</components>
 						</item>
-						<item type="traktor.world.EntityData" version="2">
+						<item type="traktor.world.EntityData" version="3">
 							<id>{01DAB5A6-B0D0-CF45-835F-C5C3AE0D1DDC}</id>
 							<name>Camera</name>
 							<state>
 								<visible>true</visible>
 								<dynamic>false</dynamic>
 								<locked>false</locked>
+								<resident>false</resident>
 							</state>
 							<transform>
 								<translation>-1.562719, 0.790387, -1.110929, 0</translation>
@@ -160,13 +156,14 @@
 				</item>
 			</components>
 		</item>
-		<item type="traktor.world.EntityData" version="2">
+		<item type="traktor.world.EntityData" version="3">
 			<id>{CD08C708-78DB-CF4B-A124-D8EF9DD13688}</id>
 			<name>Entity</name>
 			<state>
 				<visible>true</visible>
 				<dynamic>false</dynamic>
 				<locked>false</locked>
+				<resident>false</resident>
 			</state>
 			<transform>
 				<translation>0, 0, 0, 0</translation>
@@ -178,13 +175,14 @@
 				</item>
 			</components>
 		</item>
-		<item type="traktor.world.EntityData" version="2">
+		<item type="traktor.world.EntityData" version="3">
 			<id>{7D1E5C2A-3B44-4F10-9A2E-DEF0C0FFEE04}</id>
 			<name>DeformSphere</name>
 			<state>
 				<visible>true</visible>
 				<dynamic>false</dynamic>
 				<locked>false</locked>
+				<resident>false</resident>
 			</state>
 			<transform>
 				<translation>0, 1, 0, 0</translation>
@@ -196,13 +194,14 @@
 				</item>
 			</components>
 		</item>
-		<item type="traktor.world.EntityData" version="2">
+		<item type="traktor.world.EntityData" version="3">
 			<id>{7D1E5C2A-3B44-4F10-9A2E-DEF0C0FFEE10}</id>
 			<name>InstancedNear</name>
 			<state>
 				<visible>true</visible>
 				<dynamic>false</dynamic>
 				<locked>false</locked>
+				<resident>false</resident>
 			</state>
 			<transform>
 				<translation>4, 1, 0, 0</translation>
@@ -214,13 +213,14 @@
 				</item>
 			</components>
 		</item>
-		<item type="traktor.world.EntityData" version="2">
+		<item type="traktor.world.EntityData" version="3">
 			<id>{7D1E5C2A-3B44-4F10-9A2E-DEF0C0FFEE11}</id>
 			<name>InstancedMid</name>
 			<state>
 				<visible>true</visible>
 				<dynamic>false</dynamic>
 				<locked>false</locked>
+				<resident>false</resident>
 			</state>
 			<transform>
 				<translation>0, 1, 30, 0</translation>
@@ -232,13 +232,14 @@
 				</item>
 			</components>
 		</item>
-		<item type="traktor.world.EntityData" version="2">
+		<item type="traktor.world.EntityData" version="3">
 			<id>{7D1E5C2A-3B44-4F10-9A2E-DEF0C0FFEE12}</id>
 			<name>InstancedFade</name>
 			<state>
 				<visible>true</visible>
 				<dynamic>false</dynamic>
 				<locked>false</locked>
+				<resident>false</resident>
 			</state>
 			<transform>
 				<translation>0, 1, 55, 0</translation>
@@ -250,13 +251,14 @@
 				</item>
 			</components>
 		</item>
-		<item type="traktor.world.EntityData" version="2">
+		<item type="traktor.world.EntityData" version="3">
 			<id>{7D1E5C2A-3B44-4F10-9A2E-DEF0C0FFEE13}</id>
 			<name>InstancedFar</name>
 			<state>
 				<visible>true</visible>
 				<dynamic>false</dynamic>
 				<locked>false</locked>
+				<resident>false</resident>
 			</state>
 			<transform>
 				<translation>0, 1, 90, 0</translation>

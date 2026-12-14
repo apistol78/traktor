@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <object type="traktor.scene.SceneAsset" version="10">
-	<worldRenderSettings type="traktor.world.WorldRenderSettings" version="41">
+	<worldRenderSettings type="traktor.world.WorldRenderSettings" version="44">
 		<viewNearZ>0.1</viewNearZ>
 		<viewFarZ>10000</viewFarZ>
 		<exposureMode>Adaptive</exposureMode>
@@ -13,8 +13,6 @@
 				<cascadingSlices>1</cascadingSlices>
 				<cascadingLambda>1</cascadingLambda>
 				<quantizeProjection>false</quantizeProjection>
-				<maskDenominator>1</maskDenominator>
-				<maskProject>{00000000-0000-0000-0000-000000000000}</maskProject>
 			</disabled>
 			<low>
 				<farZ>40</farZ>
@@ -23,8 +21,6 @@
 				<cascadingSlices>4</cascadingSlices>
 				<cascadingLambda>1</cascadingLambda>
 				<quantizeProjection>false</quantizeProjection>
-				<maskDenominator>1</maskDenominator>
-				<maskProject>{00000000-0000-0000-0000-000000000000}</maskProject>
 			</low>
 			<medium>
 				<farZ>40</farZ>
@@ -33,8 +29,6 @@
 				<cascadingSlices>4</cascadingSlices>
 				<cascadingLambda>1</cascadingLambda>
 				<quantizeProjection>true</quantizeProjection>
-				<maskDenominator>1</maskDenominator>
-				<maskProject>{00000000-0000-0000-0000-000000000000}</maskProject>
 			</medium>
 			<high>
 				<farZ>50</farZ>
@@ -43,8 +37,6 @@
 				<cascadingSlices>4</cascadingSlices>
 				<cascadingLambda>1</cascadingLambda>
 				<quantizeProjection>true</quantizeProjection>
-				<maskDenominator>1</maskDenominator>
-				<maskProject>{00000000-0000-0000-0000-000000000000}</maskProject>
 			</high>
 			<ultra>
 				<farZ>50</farZ>
@@ -53,18 +45,8 @@
 				<cascadingSlices>4</cascadingSlices>
 				<cascadingLambda>1</cascadingLambda>
 				<quantizeProjection>true</quantizeProjection>
-				<maskDenominator>1</maskDenominator>
-				<maskProject>{00000000-0000-0000-0000-000000000000}</maskProject>
 			</ultra>
 		</shadowSettings>
-		<imageProcess>
-			<disabled>{00000000-0000-0000-0000-000000000000}</disabled>
-			<low>{00000000-0000-0000-0000-000000000000}</low>
-			<medium>{00000000-0000-0000-0000-000000000000}</medium>
-			<high>{00000000-0000-0000-0000-000000000000}</high>
-			<ultra>{00000000-0000-0000-0000-000000000000}</ultra>
-		</imageProcess>
-		<colorGrading>{3DEEC673-EDF5-364A-B796-BAC7EF575258}</colorGrading>
 	</worldRenderSettings>
 	<worldComponents>
 		<item type="traktor.world.ColorCorrectionComponentData">
@@ -72,13 +54,14 @@
 		</item>
 	</worldComponents>
 	<layers>
-		<item type="traktor.world.EntityData" version="2">
+		<item type="traktor.world.EntityData" version="3">
 			<id>{7C8C0A42-0691-E643-8245-0187D5F2C709}</id>
 			<name>Environment</name>
 			<state>
 				<visible>true</visible>
 				<dynamic>false</dynamic>
 				<locked>false</locked>
+				<resident>false</resident>
 			</state>
 			<transform>
 				<translation>0, 0, 0, 0</translation>
@@ -87,31 +70,33 @@
 			<components>
 				<item type="traktor.world.GroupComponentData">
 					<entityData>
-						<item type="traktor.world.EntityData" version="2">
+						<item type="traktor.world.EntityData" version="3">
 							<id>{C2CC01E4-DF88-CE47-A03D-863B8B2933F7}</id>
 							<name>Sky</name>
 							<state>
 								<visible>true</visible>
 								<dynamic>false</dynamic>
 								<locked>false</locked>
+								<resident>false</resident>
 							</state>
 							<transform>
 								<translation>0, 0, 0, 0</translation>
 								<rotation>-0.406247, 0.249812, 0.116489, 0.871199</rotation>
 							</transform>
 							<components>
-								<item type="traktor.weather.SkyComponentData" version="8">
+								<item type="traktor.weather.SkyComponentData" version="9">
 									<shader>{4CF929EB-3A8B-C340-AA0A-0C5C80625BF1}</shader>
 									<texture>{00000000-0000-0000-0000-000000000000}</texture>
 									<intensity>1</intensity>
 									<saturation>1</saturation>
-									<skyOverHorizon>0.2, 0.5, 0.85, 1</skyOverHorizon>
-									<skyUnderHorizon>0.1, 0.1, 0.12, 1</skyUnderHorizon>
+									<skyOverHorizon>0.662745, 0.807843, 0.984314, 0</skyOverHorizon>
+									<skyUnderHorizon>0.431373, 0.568628, 0.733333, 0</skyUnderHorizon>
 									<clouds>true</clouds>
 									<cloudAmbientTop>0.99, 0.98, 1.18, 1</cloudAmbientTop>
 									<cloudAmbientBottom>0.23, 0.39, 0.51, 1</cloudAmbientBottom>
+									<cloudCoverage>0.6</cloudCoverage>
 								</item>
-								<item type="traktor.world.LightComponentData" version="12">
+								<item type="traktor.world.LightComponentData" version="13">
 									<lightType>Directional</lightType>
 									<color>1, 1, 1, 0</color>
 									<intensity>2</intensity>
@@ -125,37 +110,34 @@
 								</item>
 							</components>
 						</item>
-						<item type="traktor.world.EntityData" version="2">
+						<item type="traktor.world.EntityData" version="3">
 							<id>{EAF93D19-33DD-A147-975D-C9C7835C8095}</id>
 							<name>Reflections</name>
 							<state>
 								<visible>true</visible>
 								<dynamic>false</dynamic>
 								<locked>false</locked>
+								<resident>false</resident>
 							</state>
 							<transform>
 								<translation>0, 10, 0, 0</translation>
 								<rotation>0, 0, 0, 1</rotation>
 							</transform>
 							<components>
-								<item type="traktor.world.ProbeComponentData">
+								<item type="traktor.world.ProbeComponentData" version="1">
 									<texture>{00000000-0000-0000-0000-000000000000}</texture>
 									<intensity>1</intensity>
-									<local>false</local>
-									<volume>
-										<mn>0, 0, 0, 1</mn>
-										<mx>0, 0, 0, 1</mx>
-									</volume>
 								</item>
 							</components>
 						</item>
-						<item type="traktor.world.EntityData" version="2">
+						<item type="traktor.world.EntityData" version="3">
 							<id>{1C81CAF6-9853-5943-A594-15F655A54FF6}</id>
 							<name>Camera</name>
 							<state>
 								<visible>true</visible>
 								<dynamic>false</dynamic>
 								<locked>false</locked>
+								<resident>false</resident>
 							</state>
 							<transform>
 								<translation>-1.562719, 0.790387, -1.110929, 0</translation>
@@ -170,13 +152,14 @@
 								</item>
 							</components>
 						</item>
-						<item type="traktor.world.EntityData" version="2">
+						<item type="traktor.world.EntityData" version="3">
 							<id>{F38A4A4D-336C-CC4F-A4C8-7C4E9E342D28}</id>
 							<name>GroundPlane</name>
 							<state>
 								<visible>true</visible>
 								<dynamic>false</dynamic>
 								<locked>false</locked>
+								<resident>false</resident>
 							</state>
 							<transform>
 								<translation>0, 0, 0, 0</translation>
@@ -192,13 +175,14 @@
 				</item>
 			</components>
 		</item>
-		<item type="traktor.world.EntityData" version="2">
+		<item type="traktor.world.EntityData" version="3">
 			<id>{F7F9BB89-1FFD-1441-9D8A-7C9C137D5813}</id>
 			<name>Entity</name>
 			<state>
 				<visible>true</visible>
 				<dynamic>false</dynamic>
 				<locked>false</locked>
+				<resident>false</resident>
 			</state>
 			<transform>
 				<translation>0, 0, 0, 0</translation>
