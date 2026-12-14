@@ -264,7 +264,7 @@ public:
 
 	//! Set pointer cursor image from the cursor theme; returns false if the
 	//! theme has no cursor of that name.
-	bool setPointerCursor(const char* name) const;
+	bool setPointerCursor(const char* name);
 
 	//@{
 
@@ -317,6 +317,7 @@ private:
 	int32_t m_outputWidth = 1920;
 	int32_t m_outputHeight = 1080;
 	uint32_t m_pointerEnterSerial = 0;
+	std::string m_pointerCursor;	//!< Cursor name last set since pointer enter.
 	uint32_t m_grabSerial = 0;
 	uint32_t m_inputSerial = 0;
 	uint32_t m_keyboardModifiers = 0;

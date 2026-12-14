@@ -795,10 +795,13 @@ void ContextWl::applyClipRecursive(WidgetData* widget) const
 		applyClipRecursive(child);
 }
 
-bool ContextWl::setPointerCursor(const char* name) const
+bool ContextWl::setPointerCursor(const char* name)
 {
 	if (!m_pointer || !m_cursorTheme || !m_cursorSurface)
 		return false;
+
+	if (m_pointerCursor == name)
+		return true;
 
 	wl_cursor* wlCursor = wl_cursor_theme_get_cursor(m_cursorTheme, name);
 	if (!wlCursor || wlCursor->image_count < 1)
@@ -822,6 +825,8 @@ bool ContextWl::setPointerCursor(const char* name) const
 	wl_surface_attach(m_cursorSurface, buffer, 0, 0);
 	wl_surface_damage(m_cursorSurface, 0, 0, image->width, image->height);
 	wl_surface_commit(m_cursorSurface);
+
+	m_pointerCursor = name;
 	return true;
 }
 
@@ -1077,6 +1082,7 @@ void ContextWl::pointerEnter(void* data, wl_pointer* pointer, uint32_t serial, w
 {
 	ContextWl* ctx = static_cast< ContextWl* >(data);
 	ctx->m_pointerEnterSerial = serial;
+	ctx->m_pointerCursor.clear();
 
 	// Button state is unknown on enter; a release may have gone elsewhere, e.g.
 	// to the compositor during an interactive move or resize.
