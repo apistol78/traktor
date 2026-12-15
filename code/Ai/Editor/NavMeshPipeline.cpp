@@ -865,6 +865,7 @@ bool NavMeshPipeline::create(const editor::IPipelineSettings* settings, db::Data
 	m_heightfieldCachePath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.HeightfieldCache.Path", L"");
 	m_editor = settings->getPropertyIncludeHash< bool >(L"Pipeline.TargetEditor", false);
 	m_build = settings->getPropertyIncludeHash< bool >(L"NavMeshPipeline.Build", true);
+	m_buildThreads = settings->getPropertyExcludeHash< bool >(L"NavMeshPipeline.BuildThreads", true);
 
 	m_entityReplicatorCache = new world::EntityReplicatorCache();
 	return m_entityReplicatorCache->create(settings);
@@ -1359,7 +1360,21 @@ bool NavMeshPipeline::buildChunked(editor::IPipelineBuilder* pipelineBuilder, co
 		m_sourceScenes.insert(navMesh, sourceData);
 	}
 
-	const bool chunksBuilt = pipelineBuilder->buildAdHocOutputs(chunkOutputs);
+	// Chunks are memory heavy, building them one at a time keeps peak memory down.
+	bool chunksBuilt = true;
+	if (m_buildThreads)
+		chunksBuilt = pipelineBuilder->buildAdHocOutputs(chunkOutputs);
+	else
+	{
+		for (const auto& chunkOutput : chunkOutputs)
+		{
+			if (!pipelineBuilder->buildAdHocOutput(chunkOutput.sourceAsset, chunkOutput.outputPath, chunkOutput.outputGuid))
+			{
+				chunksBuilt = false;
+				break;
+			}
+		}
+	}
 
 	{
 		T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_sourceScenesLock);

@@ -118,6 +118,7 @@ private:
 	std::wstring m_heightfieldCachePath;
 	bool m_editor = false;
 	bool m_build = true;
+	bool m_buildThreads = true;
 	Ref< world::EntityReplicatorCache > m_entityReplicatorCache;
 	mutable Semaphore m_sourceScenesLock;
 	mutable SmallMap< const NavMeshAsset*, Ref< const ISerializable > > m_sourceScenes;	//!< Resolved source scene shared by chunks being built.
