@@ -6391,11 +6391,14 @@
 						<item>$(TINYEXR_SDK)/deps/zstd</item>
 						<item>$(TINYEXR_SDK)/deps/math</item>
 					</includePaths>
-					<definitions/>
+					<definitions>
+						<item>__builtin_clz=_lzcnt_u32</item>
+						<item>__builtin_ctz=_tzcnt_u32</item>
+					</definitions>
 					<libraryPaths/>
 					<libraries/>
 					<warningLevel>WlCompilerDefault</warningLevel>
-					<additionalCompilerOptions>/std:c17</additionalCompilerOptions>
+					<additionalCompilerOptions>/std:c17 /experimental:c11atomics</additionalCompilerOptions>
 					<additionalLinkerOptions/>
 					<debugExecutable/>
 					<debugArguments/>
@@ -6415,11 +6418,14 @@
 						<item>$(TINYEXR_SDK)/deps/zstd</item>
 						<item>$(TINYEXR_SDK)/deps/math</item>
 					</includePaths>
-					<definitions/>
+					<definitions>
+						<item>__builtin_clz=_lzcnt_u32</item>
+						<item>__builtin_ctz=_tzcnt_u32</item>
+					</definitions>
 					<libraryPaths/>
 					<libraries/>
 					<warningLevel>WlCompilerDefault</warningLevel>
-					<additionalCompilerOptions>/std:c17</additionalCompilerOptions>
+					<additionalCompilerOptions>/std:c17 /experimental:c11atomics</additionalCompilerOptions>
 					<additionalLinkerOptions/>
 					<debugExecutable/>
 					<debugArguments/>
@@ -6439,11 +6445,14 @@
 						<item>$(TINYEXR_SDK)/deps/zstd</item>
 						<item>$(TINYEXR_SDK)/deps/math</item>
 					</includePaths>
-					<definitions/>
+					<definitions>
+						<item>__builtin_clz=_lzcnt_u32</item>
+						<item>__builtin_ctz=_tzcnt_u32</item>
+					</definitions>
 					<libraryPaths/>
 					<libraries/>
 					<warningLevel>WlCompilerDefault</warningLevel>
-					<additionalCompilerOptions>/std:c17</additionalCompilerOptions>
+					<additionalCompilerOptions>/std:c17 /experimental:c11atomics</additionalCompilerOptions>
 					<additionalLinkerOptions/>
 					<debugExecutable/>
 					<debugArguments/>
@@ -6472,11 +6481,14 @@
 						<item>$(TINYEXR_SDK)/deps/zstd</item>
 						<item>$(TINYEXR_SDK)/deps/math</item>
 					</includePaths>
-					<definitions/>
+					<definitions>
+						<item>__builtin_clz=_lzcnt_u32</item>
+						<item>__builtin_ctz=_tzcnt_u32</item>
+					</definitions>
 					<libraryPaths/>
 					<libraries/>
 					<warningLevel>WlCompilerDefault</warningLevel>
-					<additionalCompilerOptions>/std:c17</additionalCompilerOptions>
+					<additionalCompilerOptions>/std:c17 /experimental:c11atomics</additionalCompilerOptions>
 					<additionalLinkerOptions/>
 					<debugExecutable/>
 					<debugArguments/>

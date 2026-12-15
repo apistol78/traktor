@@ -739,7 +739,7 @@ footer .wrap { padding-block: 20px 36px; }
 	<tbody>
 		<tr><td><code>m_imageAvailableSemaphores</code> + spare</td><td>binary semaphore</td><td>view, images + 1</td><td><code>vkAcquireNextImageKHR</code></td><td>graphics submission at <code>endFrame</code>, at <code>COLOR_ATTACHMENT_OUTPUT</code></td><td>presentation engine done with the image → rendering into it</td></tr>
 		<tr><td><code>Frame::renderFinishedSemaphore</code></td><td>binary semaphore</td><td>one per frame</td><td>graphics submission at <code>endFrame</code></td><td><code>vkQueuePresentKHR</code></td><td>graphics work → present</td></tr>
-		<tr><td><code>Frame::computeFinishedSemaphore</code></td><td>binary semaphore</td><td>one per frame</td><td>compute submission at <code>endFrame</code></td><td><code>vkQueuePresentKHR</code></td><td>the frame's last compute batch → present</td></tr>
+		<tr><td><code>Frame::computeFinishedSemaphore</code></td><td>binary semaphore</td><td>one per frame</td><td>compute submission at <code>endFrame</code></td><td>graphics submission at <code>endFrame</code>, at <code>ALL_COMMANDS</code></td><td>the frame's last compute batch → the frame's last graphics batch</td></tr>
 		<tr><td><code>RenderViewVk::m_timelineSemaphore</code></td><td>timeline semaphore</td><td>view, 1</td><td>compute submissions in <code>signalAsynchronousCompute</code>, <code>waitAsynchronousCompute</code>, <code>synchronize</code></td><td>graphics submissions (<code>submitWait</code>), at <code>ALL_COMMANDS</code></td><td>asynchronous compute → graphics within a frame</td></tr>
 		<tr><td><code>Context::m_uploadSemaphore</code></td><td>timeline semaphore</td><td>device, 1</td><td>the upload command buffer, value <code>m_uploadValue</code></td><td><code>Queue::submit</code> on every other queue, at <code>ALL_COMMANDS</code></td><td>uploads → compute work</td></tr>
 		<tr><td><code>CommandBuffer::m_inFlight</code></td><td>fence</td><td>every command buffer</td><td>its <code>vkQueueSubmit</code></td><td><code>CommandBuffer::wait</code>; polled by <code>Context::getCompletedEpoch</code></td><td>GPU done → CPU reuse or release</td></tr>
@@ -780,7 +780,7 @@ footer .wrap { padding-block: 20px 36px; }
 	<li>A signal defined by <code>vkQueueSubmit</code> covers every command submitted earlier to the same queue. The specification says so explicitly for semaphore signals, and fence signals defined by <code>vkQueueSubmit</code> have the same scope. Waiting on any fence therefore also waits for everything queued before it, and a completed epoch means every submission numbered before it has completed too.</li>
 	<li>A semaphore wait blocks the submission that carries it and, through queue order, everything submitted after it. Nothing ever makes the compute queue wait for graphics, so the only thing keeping a frame's graphics work from running alongside an asynchronous batch is a wait that is submitted <em>ahead</em> of that work (<a href="#async">§7</a>).</li>
 	<li>Timeline values only grow, and a wait for <em>v</em> is satisfied by any later signal of a value ≥ <em>v</em>. That is why all asynchronous work recorded between two flushes can share one value, and why a value that was reserved but never signalled is harmless.</li>
-	<li>Binary semaphores are reused only after the wait on their previous signal is known to have executed (<a href="#frame">Figure 6</a>).</li>
+	<li>Binary semaphores are reused only after the wait on their previous signal is known to have executed (<a href="#frame">Figure 6</a>). <code>computeFinished</code> and the acquire semaphores are waited by the graphics submission whose fence <code>beginFrame</code> waits for; <code>renderFinished</code> is signalled only after the image's acquire semaphore, which the presentation engine signals once it is done with the image's previous present. An acquired index alone proves nothing: NVIDIA's DXGI-layered swap chain returns indices immediately and throttles through the acquire semaphore, so a present can still be pending when its image is acquired again.</li>
 </ul>
 </section>
 
@@ -897,15 +897,15 @@ footer .wrap { padding-block: 20px 36px; }
 	<li><code>endFrame</code> clears the bind caches and calls <code>Context::performUploads()</code>, which submits the queued uploads without waiting for them (<a href="#uploads">§8</a>). Being submitted first, they execute ahead of the frame's graphics work.</li>
 	<li>It moves the primary colour target to <code>PRESENT_SRC_KHR</code>.</li>
 	<li>It submits the compute command buffer, signalling <code>computeFinished</code>.</li>
-	<li>It submits the graphics command buffer, waiting for <code>imageAvailable[i]</code> at <code>COLOR_ATTACHMENT_OUTPUT</code> and signalling <code>renderFinished</code>, and registers the frame as submitted with <code>Context::frameSubmitted</code>.</li>
-	<li><code>present</code> queues <code>vkQueuePresentKHR</code>, waiting for both semaphores.</li>
+	<li>It submits the graphics command buffer, waiting for <code>imageAvailable[i]</code> at <code>COLOR_ATTACHMENT_OUTPUT</code> and <code>computeFinished</code> at <code>ALL_COMMANDS</code> and signalling <code>renderFinished</code>, and registers the frame as submitted with <code>Context::frameSubmitted</code>.</li>
+	<li><code>present</code> queues <code>vkQueuePresentKHR</code>, waiting for <code>renderFinished</code>.</li>
 	<li>It calls <code>Context::performCleanup()</code>, which destroys what the GPU has finished with and keeps the rest for a later frame, without waiting (<a href="#cleanup">§9</a>).</li>
 	<li>It calls <code>Context::recycle()</code>, which hands back the uniform blocks whose release has been consumed by the GPU (<a href="#memory">§10</a>).</li>
 </ol>
 
 <figure>
 	<div class="fig">
-		<svg class="dg" viewBox="0 0 1045 214" role="img" aria-label="One frame's submissions. beginFrame acquires an image and waits for the slot's fences. At endFrame the upload command buffer is submitted without waiting; the graphics queue runs it after the earlier frames and ahead of frame F. The compute command buffer waits on the GPU for the upload value. Graphics waits for imageAvailable, and present waits for renderFinished and computeFinished.">
+		<svg class="dg" viewBox="0 0 1045 214" role="img" aria-label="One frame's submissions. beginFrame acquires an image and waits for the slot's fences. At endFrame the upload command buffer is submitted without waiting; the graphics queue runs it after the earlier frames and ahead of frame F. The compute command buffer waits on the GPU for the upload value. Graphics waits for imageAvailable and computeFinished, and present waits for renderFinished.">
 			<defs>
 				<marker id="f5a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker>
 				<pattern id="f5h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" class="hb"/><line x1="0" y1="0" x2="0" y2="6" class="hline"/></pattern>
@@ -955,8 +955,8 @@ footer .wrap { padding-block: 20px 36px; }
 			<text x="694" y="164" text-anchor="end" class="sm">upload ≥ v</text>
 			<line x1="960" y1="125" x2="996" y2="100" class="sem" marker-end="url(#f5a)"/>
 			<text x="954" y="121" text-anchor="end" class="sm">renderFinished</text>
-			<path d="M860,181 H1024 V95 H1014" class="sem" marker-end="url(#f5a)"/>
-			<text x="1016" y="167" text-anchor="end" class="sm">computeFinished</text>
+			<path d="M860,181 H940 V151" class="sem" marker-end="url(#f5a)"/>
+			<text x="948" y="174" class="sm">computeFinished</text>
 		</svg>
 	</div>
 	<figcaption><b>Figure 5.</b> One frame's submissions with pending uploads. The render thread submits the upload command buffer and moves on. The graphics queue executes it after the earlier frames and before frame F, in submission order. The compute buffer carries an injected wait for the upload value, which holds the compute queue on the GPU until the upload has executed. A later flush or cleanup releases the upload command buffer once its fence has signalled.</figcaption>
@@ -1004,7 +1004,7 @@ footer .wrap { padding-block: 20px 36px; }
 			<text x="770" y="140" text-anchor="middle" class="mono">std::swap(slot[1], spare)</text>
 		</svg>
 	</div>
-	<figcaption><b>Figure 6.</b> Acquire rotation with three images. S1 can become the spare because the presentation engine has returned image 1, which implies the present that waited for the previous frame on image 1 has completed, and with it that frame's wait on S1.</figcaption>
+	<figcaption><b>Figure 6.</b> Acquire rotation with three images. S1 can become the spare because the graphics submission that waited on it, the previous frame on image 1, is waited for by this <code>beginFrame</code> before the next acquire uses S1.</figcaption>
 </figure>
 </section>
 
@@ -1030,7 +1030,7 @@ footer .wrap { padding-block: 20px 36px; }
 		<tr><td><code>signalAsynchronousCompute</code></td><td><code>performUploads()</code>; submit the compute buffer with <code>submitSignal(value)</code> and move it to the flying list (<code>splitCompute</code>); continue in a spare or new compute buffer.</td><td>Return the value; nothing is submitted.</td></tr>
 		<tr><td><code>waitAsynchronousCompute</code></td><td><code>performUploads()</code>; if the value has not been submitted, flush compute with <code>submitSignal(value)</code>; submit the graphics buffer with <code>submitWait(value, ALL_COMMANDS)</code> (<code>splitGraphics</code>); continue in a spare or new graphics buffer and clear the graphics bind caches.</td><td>Record a global barrier in the graphics buffer: <code>COMPUTE_SHADER | ACCELERATION_STRUCTURE_BUILD</code>, <code>SHADER_WRITE | ACCELERATION_STRUCTURE_WRITE</code> to <code>ALL_COMMANDS</code>, <code>SHADER_READ | ACCELERATION_STRUCTURE_READ</code>.</td></tr>
 		<tr><td><code>synchronize</code></td><td colspan="2"><code>performUploads()</code>; compute <code>submitSignal(++value)</code>; graphics <code>submitWait(value, ALL_COMMANDS)</code>; both buffers replaced. The same on either topology.</td></tr>
-		<tr><td><code>endFrame</code></td><td colspan="2">The compute buffer is submitted first, signalling <code>computeFinished</code>, then the graphics buffer. On a shared family both go to the same <code>VkQueue</code> in that order, which is what makes the barrier form above valid.</td></tr>
+		<tr><td><code>endFrame</code></td><td colspan="2">The compute buffer is submitted first, signalling <code>computeFinished</code>, then the graphics buffer, which waits for it. On a shared family both go to the same <code>VkQueue</code> in that order, which is what makes the barrier form above valid.</td></tr>
 	</tbody>
 </table>
 </div>
@@ -1168,7 +1168,7 @@ footer .wrap { padding-block: 20px 36px; }
 	<li>Rings therefore grow to what the views, probe captures and GPU lag need. In the Zombie gameplay stage, rings started at one slot grew to five. Each growth is logged at debug level.</li>
 </ul>
 
-<p>Resources cross families without ownership transfers. When the graphics and compute families differ, <code>ApiBuffer</code> creates buffers with <code>CONCURRENT</code> sharing, and <code>Image</code> does the same for images with storage usage (textures created with shader storage), which stay in <code>GENERAL</code> between uses. Render targets remain <code>EXCLUSIVE</code> and their layouts are tracked in graphics queue order, so they cannot be written by the dedicated queue: binding one as a storage image in asynchronous compute logs an error once per program and skips the layout transition. Present waits for <code>computeFinished</code>, so the part of the frame's compute work recorded after the last signal also completes before the image is shown.</p>
+<p>Resources cross families without ownership transfers. When the graphics and compute families differ, <code>ApiBuffer</code> creates buffers with <code>CONCURRENT</code> sharing, and <code>Image</code> does the same for images with storage usage (textures created with shader storage), which stay in <code>GENERAL</code> between uses. Render targets remain <code>EXCLUSIVE</code> and their layouts are tracked in graphics queue order, so they cannot be written by the dedicated queue: binding one as a storage image in asynchronous compute logs an error once per program and skips the layout transition. The frame's last graphics submission waits for <code>computeFinished</code>, so the part of the frame's compute work recorded after the last signal also completes before the image is shown.</p>
 </section>
 
 <!-- ============================================================ 8 -->

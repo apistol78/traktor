@@ -238,6 +238,23 @@ PACKAGES =
 	{
 		type = "GIT",
 		url = "https://github.com/syoyo/tinyexr.git",
+		patch = function()
+			-- MSVC has no statement expressions; give _Take a function form.
+			run:execute(GIT .. " checkout -- src/safec.h")
+			generate_configuration(
+				"src/safec.h",
+				"src/safec.h",
+				{
+					["^#define _Take%(lv%) %({.*"] =
+						"#if defined(_MSC_VER) && !defined(__clang__)\n" ..
+						"static __inline void *exr_safec_take(void *p) { void *v = *(void **)p; *(void **)p = 0; return v; }\n" ..
+						"#define _Take(lv) exr_safec_take(&(lv))\n" ..
+						"#else\n" ..
+						"%0\n" ..
+						"#endif"
+				}
+			)
+		end,
 		license = "BSD"
 	},
 
