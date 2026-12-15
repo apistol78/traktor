@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022-2024 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -9,8 +9,9 @@
 #include "Drawing/Config.h"
 #if defined(DRAWING_INCLUDE_EXR)
 
+#include <cstdlib>
 #include <cstring>
-#include <tinyexr.h>
+#include <exr.h>
 
 #include "Core/Io/DynamicMemoryStream.h"
 #include "Core/Io/MemoryStream.h"
@@ -34,13 +35,46 @@ Ref< Image > ImageFormatExr::read(IStream* stream)
 		return nullptr;
 
 	// Parse image data.
-	float* rgba = nullptr;
-	int width = 0;
-	int height = 0;
-	if (LoadEXRFromMemory(&rgba, &width, &height, memory.c_ptr(), memory.size(), nullptr) < 0)
+	exr_image exr = {};
+	if (exr_load_from_memory(memory.c_ptr(), memory.size(), nullptr, &exr) != EXR_SUCCESS)
 		return nullptr;
 
 	memory.clear();
+
+	// Interleave first part as floats, channels are in header order.
+	float* data = nullptr;
+	int width = 0;
+	int height = 0;
+	int channels = 0;
+	if (exr.num_parts <= 0 || exr_part_to_rgba_float(nullptr, &exr.parts[0], &data, &width, &height, &channels) != EXR_SUCCESS)
+	{
+		exr_image_free(&exr);
+		return nullptr;
+	}
+
+	// Map channels by name; a single channel is replicated into all.
+	int32_t source[4] = { 0, 0, 0, 0 };
+	if (channels > 1)
+	{
+		const char* names[] = { "R", "G", "B", "A" };
+		for (int32_t i = 0; i < 4; ++i)
+		{
+			source[i] = -1;
+			for (int32_t c = 0; c < channels; ++c)
+			{
+				if (std::strcmp(exr.parts[0].header.channels[c].name, names[i]) == 0)
+					source[i] = c;
+			}
+		}
+	}
+
+	exr_image_free(&exr);
+
+	if (source[0] < 0 || source[1] < 0 || source[2] < 0)
+	{
+		std::free(data);
+		return nullptr;
+	}
 
 	// Create image.
 	Ref< drawing::Image > image = new drawing::Image(
@@ -53,8 +87,15 @@ Ref< Image > ImageFormatExr::read(IStream* stream)
 	imageInfo->setGamma(1.0f);
 	image->setImageInfo(imageInfo);
 
-	std::memcpy(image->getData(), rgba, width * height * (4 * sizeof(float)));
-	std::free(rgba);
+	float* out = (float*)image->getData();
+	const size_t count = (size_t)width * height;
+	for (size_t i = 0; i < count; ++i)
+	{
+		for (int32_t j = 0; j < 4; ++j)
+			out[i * 4 + j] = (source[j] >= 0) ? data[i * channels + source[j]] : 1.0f;
+	}
+
+	std::free(data);
 	return image;
 }
 
@@ -66,24 +107,26 @@ bool ImageFormatExr::write(IStream* stream, const Image* image)
 	if (image->getPixelFormat().getAlphaBits() == 0)
 		img->clearAlpha(1.0f);
 
-	uint8_t* buffer = nullptr;
-	const int32_t size = SaveEXRToMemory(
-		(const float*)img->getData(),
-		img->getWidth(),
-		img->getHeight(),
-		4,
-		0,
-		(unsigned char**)&buffer,
-		nullptr
-	);
-	if (size <= 0)
+	exr_part part = {};
+	if (exr_rgba_float_to_part(nullptr, (const float*)img->getData(), img->getWidth(), img->getHeight(), 4, EXR_PIXEL_FLOAT, &part) != EXR_SUCCESS)
 		return false;
 
-	MemoryStream ms(buffer, size, true, false);
-	const bool result = StreamCopy(stream, &ms).execute();
+	exr_image exr = {};
+	exr.num_parts = 1;
+	exr.parts = &part;
+
+	void* buffer = nullptr;
+	size_t size = 0;
+	const exr_result result = exr_save_to_memory(&buffer, &size, nullptr, &exr, EXR_COMPRESSION_ZIP);
+	exr_part_free(nullptr, &part);
+	if (result != EXR_SUCCESS)
+		return false;
+
+	MemoryStream ms(buffer, (int64_t)size, true, false);
+	const bool written = StreamCopy(stream, &ms).execute();
 
 	std::free(buffer);
-	return result;
+	return written;
 }
 
 }

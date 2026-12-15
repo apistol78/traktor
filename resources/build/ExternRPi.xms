@@ -5447,8 +5447,10 @@
 					<targetProfile>TpDebug</targetProfile>
 					<precompiledHeader/>
 					<includePaths>
-						<item>$(TINYEXR_SDK)/deps/miniz</item>
-						<item>$(TINYEXR_SDK)</item>
+						<item>$(TINYEXR_SDK)/include</item>
+						<item>$(TINYEXR_SDK)/src</item>
+						<item>$(TINYEXR_SDK)/deps/zstd</item>
+						<item>$(TINYEXR_SDK)/deps/math</item>
 					</includePaths>
 					<definitions>
 						<item>_DEBUG</item>
@@ -5471,8 +5473,10 @@
 					<targetProfile>TpRelease</targetProfile>
 					<precompiledHeader/>
 					<includePaths>
-						<item>$(TINYEXR_SDK)/deps/miniz</item>
-						<item>$(TINYEXR_SDK)</item>
+						<item>$(TINYEXR_SDK)/include</item>
+						<item>$(TINYEXR_SDK)/src</item>
+						<item>$(TINYEXR_SDK)/deps/zstd</item>
+						<item>$(TINYEXR_SDK)/deps/math</item>
 					</includePaths>
 					<definitions>
 						<item>NDEBUG</item>
@@ -5495,8 +5499,10 @@
 					<targetProfile>TpDebug</targetProfile>
 					<precompiledHeader/>
 					<includePaths>
-						<item>$(TINYEXR_SDK)/deps/miniz</item>
-						<item>$(TINYEXR_SDK)</item>
+						<item>$(TINYEXR_SDK)/include</item>
+						<item>$(TINYEXR_SDK)/src</item>
+						<item>$(TINYEXR_SDK)/deps/zstd</item>
+						<item>$(TINYEXR_SDK)/deps/math</item>
 					</includePaths>
 					<definitions>
 						<item>_DEBUG</item>
@@ -5524,8 +5530,10 @@
 					<targetProfile>TpRelease</targetProfile>
 					<precompiledHeader/>
 					<includePaths>
-						<item>$(TINYEXR_SDK)/deps/miniz</item>
-						<item>$(TINYEXR_SDK)</item>
+						<item>$(TINYEXR_SDK)/include</item>
+						<item>$(TINYEXR_SDK)/src</item>
+						<item>$(TINYEXR_SDK)/deps/zstd</item>
+						<item>$(TINYEXR_SDK)/deps/math</item>
 					</includePaths>
 					<definitions>
 						<item>NDEBUG</item>
@@ -5549,29 +5557,44 @@
 				</item>
 			</configurations>
 			<items>
-				<item type="traktor.sb.File" version="1">
-					<fileName>tinyexr.cc</fileName>
-					<excludeFilter/>
-					<items/>
+				<item type="traktor.sb.Filter">
+					<name>include</name>
+					<items>
+						<item type="traktor.sb.File" version="1">
+							<fileName>include/*.h</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+					</items>
 				</item>
-				<item type="traktor.sb.File" version="1">
-					<fileName>tinyexr.h</fileName>
-					<excludeFilter/>
-					<items/>
+				<item type="traktor.sb.Filter">
+					<name>src</name>
+					<items>
+						<item type="traktor.sb.File" version="1">
+							<fileName>src/*.c</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>src/*.h</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+					</items>
 				</item>
 				<item type="traktor.sb.Filter">
 					<name>deps</name>
 					<items>
 						<item type="traktor.sb.Filter">
-							<name>miniz</name>
+							<name>zstd</name>
 							<items>
 								<item type="traktor.sb.File" version="1">
-									<fileName>deps/miniz/*.c</fileName>
+									<fileName>deps/zstd/*.c</fileName>
 									<excludeFilter/>
 									<items/>
 								</item>
 								<item type="traktor.sb.File" version="1">
-									<fileName>deps/miniz/*.h</fileName>
+									<fileName>deps/zstd/*.h</fileName>
 									<excludeFilter/>
 									<items/>
 								</item>
