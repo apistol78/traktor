@@ -14,6 +14,7 @@
 #include "Core/Thread/Signal.h"
 #include "Core/Thread/ThreadManager.h"
 
+#include <algorithm>
 #include <atomic>
 
 namespace traktor
@@ -21,20 +22,33 @@ namespace traktor
 namespace
 {
 
-class ForkBarrier : public RefCountImpl< IRefCount >
+/*! Tasks of a fork, claimed one at a time by the forking thread and workers alike. */
+class ForkState : public RefCountImpl< IRefCount >
 {
 public:
-	explicit ForkBarrier(int32_t count)
-		: m_remaining(count)
+	ForkState(const Job::task_t* tasks, size_t ntasks)
+		: m_tasks(tasks, tasks + ntasks)
+		, m_next(0)
+		, m_remaining((int32_t)ntasks)
 	{
 	}
 
-	void complete()
+	/*! Claim and run next task, false when all tasks are claimed. */
+	bool runNext()
 	{
+		const int32_t index = m_next++;
+		if (index >= (int32_t)m_tasks.size())
+			return false;
+
+		m_tasks[index]();
+
 		if (--m_remaining == 0)
 			m_signal.set();
+
+		return true;
 	}
 
+	/*! Wait until all claimed tasks are finished. */
 	void wait()
 	{
 		Thread* current = ThreadManager::getInstance().getCurrentThread();
@@ -43,6 +57,8 @@ public:
 	}
 
 private:
+	AlignedVector< Job::task_t > m_tasks;
+	std::atomic< int32_t > m_next;
 	std::atomic< int32_t > m_remaining;
 	Signal m_signal;
 };
@@ -229,51 +245,37 @@ void JobQueue::fork(const Job::task_t* tasks, size_t ntasks)
 	if (ntasks == 0)
 		return;
 
-	Ref< ForkBarrier > latch;
-
-	// Create jobs for given functors.
-	if (ntasks > 1)
+	const uint32_t n = (uint32_t)m_workers.size();
+	if (ntasks == 1 || n == 0)
 	{
-		const uint32_t njobs = (uint32_t)(ntasks - 1);
-		const uint32_t n = (uint32_t)m_workers.size();
-
-		latch = new ForkBarrier((int32_t)njobs);
-
-		// Counted before handing anything over, since enqueue decrements again on
-		// the no-worker path.
-		m_pending += (int32_t)njobs;
-
-		const auto makeJob = [&](size_t index) -> Job* {
-			const Job::task_t task = tasks[index];
-			Job* job = new Job(m_jobFinishedEvent, [task, latch]() {
-				task();
-				latch->complete();
-			});
-			T_SAFE_ADDREF(job);
-			return job;
-		};
-
-		if (n == 0)
-		{
-			for (uint32_t j = 0; j < njobs; ++j)
-				enqueue(makeJob(j + 1));
-		}
-		else
-		{
-			const uint32_t base = m_nextWorker.fetch_add(njobs);
-
-			for (uint32_t j = 0; j < njobs; ++j)
-				place(base + j, makeJob(j + 1));
-
-			wake(base, njobs);
-		}
+		for (size_t i = 0; i < ntasks; ++i)
+			tasks[i]();
+		return;
 	}
 
-	// Execute first functor on caller thread.
-	tasks[0]();
+	Ref< ForkState > state = new ForkState(tasks + 1, ntasks - 1);
 
-	if (latch)
-		latch->wait();
+	// Each job keeps claiming tasks, so one job per worker is enough.
+	const uint32_t njobs = std::min< uint32_t >((uint32_t)(ntasks - 1), n);
+	m_pending += (int32_t)njobs;
+
+	const uint32_t base = m_nextWorker.fetch_add(njobs);
+	for (uint32_t j = 0; j < njobs; ++j)
+	{
+		Job* job = new Job(m_jobFinishedEvent, [state]() {
+			while (state->runNext())
+				;
+		});
+		T_SAFE_ADDREF(job);
+		place(base + j, job);
+	}
+	wake(base, njobs);
+
+	// Execute first task on caller thread, then claim remaining so only running tasks are waited for.
+	tasks[0]();
+	while (state->runNext())
+		;
+	state->wait();
 }
 
 bool JobQueue::wait(int32_t timeout)

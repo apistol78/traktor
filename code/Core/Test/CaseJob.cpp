@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -77,6 +77,29 @@ void CaseJob::run()
 		for (int32_t i = 0; i < 1000; ++i)
 			correct &= (g_counts[i] == 1);
 		CASE_ASSERT(correct);
+	}
+
+	// Fork from inside jobs, with more jobs than workers.
+	{
+		JobQueue queue;
+		CASE_ASSERT(queue.create(2, Thread::Normal));
+
+		std::atomic< int32_t > done(0);
+		for (int32_t i = 0; i < 16; ++i)
+			queue.add([&]() {
+				Job::task_t tasks[4];
+				for (auto& task : tasks)
+					task = [&]() {
+						done++;
+					};
+				queue.fork(tasks, sizeof_array(tasks));
+			});
+
+		const bool result = queue.wait(10000);
+		CASE_ASSERT(result);
+		CASE_ASSERT_EQUAL((int32_t)done, 16 * 4);
+
+		queue.destroy();
 	}
 }
 
