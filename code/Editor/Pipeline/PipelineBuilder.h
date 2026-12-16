@@ -43,8 +43,9 @@ class Group;
 namespace traktor::editor
 {
 
-class IPipelineCache;
+class IPersistentCache;
 class IPipelineDb;
+class PipelineCache;
 class PipelineFactory;
 class PipelineInstanceCache;
 class PipelineProfiler;
@@ -61,7 +62,7 @@ public:
 		PipelineFactory* pipelineFactory,
 		db::Database* sourceDatabase,
 		db::Database* outputDatabase,
-		IPipelineCache* cache,
+		IPersistentCache* cache,
 		IPipelineDb* db,
 		PipelineInstanceCache* instanceCache,
 		IListener* listener,
@@ -130,7 +131,7 @@ private:
 	Ref< PipelineFactory > m_pipelineFactory;
 	Ref< db::Database > m_sourceDatabase;
 	Ref< db::Database > m_outputDatabase;
-	Ref< IPipelineCache > m_cache;
+	Ref< PipelineCache > m_cache;
 	Ref< IPipelineDb > m_pipelineDb;
 	Ref< PipelineInstanceCache > m_instanceCache;
 	Ref< DataAccessCache > m_dataAccessCache;
@@ -164,7 +165,7 @@ private:
 
 	/*! Isolate instance in cache. */
 	int32_t putInstancesInCache(
-		IPipelineCache* cache,
+		PipelineCache* cache,
 		const CacheKey& key,
 		const RefArray< db::Instance >& instances,
 		const AlignedVector< CacheKey >& children
@@ -172,7 +173,7 @@ private:
 
 	/*! Get isolated instance from cache. */
 	int32_t getInstancesFromCache(
-		IPipelineCache* cache,
+		PipelineCache* cache,
 		const CacheKey& key,
 		RefArray< db::Instance >* outInstances,
 		AlignedVector< CacheKey >* outChildren

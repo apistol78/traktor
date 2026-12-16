@@ -76,10 +76,11 @@ class IEditorPageFactory;
 class IEditorTool;
 class IObjectEditor;
 class IObjectEditorFactory;
-class IPipelineCache;
+class IPersistentCache;
 class IPipelineDb;
 class LogView;
 class MRU;
+class PipelineCache;
 
 /*! Main editor form.
  *
@@ -190,8 +191,8 @@ private:
 	RefArray< EditorPluginSite > m_editorPluginSites;
 	Ref< net::StreamServer > m_streamServer;
 	Ref< db::ConnectionManager > m_dbConnectionManager;
+	Ref< IPersistentCache > m_persistentCache;
 	Ref< IPipelineDb > m_pipelineDb;
-	Ref< IPipelineCache > m_pipelineCache;
 	Ref< ObjectStore > m_objectStore;
 	Ref< MRU > m_mru;
 	std::list< ui::Command > m_shortcutCommands;

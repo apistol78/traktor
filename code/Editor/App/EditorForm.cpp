@@ -63,6 +63,9 @@
 #include "Editor/App/WorkspaceDialog.h"
 #include "Editor/Asset.h"
 #include "Editor/Assets.h"
+#include "Editor/Cache/AvalanchePersistentCache.h"
+#include "Editor/Cache/FilePersistentCache.h"
+#include "Editor/Cache/MemoryPersistentCache.h"
 #include "Editor/IEditorPage.h"
 #include "Editor/IEditorPageFactory.h"
 #include "Editor/IEditorPlugin.h"
@@ -71,15 +74,13 @@
 #include "Editor/IObjectEditorFactory.h"
 #include "Editor/IPipeline.h"
 #include "Editor/LogView.h"
-#include "Editor/Pipeline/Avalanche/AvalanchePipelineCache.h"
-#include "Editor/Pipeline/File/FilePipelineCache.h"
-#include "Editor/Pipeline/Memory/MemoryPipelineCache.h"
 #include "Editor/Pipeline/PipelineBuilder.h"
 #include "Editor/Pipeline/PipelineDbFlat.h"
 #include "Editor/Pipeline/PipelineDependsIncremental.h"
 #include "Editor/Pipeline/PipelineDependsParallel.h"
 #include "Editor/Pipeline/PipelineFactory.h"
 #include "Editor/Pipeline/PipelineInstanceCache.h"
+#include "Editor/PipelineCache.h"
 #include "Editor/PipelineDependency.h"
 #include "Editor/PipelineDependencySet.h"
 #include "Editor/TypeBrowseFilter.h"
@@ -1474,34 +1475,34 @@ bool EditorForm::openWorkspace(const Path& workspacePath)
 		}
 
 		// Create pipeline cache.
-		safeDestroy(m_pipelineCache);
+		safeDestroy(m_persistentCache);
 		if (m_mergedSettings->getProperty< bool >(L"Pipeline.AvalancheCache", false))
 		{
-			m_pipelineCache = new editor::AvalanchePipelineCache();
-			if (!m_pipelineCache->create(m_mergedSettings))
+			m_persistentCache = new editor::AvalanchePersistentCache();
+			if (!m_persistentCache->create(m_mergedSettings))
 			{
 				traktor::log::warning << L"Unable to create pipeline avalanche cache." << Endl;
-				m_pipelineCache = nullptr;
+				m_persistentCache = nullptr;
 			}
 		}
 		else if (m_mergedSettings->getProperty< bool >(L"Pipeline.FileCache", false))
 		{
-			m_pipelineCache = new editor::FilePipelineCache();
-			if (!m_pipelineCache->create(m_mergedSettings))
+			m_persistentCache = new editor::FilePersistentCache();
+			if (!m_persistentCache->create(m_mergedSettings))
 			{
 				traktor::log::warning << L"Unable to create pipeline file cache." << Endl;
-				m_pipelineCache = nullptr;
+				m_persistentCache = nullptr;
 			}
 		}
 
 		// Create an in-memory cache if no pipeline cache was created.
-		if (!m_pipelineCache)
+		if (!m_persistentCache)
 		{
-			m_pipelineCache = new MemoryPipelineCache();
-			if (!m_pipelineCache->create(m_mergedSettings))
+			m_persistentCache = new MemoryPersistentCache();
+			if (!m_persistentCache->create(m_mergedSettings))
 			{
-				traktor::log::warning << L"Unable to create memory pipeline file cache; cache disabled." << Endl;
-				m_pipelineCache = nullptr;
+				traktor::log::warning << L"Unable to create memory pipeline cache; cache disabled." << Endl;
+				m_persistentCache = nullptr;
 			}
 		}
 
@@ -1592,7 +1593,7 @@ void EditorForm::closeWorkspace()
 
 	// Close pipeline database and cache.
 	safeClose(m_pipelineDb);
-	safeDestroy(m_pipelineCache);
+	safeDestroy(m_persistentCache);
 
 	// Close databases.
 	safeClose(m_outputDatabase);
@@ -1809,7 +1810,7 @@ void EditorForm::buildAssetsThread(AlignedVector< Guid > assetGuids, bool rebuil
 			&pipelineFactory,
 			m_sourceDatabase,
 			m_outputDatabase,
-			m_pipelineCache,
+			m_persistentCache,
 			m_pipelineDb,
 			&instanceCache,
 			this,
@@ -2779,23 +2780,23 @@ bool EditorForm::handleCommand(const ui::Command& command)
 					updateStyleSheet(true);
 
 					// Create pipeline cache.
-					safeDestroy(m_pipelineCache);
+					safeDestroy(m_persistentCache);
 					if (m_mergedSettings->getProperty< bool >(L"Pipeline.AvalancheCache", false))
 					{
-						m_pipelineCache = new editor::AvalanchePipelineCache();
-						if (!m_pipelineCache->create(m_mergedSettings))
+						m_persistentCache = new editor::AvalanchePersistentCache();
+						if (!m_persistentCache->create(m_mergedSettings))
 						{
 							traktor::log::warning << L"Unable to create pipeline avalanche cache; cache disabled." << Endl;
-							m_pipelineCache = nullptr;
+							m_persistentCache = nullptr;
 						}
 					}
 					else if (m_mergedSettings->getProperty< bool >(L"Pipeline.FileCache", false))
 					{
-						m_pipelineCache = new editor::FilePipelineCache();
-						if (!m_pipelineCache->create(m_mergedSettings))
+						m_persistentCache = new editor::FilePersistentCache();
+						if (!m_persistentCache->create(m_mergedSettings))
 						{
 							traktor::log::warning << L"Unable to create pipeline file cache; cache disabled." << Endl;
-							m_pipelineCache = nullptr;
+							m_persistentCache = nullptr;
 						}
 					}
 
@@ -3197,10 +3198,10 @@ void EditorForm::eventTimer(ui::TimerEvent* /*event*/)
 	else
 		m_statusBar->setAlert(ui::StatusBar::AlertLevel::None);
 
-	if (m_pipelineCache)
+	if (m_persistentCache)
 	{
 		StringOutputStream ss;
-		m_pipelineCache->getInformation(ss);
+		m_persistentCache->getInformation(ss);
 		m_statusBar->setText(3, ss.str());
 	}
 	else

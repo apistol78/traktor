@@ -45,17 +45,18 @@
 #include "Database/Events/EvtInstanceRemoved.h"
 #include "Database/Local/LocalDatabase.h"
 #include "Editor/Assets.h"
+#include "Editor/Cache/AvalanchePersistentCache.h"
+#include "Editor/Cache/FilePersistentCache.h"
 #include "Editor/IPipeline.h"
 #include "Editor/Pipeline/PipelineBuilder.h"
 #include "Editor/Pipeline/PipelineDbFlat.h"
+#include "Editor/PipelineCache.h"
 #include "Editor/PipelineDependencySet.h"
 #include "Editor/Pipeline/PipelineDependsIncremental.h"
 #include "Editor/Pipeline/PipelineDependsParallel.h"
 #include "Editor/Pipeline/PipelineFactory.h"
 #include "Editor/Pipeline/PipelineInstanceCache.h"
 #include "Editor/Pipeline/PipelineSettings.h"
-#include "Editor/Pipeline/Avalanche/AvalanchePipelineCache.h"
-#include "Editor/Pipeline/File/FilePipelineCache.h"
 #include "Pipeline/App/PipelineParameters.h"
 #include "Xml/XmlDeserializer.h"
 
@@ -381,25 +382,25 @@ bool perform(const PipelineParameters& params)
 	}
 
 	// Create cache if enabled.
-	Ref< editor::IPipelineCache > pipelineCache;
+	Ref< editor::IPersistentCache > persistentCache;
 	if (settings->getProperty< bool >(L"Pipeline.AvalancheCache", false))
 	{
-		pipelineCache = new editor::AvalanchePipelineCache();
-		if (!pipelineCache->create(settings))
+		persistentCache = new editor::AvalanchePersistentCache();
+		if (!persistentCache->create(settings))
 		{
 			traktor::log::warning << L"Unable to create pipeline avalanche cache; cache disabled." << Endl;
-			pipelineCache = nullptr;
+			persistentCache = nullptr;
 		}
 		else
 			log::info << L"Avalanche pipeline cache created successfully." << Endl;
 	}
 	else if (settings->getProperty< bool >(L"Pipeline.FileCache", false))
 	{
-		pipelineCache = new editor::FilePipelineCache();
-		if (!pipelineCache->create(settings))
+		persistentCache = new editor::FilePersistentCache();
+		if (!persistentCache->create(settings))
 		{
 			traktor::log::warning << L"Unable to create pipeline file cache; cache disabled." << Endl;
-			pipelineCache = nullptr;
+			persistentCache = nullptr;
 		}
 		else
 			log::info << L"File pipeline cache created successfully." << Endl;
@@ -480,7 +481,7 @@ bool perform(const PipelineParameters& params)
 		&pipelineFactory,
 		sourceDatabaseAndCache.database,
 		outputDatabaseAndCache.database,
-		pipelineCache,
+		persistentCache,
 		pipelineDb,
 		sourceDatabaseAndCache.cache,
 		statusListener.ptr(),

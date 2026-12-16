@@ -2910,42 +2910,22 @@
 								<items/>
 							</item>
 							<item type="traktor.sb.Filter">
+								<name>Cache</name>
+								<items>
+									<item type="traktor.sb.File" version="1">
+										<fileName>Cache/*.*</fileName>
+										<excludeFilter/>
+										<items/>
+									</item>
+								</items>
+							</item>
+							<item type="traktor.sb.Filter">
 								<name>Pipeline</name>
 								<items>
 									<item type="traktor.sb.File" version="1">
 										<fileName>Pipeline/*.*</fileName>
 										<excludeFilter/>
 										<items/>
-									</item>
-									<item type="traktor.sb.Filter">
-										<name>File</name>
-										<items>
-											<item type="traktor.sb.File" version="1">
-												<fileName>Pipeline/File/*.*</fileName>
-												<excludeFilter/>
-												<items/>
-											</item>
-										</items>
-									</item>
-									<item type="traktor.sb.Filter">
-										<name>Avalanche</name>
-										<items>
-											<item type="traktor.sb.File" version="1">
-												<fileName>Pipeline/Avalanche/*.*</fileName>
-												<excludeFilter/>
-												<items/>
-											</item>
-										</items>
-									</item>
-									<item type="traktor.sb.Filter">
-										<name>Memory</name>
-										<items>
-											<item type="traktor.sb.File" version="1">
-												<fileName>Pipeline/Memory/*.*</fileName>
-												<excludeFilter/>
-												<items/>
-											</item>
-										</items>
 									</item>
 								</items>
 							</item>

@@ -33,8 +33,7 @@ class IStream;
 namespace traktor::editor
 {
 
-class IPipelineCache;
-class PipelineProfiler;
+class IPersistentCache;
 
 /*! Data access cache.
  *
@@ -46,7 +45,7 @@ class T_DLLCLASS DataAccessCache : public Object
 	T_RTTI_CLASS;
 
 public:
-	explicit DataAccessCache(PipelineProfiler* profiler, IPipelineCache* cache);
+	explicit DataAccessCache(IPersistentCache* cache);
 
 	template< typename ObjectType >
 	Ref< const ObjectType > read(
@@ -61,8 +60,7 @@ public:
 	}
 
 private:
-	Ref< PipelineProfiler > m_profiler;
-	IPipelineCache* m_cache;
+	Ref< IPersistentCache > m_cache;
 	Semaphore m_lock;
 	std::map< Key, Semaphore > m_keyLocks;
 

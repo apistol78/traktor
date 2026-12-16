@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -8,11 +8,9 @@
  */
 #pragma once
 
-#include "Core/Guid.h"
+#include "Core/Misc/Key.h"
 #include "Core/Object.h"
 #include "Core/Ref.h"
-#include "Core/Misc/Key.h"
-#include "Editor/PipelineTypes.h"
 
 // import/export mechanism.
 #undef T_DLLCLASS
@@ -34,7 +32,13 @@ class PropertyGroup;
 namespace traktor::editor
 {
 
-class T_DLLCLASS IPipelineCache : public Object
+/*! Persistent key/blob storage.
+ * \ingroup Editor
+ *
+ * A blob written through put becomes visible to get
+ * once the returned stream has been closed.
+ */
+class T_DLLCLASS IPersistentCache : public Object
 {
 	T_RTTI_CLASS;
 
@@ -46,18 +50,6 @@ public:
 	/*!
 	 */
 	virtual void destroy() = 0;
-
-	/*!
-	 */
-	virtual Ref< IStream > get(const Guid& guid, const PipelineDependencyHash& hash) = 0;
-
-	/*!
-	 */
-	virtual Ref< IStream > put(const Guid& guid, const PipelineDependencyHash& hash) = 0;
-
-	/*!
-	 */
-	virtual bool commit(const Guid& guid, const PipelineDependencyHash& hash) = 0;
 
 	/*!
 	 */

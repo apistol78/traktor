@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -11,7 +11,7 @@
 #include "Core/Containers/SmallMap.h"
 #include "Core/Io/ChunkMemory.h"
 #include "Core/Thread/Semaphore.h"
-#include "Editor/IPipelineCache.h"
+#include "Editor/IPersistentCache.h"
 
 // import/export mechanism.
 #undef T_DLLCLASS
@@ -24,7 +24,7 @@
 namespace traktor::editor
 {
 
-class T_DLLCLASS MemoryPipelineCache : public IPipelineCache
+class T_DLLCLASS MemoryPersistentCache : public IPersistentCache
 {
 	T_RTTI_CLASS;
 
@@ -33,28 +33,16 @@ public:
 
 	virtual void destroy() override final;
 
-	virtual Ref< IStream > get(const Guid& guid, const PipelineDependencyHash& hash) override final;
-
-	virtual Ref< IStream > put(const Guid& guid, const PipelineDependencyHash& hash) override final;
-
-	virtual bool commit(const Guid& guid, const PipelineDependencyHash& hash) override final;
-
 	virtual Ref< IStream > get(const Key& key) override final;
 
 	virtual Ref< IStream > put(const Key& key) override final;
-	
+
 	virtual void getInformation(OutputStream& os) override final;
 
 private:
-	struct Chunk
-	{
-		PipelineDependencyHash hash;
-		Ref< ChunkMemory > memory;
-	};
+	friend class MemoryPersistentPutStream;
 
 	Semaphore m_lock;
-	SmallMap< Guid, Chunk > m_pending;
-	SmallMap< Guid, Chunk > m_committed;
 	SmallMap< Key, Ref< ChunkMemory > > m_blobs;
 };
 

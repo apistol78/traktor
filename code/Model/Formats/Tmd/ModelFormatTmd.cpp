@@ -65,7 +65,8 @@ Ref< Model > ModelFormatTmd::read(const Path& filePath, const std::wstring& filt
 	}
 
 	compress::InflateStreamLzf is(stream);
-	return BinarySerializer(&is).readObject< Model >();
+	BufferedStream bs(&is);
+	return BinarySerializer(&bs).readObject< Model >();
 }
 
 bool ModelFormatTmd::write(const Path& filePath, const Model* model) const

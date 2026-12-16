@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -9,7 +9,7 @@
 #pragma once
 
 #include "Avalanche/Dictionary.h"
-#include "Editor/IPipelineCache.h"
+#include "Editor/IPersistentCache.h"
 
 // import/export mechanism.
 #undef T_DLLCLASS
@@ -36,22 +36,16 @@ class Client;
 namespace traktor::editor
 {
 
-class T_DLLCLASS AvalanchePipelineCache : public IPipelineCache
+class T_DLLCLASS AvalanchePersistentCache : public IPersistentCache
 {
 	T_RTTI_CLASS;
 
 public:
-	virtual ~AvalanchePipelineCache();
+	virtual ~AvalanchePersistentCache();
 
 	virtual bool create(const PropertyGroup* settings) override final;
 
 	virtual void destroy() override final;
-
-	virtual Ref< IStream > get(const Guid& guid, const PipelineDependencyHash& hash) override final;
-
-	virtual Ref< IStream > put(const Guid& guid, const PipelineDependencyHash& hash) override final;
-
-	virtual bool commit(const Guid& guid, const PipelineDependencyHash& hash) override final;
 
 	virtual Ref< IStream > get(const Key& key) override final;
 

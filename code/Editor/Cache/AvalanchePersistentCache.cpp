@@ -1,11 +1,13 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
+#include "Editor/Cache/AvalanchePersistentCache.h"
+
 #include "Avalanche/Client/Client.h"
 #include "Compress/Lzf/DeflateStreamLzf.h"
 #include "Compress/Lzf/InflateStreamLzf.h"
@@ -18,15 +20,20 @@
 #include "Core/Settings/PropertyInteger.h"
 #include "Core/Settings/PropertyString.h"
 #include "Core/Thread/JobManager.h"
-#include "Editor/Pipeline/Avalanche/AvalanchePipelineCache.h"
 #include "Net/Network.h"
 
 namespace traktor::editor
 {
 
-T_IMPLEMENT_RTTI_CLASS(L"traktor.editor.AvalanchePipelineCache", AvalanchePipelineCache, IPipelineCache)
+T_IMPLEMENT_RTTI_CLASS(L"traktor.editor.AvalanchePersistentCache", AvalanchePersistentCache, IPersistentCache)
 
-bool AvalanchePipelineCache::create(const PropertyGroup* settings)
+AvalanchePersistentCache::~AvalanchePersistentCache()
+{
+	destroy();
+	net::Network::finalize();
+}
+
+bool AvalanchePersistentCache::create(const PropertyGroup* settings)
 {
 	if (!net::Network::initialize())
 		return false;
@@ -47,13 +54,7 @@ bool AvalanchePipelineCache::create(const PropertyGroup* settings)
 	return true;
 }
 
-AvalanchePipelineCache::~AvalanchePipelineCache()
-{
-	destroy();
-	net::Network::finalize();
-}
-
-void AvalanchePipelineCache::destroy()
+void AvalanchePersistentCache::destroy()
 {
 	if (m_statsJob)
 	{
@@ -63,15 +64,10 @@ void AvalanchePipelineCache::destroy()
 	safeDestroy(m_client);
 }
 
-Ref< IStream > AvalanchePipelineCache::get(const Guid& guid, const PipelineDependencyHash& hash)
+Ref< IStream > AvalanchePersistentCache::get(const Key& key)
 {
 	if (!m_accessRead)
 		return nullptr;
-
-	// Combine guid and hash to generate 128-bit storage key.
-	const Guid gk = guid.permutation(Guid((const uint8_t*)&hash));
-	const uint32_t* kv = (const uint32_t*)(const uint8_t*)gk;
-	const Key key(kv[0], kv[1], kv[2], kv[3]);
 
 	Ref< IStream > stream = m_client->get(key);
 	if (!stream)
@@ -81,39 +77,10 @@ Ref< IStream > AvalanchePipelineCache::get(const Guid& guid, const PipelineDepen
 	}
 
 	m_hits++;
-	return new compress::InflateStreamLzf(stream);
+	return new BufferedStream(new compress::InflateStreamLzf(stream));
 }
 
-Ref< IStream > AvalanchePipelineCache::put(const Guid& guid, const PipelineDependencyHash& hash)
-{
-	if (!m_accessWrite)
-		return nullptr;
-
-	// Combine guid and hash to generate 128-bit storage key.
-	const Guid gk = guid.permutation(Guid((const uint8_t*)&hash));
-	const uint32_t* kv = (const uint32_t*)(const uint8_t*)gk;
-	const Key key(kv[0], kv[1], kv[2], kv[3]);
-
-	Ref< IStream > stream = m_client->put(key);
-	if (!stream)
-		return nullptr;
-
-	return new compress::DeflateStreamLzf(stream, 16384);
-}
-
-Ref< IStream > AvalanchePipelineCache::get(const Key& key)
-{
-	if (!m_accessRead)
-		return nullptr;
-
-	Ref< IStream > stream = m_client->get(key);
-	if (!stream)
-		return nullptr;
-
-	return new compress::InflateStreamLzf(stream);
-}
-
-Ref< IStream > AvalanchePipelineCache::put(const Key& key)
+Ref< IStream > AvalanchePersistentCache::put(const Key& key)
 {
 	if (!m_accessWrite)
 		return nullptr;
@@ -125,7 +92,7 @@ Ref< IStream > AvalanchePipelineCache::put(const Key& key)
 	return new compress::DeflateStreamLzf(stream, 16384);
 }
 
-void AvalanchePipelineCache::getInformation(OutputStream& os)
+void AvalanchePersistentCache::getInformation(OutputStream& os)
 {
 	if (m_statsJob && m_statsJob->wait(0))
 		m_statsJob = nullptr;
@@ -150,11 +117,6 @@ void AvalanchePipelineCache::getInformation(OutputStream& os)
 	if (m_accessRead)
 		os << L", " << m_hits << L" hits, " << m_misses << L" misses";
 	os << L")";
-}
-
-bool AvalanchePipelineCache::commit(const Guid& guid, const PipelineDependencyHash& hash)
-{
-	return true;
 }
 
 }

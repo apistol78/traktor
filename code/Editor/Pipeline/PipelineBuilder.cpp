@@ -27,15 +27,16 @@
 #include "Database/Group.h"
 #include "Database/Instance.h"
 #include "Database/Isolate.h"
+#include "Editor/Cache/MemoryPersistentCache.h"
 #include "Editor/DataAccessCache.h"
 #include "Editor/IPipeline.h"
 #include "Editor/IPipelineDb.h"
-#include "Editor/Pipeline/Memory/MemoryPipelineCache.h"
 #include "Editor/Pipeline/PipelineDependsIncremental.h"
 #include "Editor/Pipeline/PipelineDependsParallel.h"
 #include "Editor/Pipeline/PipelineFactory.h"
 #include "Editor/Pipeline/PipelineInstanceCache.h"
 #include "Editor/Pipeline/PipelineProfiler.h"
+#include "Editor/PipelineCache.h"
 #include "Editor/PipelineDependency.h"
 #include "Editor/PipelineDependencySet.h"
 
@@ -124,7 +125,7 @@ PipelineBuilder::PipelineBuilder(
 	PipelineFactory* pipelineFactory,
 	db::Database* sourceDatabase,
 	db::Database* outputDatabase,
-	IPipelineCache* cache,
+	IPersistentCache* cache,
 	IPipelineDb* pipelineDb,
 	PipelineInstanceCache* instanceCache,
 	IListener* listener,
@@ -133,7 +134,6 @@ PipelineBuilder::PipelineBuilder(
 	: m_pipelineFactory(pipelineFactory)
 	, m_sourceDatabase(sourceDatabase)
 	, m_outputDatabase(outputDatabase)
-	, m_cache(cache)
 	, m_pipelineDb(pipelineDb)
 	, m_instanceCache(instanceCache)
 	, m_listener(listener)
@@ -151,12 +151,13 @@ PipelineBuilder::PipelineBuilder(
 	, m_cacheMiss(0)
 	, m_cacheVoid(0)
 {
-	// If no cache is provided then use a non-persistent, in-memory, cache.
-	if (!m_cache)
-		m_cache = new MemoryPipelineCache();
+	if (cache)
+		m_cache = new PipelineCache(cache);
+	else
+		m_cache = new PipelineCache(new MemoryPersistentCache());
 
 	// Create data access memento cache.
-	m_dataAccessCache = new DataAccessCache(m_profiler, m_cache);
+	m_dataAccessCache = new DataAccessCache(cache);
 }
 
 bool PipelineBuilder::build(const PipelineDependencySet* dependencySet, bool rebuild)
@@ -1047,7 +1048,7 @@ IPipelineBuilder::BuildResult PipelineBuilder::performBuild(
 }
 
 int32_t PipelineBuilder::putInstancesInCache(
-	IPipelineCache* cache,
+	PipelineCache* cache,
 	const CacheKey& key,
 	const RefArray< db::Instance >& instances,
 	const AlignedVector< CacheKey >& children) const
@@ -1098,16 +1099,11 @@ int32_t PipelineBuilder::putInstancesInCache(
 			return __LINE__;
 
 	stream->close();
-
-	// Commit cached item.
-	if (!cache->commit(key.guid, key.hash))
-		return __LINE__;
-
 	return 0;
 }
 
 int32_t PipelineBuilder::getInstancesFromCache(
-	IPipelineCache* cache,
+	PipelineCache* cache,
 	const CacheKey& key,
 	RefArray< db::Instance >* outInstances,
 	AlignedVector< CacheKey >* outChildren) const
