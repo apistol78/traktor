@@ -30,11 +30,11 @@
 #include "Editor/DataAccessCache.h"
 #include "Editor/IPipeline.h"
 #include "Editor/IPipelineDb.h"
-#include "Editor/IPipelineInstanceCache.h"
 #include "Editor/Pipeline/Memory/MemoryPipelineCache.h"
 #include "Editor/Pipeline/PipelineDependsIncremental.h"
 #include "Editor/Pipeline/PipelineDependsParallel.h"
 #include "Editor/Pipeline/PipelineFactory.h"
+#include "Editor/Pipeline/PipelineInstanceCache.h"
 #include "Editor/Pipeline/PipelineProfiler.h"
 #include "Editor/PipelineDependency.h"
 #include "Editor/PipelineDependencySet.h"
@@ -126,7 +126,7 @@ PipelineBuilder::PipelineBuilder(
 	db::Database* outputDatabase,
 	IPipelineCache* cache,
 	IPipelineDb* pipelineDb,
-	IPipelineInstanceCache* instanceCache,
+	PipelineInstanceCache* instanceCache,
 	IListener* listener,
 	bool buildThreads,
 	bool verbose)

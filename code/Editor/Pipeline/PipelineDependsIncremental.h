@@ -24,8 +24,8 @@ namespace traktor::editor
 
 class IPipelineDb;
 class PipelineDependencySet;
-class IPipelineInstanceCache;
 class PipelineFactory;
+class PipelineInstanceCache;
 
 /*! Incremental pipeline dependency walker.
  * \ingroup Editor
@@ -41,7 +41,7 @@ public:
 		db::Database* outputDatabase,
 		PipelineDependencySet* dependencySet,
 		IPipelineDb* pipelineDb,
-		IPipelineInstanceCache* instanceCache,
+		PipelineInstanceCache* instanceCache,
 		const std::function< bool(const Guid&) >& excludeDependencyFilter = nullptr,
 		uint32_t recursionDepth = ~0U
 	);
@@ -88,7 +88,7 @@ private:
 	Ref< db::Database > m_outputDatabase;
 	Ref< PipelineDependencySet > m_dependencySet;
 	Ref< IPipelineDb > m_pipelineDb;
-	Ref< IPipelineInstanceCache > m_instanceCache;
+	Ref< PipelineInstanceCache > m_instanceCache;
 	std::function< bool(const Guid&) > m_excludeDependencyFilter;
 	uint32_t m_maxRecursionDepth;
 	uint32_t m_currentRecursionDepth;

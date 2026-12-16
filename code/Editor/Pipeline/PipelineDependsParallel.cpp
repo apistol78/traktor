@@ -28,10 +28,10 @@
 #include "Editor/IPipeline.h"
 #include "Editor/IPipelineDb.h"
 #include "Editor/PipelineDependencySet.h"
-#include "Editor/IPipelineInstanceCache.h"
 #include "Editor/PipelineDependency.h"
 #include "Editor/Pipeline/PipelineDependsParallel.h"
 #include "Editor/Pipeline/PipelineFactory.h"
+#include "Editor/Pipeline/PipelineInstanceCache.h"
 
 namespace traktor::editor
 {
@@ -44,7 +44,7 @@ PipelineDependsParallel::PipelineDependsParallel(
 	db::Database* outputDatabase,
 	PipelineDependencySet* dependencySet,
 	IPipelineDb* pipelineDb,
-	IPipelineInstanceCache* instanceCache
+	PipelineInstanceCache* instanceCache
 )
 :	m_pipelineFactory(pipelineFactory)
 ,	m_sourceDatabase(sourceDatabase)

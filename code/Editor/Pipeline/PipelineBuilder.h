@@ -45,8 +45,8 @@ namespace traktor::editor
 
 class IPipelineCache;
 class IPipelineDb;
-class IPipelineInstanceCache;
 class PipelineFactory;
+class PipelineInstanceCache;
 class PipelineProfiler;
 
 /*! Pipeline manager.
@@ -63,7 +63,7 @@ public:
 		db::Database* outputDatabase,
 		IPipelineCache* cache,
 		IPipelineDb* db,
-		IPipelineInstanceCache* instanceCache,
+		PipelineInstanceCache* instanceCache,
 		IListener* listener,
 		bool buildThreads,
 		bool verbose
@@ -132,7 +132,7 @@ private:
 	Ref< db::Database > m_outputDatabase;
 	Ref< IPipelineCache > m_cache;
 	Ref< IPipelineDb > m_pipelineDb;
-	Ref< IPipelineInstanceCache > m_instanceCache;
+	Ref< PipelineInstanceCache > m_instanceCache;
 	Ref< DataAccessCache > m_dataAccessCache;
 	IListener* m_listener;
 	Semaphore m_listenerLock;

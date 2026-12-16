@@ -34,8 +34,8 @@ namespace traktor::editor
 
 class IPipelineDb;
 class PipelineDependencySet;
-class IPipelineInstanceCache;
 class PipelineFactory;
+class PipelineInstanceCache;
 
 /*! Parallel pipeline dependency walker.
  * \ingroup Editor
@@ -51,7 +51,7 @@ public:
 		db::Database* outputDatabase,
 		PipelineDependencySet* dependencySet,
 		IPipelineDb* pipelineDb,
-		IPipelineInstanceCache* instanceCache
+		PipelineInstanceCache* instanceCache
 	);
 
 	virtual ~PipelineDependsParallel();
@@ -99,7 +99,7 @@ private:
 	Ref< db::Database > m_outputDatabase;
 	Ref< PipelineDependencySet > m_dependencySet;
 	Ref< IPipelineDb > m_pipelineDb;
-	Ref< IPipelineInstanceCache > m_instanceCache;
+	Ref< PipelineInstanceCache > m_instanceCache;
 	ThreadLocal m_currentDependency;
 	ReaderWriterLock m_readCacheLock;
 	Semaphore m_jobsLock;

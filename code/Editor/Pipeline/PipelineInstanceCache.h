@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -8,9 +8,9 @@
  */
 #pragma once
 
+#include "Core/Object.h"
 #include "Core/Containers/SmallMap.h"
 #include "Core/Thread/Semaphore.h"
-#include "Editor/IPipelineInstanceCache.h"
 
 // import/export mechanism.
 #undef T_DLLCLASS
@@ -33,16 +33,16 @@ namespace traktor::editor
 /*! Pipeline database instance object read-only cache.
  * \ingroup Editor
  */
-class T_DLLCLASS PipelineInstanceCache : public IPipelineInstanceCache
+class T_DLLCLASS PipelineInstanceCache : public Object
 {
 	T_RTTI_CLASS;
 
 public:
 	explicit PipelineInstanceCache(db::Database* database, const std::wstring& cacheDirectory);
 
-	virtual Ref< const ISerializable > getObjectReadOnly(const Guid& instanceGuid) override final;
+	Ref< const ISerializable > getObjectReadOnly(const Guid& instanceGuid);
 
-	virtual void flush(const Guid& instanceGuid) override final;
+	void flush(const Guid& instanceGuid);
 
 private:
 	struct CacheEntry
