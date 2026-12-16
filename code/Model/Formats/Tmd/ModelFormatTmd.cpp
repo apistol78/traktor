@@ -1,24 +1,32 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
+#include "Compress/Lzf/DeflateStreamLzf.h"
+#include "Compress/Lzf/InflateStreamLzf.h"
 #include "Core/Io/BufferedStream.h"
 #include "Core/Io/FileSystem.h"
-#include "Core/Io/IMappedFile.h"
-#include "Core/Io/MemoryStream.h"
+#include "Core/Io/Reader.h"
+#include "Core/Io/Writer.h"
+#include "Core/Log/Log.h"
 #include "Core/Misc/String.h"
 #include "Core/Serialization/BinarySerializer.h"
 #include "Model/Model.h"
 #include "Model/Formats/Tmd/ModelFormatTmd.h"
 
-#define USE_MAPPED_FILE 1
-
 namespace traktor::model
 {
+	namespace
+	{
+
+const uint32_t c_magic = 0x4c444d54; // "TMDL"
+const uint32_t c_version = 1;
+
+	}
 
 T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.model.ModelFormatTmd", 0, ModelFormatTmd, ModelFormat)
 
@@ -35,22 +43,29 @@ bool ModelFormatTmd::supportFormat(const std::wstring& extension) const
 
 Ref< Model > ModelFormatTmd::read(const Path& filePath, const std::wstring& filter) const
 {
-#if USE_MAPPED_FILE
-	Ref< IMappedFile > mf = FileSystem::getInstance().map(filePath);
-	if (mf)
-	{
-		MemoryStream ms(mf->getBase(), mf->getSize(), true, false);
-		return BinarySerializer(&ms).readObject< Model >();
-	}
-	else
-		return nullptr;
-#else
 	Ref< IStream > stream = FileSystem::getInstance().open(filePath, File::FmRead | File::FmMapped);
-	if (stream)
-		return BinarySerializer(stream).readObject< Model >();
-	else
+	if (!stream)
 		return nullptr;
-#endif
+
+	uint32_t magic = 0;
+	uint32_t version = 0;
+	Reader(stream) >> magic >> version;
+
+	// Legacy files are uncompressed and have no header.
+	if (magic != c_magic)
+	{
+		stream->seek(IStream::SeekSet, 0);
+		return BinarySerializer(stream).readObject< Model >();
+	}
+
+	if (version != c_version)
+	{
+		log::error << L"Unable to read model \"" << filePath.getPathName() << L"\"; unsupported version " << version << L"." << Endl;
+		return nullptr;
+	}
+
+	compress::InflateStreamLzf is(stream);
+	return BinarySerializer(&is).readObject< Model >();
 }
 
 bool ModelFormatTmd::write(const Path& filePath, const Model* model) const
@@ -60,8 +75,12 @@ bool ModelFormatTmd::write(const Path& filePath, const Model* model) const
 		return false;
 
 	BufferedStream bs(stream);
-	if (!BinarySerializer(&bs).writeObject(model))
+	Writer(&bs) << c_magic << c_version;
+
+	compress::DeflateStreamLzf ds(&bs);
+	if (!BinarySerializer(&ds).writeObject(model))
 		return false;
+	ds.flush();
 	bs.flush();
 
 	return true;
