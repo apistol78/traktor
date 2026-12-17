@@ -25,6 +25,7 @@ namespace traktor
 {
 
 class CommandLine;
+class IPersistentCache;
 class Thread;
 
 }
@@ -76,7 +77,6 @@ class IEditorPageFactory;
 class IEditorTool;
 class IObjectEditor;
 class IObjectEditorFactory;
-class IPersistentCache;
 class IPipelineDb;
 class LogView;
 class MRU;
@@ -169,6 +169,8 @@ public:
 	virtual Ref< IPipelineDepends > createPipelineDepends(PipelineDependencySet* dependencySet, uint32_t recursionDepth) override final;
 
 	virtual ObjectStore* getObjectStore() override final;
+
+	virtual IPersistentCache* getPersistentCache() const override final;
 
 	//@}
 

@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022-2024 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -43,10 +43,9 @@ int32_t wrap(int32_t v, int32_t l)
 Ref< model::Model > loadModel(const editor::IEditor* editor, const MeshAsset* asset)
 {
 	const std::wstring assetPath = editor->getSettings()->getProperty< std::wstring >(L"Pipeline.AssetPath", L"");
-	const std::wstring modelCachePath = editor->getSettings()->getProperty< std::wstring >(L"Pipeline.ModelCache.Path");
 
 	const Path fileName = FileSystem::getInstance().getAbsolutePath(assetPath, asset->getFileName());
-	return model::ModelCache::getInstance().getMutable(modelCachePath, fileName, asset->getImportFilter());
+	return model::ModelCache::getInstance().getMutable(editor->getPersistentCache(), fileName, asset->getImportFilter());
 }
 
 /*! Load the asset's model and bind its material maps (shader-graph previews and

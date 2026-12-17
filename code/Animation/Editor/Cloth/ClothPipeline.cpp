@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2024 Anders Pistol.
+ * Copyright (c) 2024-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -66,7 +66,6 @@ T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.animation.ClothPipeline", 20, ClothPipe
 bool ClothPipeline::create(const editor::IPipelineSettings* settings, db::Database* database)
 {
 	m_assetPath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.AssetPath", L"");
-	m_modelCachePath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.ModelCache.Path");
 	return true;
 }
 
@@ -118,7 +117,7 @@ bool ClothPipeline::buildOutput(
 
 	// Read source model.
 	const Path filePath = FileSystem::getInstance().getAbsolutePath(Path(m_assetPath) + clothAsset->getFileName());
-	Ref< model::Model > model = model::ModelCache::getInstance().getMutable(m_modelCachePath, filePath, L"");
+	Ref< model::Model > model = model::ModelCache::getInstance().getMutable(pipelineBuilder->getPersistentCache(), filePath, L"");
 	if (!model)
 	{
 		log::error << L"Unable to build cloth; no such file \"" << clothAsset->getFileName().getPathName() << L"\"." << Endl;

@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022-2024 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -25,11 +25,11 @@ namespace traktor::shape
 	namespace
 	{
 		
-Ref< model::Model > readModel(const mesh::MeshAsset* meshAsset, const Path& modelCachePath, const std::wstring& assetPath)
+Ref< model::Model > readModel(const mesh::MeshAsset* meshAsset, IPersistentCache* persistentCache, const std::wstring& assetPath)
 {
 	// Read model specified by mesh asset.
 	const Path filePath = FileSystem::getInstance().getAbsolutePath(Path(assetPath) + meshAsset->getFileName());
-	Ref< model::Model > model = model::ModelCache::getInstance().getMutable(modelCachePath, filePath, meshAsset->getImportFilter());
+	Ref< model::Model > model = model::ModelCache::getInstance().getMutable(persistentCache, filePath, meshAsset->getImportFilter());
 	if (!model)
 		return nullptr;
 
@@ -49,7 +49,7 @@ ExtrudeShapeLayerData::ExtrudeShapeLayerData()
 {
 }
 
-Ref< SplineLayerComponent > ExtrudeShapeLayerData::createComponent(db::Database* database, const Path& modelCachePath, const std::wstring& assetPath) const
+Ref< SplineLayerComponent > ExtrudeShapeLayerData::createComponent(db::Database* database, IPersistentCache* persistentCache, const std::wstring& assetPath) const
 {
 	Ref< mesh::MeshAsset > meshStart;
 	Ref< mesh::MeshAsset > meshRepeat;
@@ -62,7 +62,7 @@ Ref< SplineLayerComponent > ExtrudeShapeLayerData::createComponent(db::Database*
 	meshRepeat = database->getObjectReadOnly< mesh::MeshAsset >(m_meshRepeat);
 	if (!meshRepeat)
 		return nullptr;
-	modelRepeat = readModel(meshRepeat, modelCachePath, assetPath);
+	modelRepeat = readModel(meshRepeat, persistentCache, assetPath);
 	if (!modelRepeat)
 		return nullptr;
 
@@ -71,7 +71,7 @@ Ref< SplineLayerComponent > ExtrudeShapeLayerData::createComponent(db::Database*
 		meshStart = database->getObjectReadOnly< mesh::MeshAsset >(m_meshStart);
 		if (!meshStart)
 			return nullptr;
-		modelStart = readModel(meshStart, modelCachePath, assetPath);
+		modelStart = readModel(meshStart, persistentCache, assetPath);
 		if (!modelStart)
 			return nullptr;
 	}
@@ -80,7 +80,7 @@ Ref< SplineLayerComponent > ExtrudeShapeLayerData::createComponent(db::Database*
 		meshEnd = database->getObjectReadOnly< mesh::MeshAsset >(m_meshEnd);
 		if (!meshEnd)
 			return nullptr;
-		modelEnd = readModel(meshEnd, modelCachePath, assetPath);
+		modelEnd = readModel(meshEnd, persistentCache, assetPath);
 		if (!modelEnd)
 			return nullptr;
 	}

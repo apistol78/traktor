@@ -25,6 +25,13 @@
 #	define T_DLLCLASS T_DLLIMPORT
 #endif
 
+namespace traktor
+{
+
+class IPersistentCache;
+
+}
+
 namespace traktor::db
 {
 
@@ -60,11 +67,11 @@ class T_DLLCLASS TileStorage : public Object
 	T_RTTI_CLASS;
 
 public:
-	/*! \param cachePath Directory where outputs of layers are cached; not cached if empty. */
-	explicit TileStorage(db::Instance* instance, const HeightfieldAsset* asset, const Path& cachePath = Path());
+	/*! \param cache Persistent cache where outputs of layers are cached; not cached if null. */
+	explicit TileStorage(db::Instance* instance, const HeightfieldAsset* asset, IPersistentCache* cache = nullptr);
 
-	/*! \param cachePath Directory where outputs of layers are cached; not cached if empty. */
-	explicit TileStorage(const db::Instance* instance, const HeightfieldAsset* asset, const Path& cachePath = Path());
+	/*! \param cache Persistent cache where outputs of layers are cached; not cached if null. */
+	explicit TileStorage(const db::Instance* instance, const HeightfieldAsset* asset, IPersistentCache* cache = nullptr);
 
 	/*! \param tileCount Number of tiles along each side, instead of asset's. */
 	explicit TileStorage(db::Instance* instance, const HeightfieldAsset* asset, int32_t tileCount);
@@ -76,9 +83,9 @@ public:
 	static void flushCache();
 
 	/*! Storage shared by pipelines until cache is flushed; created again if asset changed or any storage has written since.
-	 * \param cachePath Directory where outputs of layers are cached; not cached if empty.
+	 * \param cache Persistent cache where outputs of layers are cached; not cached if null.
 	 */
-	static Ref< const TileStorage > getShared(const db::Instance* instance, const HeightfieldAsset* asset, const Path& cachePath);
+	static Ref< const TileStorage > getShared(const db::Instance* instance, const HeightfieldAsset* asset, IPersistentCache* cache);
 
 	//! Number of tiles along each side.
 	int32_t getTileCount() const { return m_tileCount; }
@@ -115,7 +122,7 @@ public:
 	//! Stamp which change whenever merged output of any tile in range, inclusive tile coordinates, change.
 	uint32_t readStamp(int32_t tileX0, int32_t tileZ0, int32_t tileX1, int32_t tileZ1) const;
 
-	/*! Read single tile, with all channels, of layers evaluated bottom first; output of each layer is read from cache, or cached, if storage has a cache path.
+	/*! Read single tile, with all channels, of layers evaluated bottom first; output of each layer is read from cache, or cached, if storage has a cache.
 	 * \param layerCount Number of layers, from bottom, which are evaluated; -1 for all.
 	 */
 	Ref< Heightfield > readMergedTile(const Vector4& worldExtent, int32_t tileX, int32_t tileZ, int32_t layerCount = -1) const;
@@ -149,7 +156,7 @@ private:
 	Ref< db::Instance > m_instance;
 	RefArray< const HeightfieldAssetLayer > m_layers;
 	AlignedVector< uint64_t > m_layerHashes; //!< Hash of each layer and all layers below.
-	Path m_cachePath;
+	Ref< IPersistentCache > m_cache;
 	int32_t m_tileCount;
 	mutable int32_t m_tileSize = 0;					  //!< Samples along each side of tiles; until known, set by first write.
 	uint64_t m_baseStamp = 0;						  //!< Stamp of world extent and tile count.

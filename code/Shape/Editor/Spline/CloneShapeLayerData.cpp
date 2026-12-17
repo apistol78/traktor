@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2024 Anders Pistol.
+ * Copyright (c) 2024-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -25,11 +25,11 @@ namespace traktor::shape
 	namespace
 	{
 		
-Ref< model::Model > readModel(const mesh::MeshAsset* meshAsset, const Path& modelCachePath, const std::wstring& assetPath)
+Ref< model::Model > readModel(const mesh::MeshAsset* meshAsset, IPersistentCache* persistentCache, const std::wstring& assetPath)
 {
 	// Read model specified by mesh asset.
 	const Path filePath = FileSystem::getInstance().getAbsolutePath(Path(assetPath) + meshAsset->getFileName());
-	Ref< model::Model > model = model::ModelCache::getInstance().getMutable(modelCachePath, filePath, meshAsset->getImportFilter());
+	Ref< model::Model > model = model::ModelCache::getInstance().getMutable(persistentCache, filePath, meshAsset->getImportFilter());
 	if (!model)
 		return nullptr;
 
@@ -49,7 +49,7 @@ CloneShapeLayerData::CloneShapeLayerData()
 {
 }
 
-Ref< SplineLayerComponent > CloneShapeLayerData::createComponent(db::Database* database, const Path& modelCachePath, const std::wstring& assetPath) const
+Ref< SplineLayerComponent > CloneShapeLayerData::createComponent(db::Database* database, IPersistentCache* persistentCache, const std::wstring& assetPath) const
 {
 	Ref< mesh::MeshAsset > mesh;
 	Ref< model::Model > model;
@@ -57,7 +57,7 @@ Ref< SplineLayerComponent > CloneShapeLayerData::createComponent(db::Database* d
 	mesh = database->getObjectReadOnly< mesh::MeshAsset >(m_mesh);
 	if (!mesh)
 		return nullptr;
-	model = readModel(mesh, modelCachePath, assetPath);
+	model = readModel(mesh, persistentCache, assetPath);
 	if (!model)
 		return nullptr;
 		

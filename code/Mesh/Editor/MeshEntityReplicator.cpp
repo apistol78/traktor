@@ -36,7 +36,6 @@ T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.mesh.MeshEntityReplicator", 0, MeshEnti
 bool MeshEntityReplicator::create(const editor::IPipelineSettings* settings)
 {
 	m_assetPath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.AssetPath");
-	m_modelCachePath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.ModelCache.Path");
 	return true;
 }
 
@@ -80,7 +79,7 @@ Ref< const model::Model > MeshEntityReplicator::createModel(
 
 	// Read source model.
 	Path filePath = FileSystem::getInstance().getAbsolutePath(Path(m_assetPath) + meshAsset->getFileName());
-	Ref< model::Model > model = model::ModelCache::getInstance().getMutable(m_modelCachePath, filePath, meshAsset->getImportFilter());
+	Ref< model::Model > model = model::ModelCache::getInstance().getMutable(pipelineCommon->getPersistentCache(), filePath, meshAsset->getImportFilter());
 	if (!model)
 		return nullptr;
 

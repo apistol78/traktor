@@ -16,7 +16,7 @@ fi
 
 # Launch editor.
 if [[ $TRAKTOR_PLATFORM == linux ]]; then
-	$TRAKTOR_HOME/bin/latest/linux/releaseshared/Traktor.Avalanche.Server.App -d=/var/tmp/avalanche
+	$TRAKTOR_HOME/bin/latest/linux/releaseshared/Traktor.Avalanche.Server.App -b=16 -d=/var/tmp/avalanche
 else
 	echo "Unknown platform."
 fi

@@ -192,7 +192,7 @@ void getTerrainTileRange(const hf::HeightfieldAsset* heightfieldAsset, const Aab
 }
 
 //! Stamp of terrain tiles overlapping bounds.
-uint32_t readTerrainStamp(editor::IPipelineBuilder* pipelineBuilder, const std::wstring& heightfieldCachePath, const NavMeshTerrain& terrain, const Aabb3& bounds)
+uint32_t readTerrainStamp(editor::IPipelineBuilder* pipelineBuilder, const NavMeshTerrain& terrain, const Aabb3& bounds)
 {
 	Ref< db::Instance > heightfieldInstance;
 	Ref< const hf::HeightfieldAsset > heightfieldAsset;
@@ -202,14 +202,14 @@ uint32_t readTerrainStamp(editor::IPipelineBuilder* pipelineBuilder, const std::
 	int32_t range[4];
 	getTerrainTileRange(heightfieldAsset, bounds.transform(terrain.transform.inverse()), range);
 
-	Ref< const hf::TileStorage > tileStorage = hf::TileStorage::getShared(heightfieldInstance, heightfieldAsset, heightfieldCachePath);
+	Ref< const hf::TileStorage > tileStorage = hf::TileStorage::getShared(heightfieldInstance, heightfieldAsset, pipelineBuilder->getPersistentCache());
 	return DeepHash(heightfieldAsset).get() + tileStorage->readStamp(range[0], range[1], range[2], range[3]);
 }
 
 /*! Convert heightfield tiles of terrain overlapping bounds, or every tile if bounds are empty, at full resolution.
  * Tiles include enough samples of their neighbours to cover border around bounds.
  */
-bool createTerrainModels(editor::IPipelineBuilder* pipelineBuilder, const std::wstring& heightfieldCachePath, const NavMeshTerrain& terrain, const Aabb3& bounds, float border, AlignedVector< NavMeshSourceModel >& outNavModels)
+bool createTerrainModels(editor::IPipelineBuilder* pipelineBuilder, const NavMeshTerrain& terrain, const Aabb3& bounds, float border, AlignedVector< NavMeshSourceModel >& outNavModels)
 {
 	Ref< db::Instance > heightfieldInstance;
 	Ref< const hf::HeightfieldAsset > heightfieldAsset;
@@ -217,7 +217,7 @@ bool createTerrainModels(editor::IPipelineBuilder* pipelineBuilder, const std::w
 		return false;
 
 	const Vector4& worldExtent = heightfieldAsset->getWorldExtent();
-	Ref< const hf::TileStorage > tileStorage = hf::TileStorage::getShared(heightfieldInstance, heightfieldAsset, heightfieldCachePath);
+	Ref< const hf::TileStorage > tileStorage = hf::TileStorage::getShared(heightfieldInstance, heightfieldAsset, pipelineBuilder->getPersistentCache());
 	const int32_t tileCount = heightfieldAsset->getTileCount();
 
 	int32_t range[4];
@@ -862,7 +862,6 @@ T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.ai.NavMeshPipeline", 23, NavMeshPipelin
 bool NavMeshPipeline::create(const editor::IPipelineSettings* settings, db::Database* database)
 {
 	m_assetPath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.AssetPath", L"");
-	m_heightfieldCachePath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.HeightfieldCache.Path", L"");
 	m_editor = settings->getPropertyIncludeHash< bool >(L"Pipeline.TargetEditor", false);
 	m_build = settings->getPropertyIncludeHash< bool >(L"NavMeshPipeline.Build", true);
 	m_buildThreads = settings->getPropertyExcludeHash< bool >(L"NavMeshPipeline.BuildThreads", true);
@@ -1075,7 +1074,7 @@ bool NavMeshPipeline::buildSingle(editor::IPipelineBuilder* pipelineBuilder, con
 
 	for (const auto& terrain : source.terrains)
 	{
-		if (!createTerrainModels(pipelineBuilder, m_heightfieldCachePath, terrain, source.maximumBounds, 0.0f, source.models))
+		if (!createTerrainModels(pipelineBuilder, terrain, source.maximumBounds, 0.0f, source.models))
 		{
 			log::error << L"NavMesh pipeline failed; unable to convert terrain." << Endl;
 			return false;
@@ -1337,7 +1336,7 @@ bool NavMeshPipeline::buildChunked(editor::IPipelineBuilder* pipelineBuilder, co
 					continue;
 
 				chunk->m_terrains.push_back({ source.terrains[i].terrain, source.terrains[i].transform });
-				stamp = stamp * 31 + readTerrainStamp(pipelineBuilder, m_heightfieldCachePath, source.terrains[i], chunkBounds);
+				stamp = stamp * 31 + readTerrainStamp(pipelineBuilder, source.terrains[i], chunkBounds);
 			}
 
 			for (const auto& modifier : modifiers)
@@ -1492,7 +1491,7 @@ bool NavMeshPipeline::buildChunk(editor::IPipelineBuilder* pipelineBuilder, cons
 
 	for (const auto& terrain : chunkAsset->m_terrains)
 	{
-		if (!createTerrainModels(pipelineBuilder, m_heightfieldCachePath, { terrain.terrain, terrain.transform }, chunkBounds, border, source.models))
+		if (!createTerrainModels(pipelineBuilder, { terrain.terrain, terrain.transform }, chunkBounds, border, source.models))
 		{
 			log::error << L"NavMesh pipeline failed; unable to convert terrain." << Endl;
 			return false;

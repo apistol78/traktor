@@ -63,8 +63,9 @@ const uint32_t c_maxCachedStates = 8;
 class EditorTransformContext : public ISceneOperator::TransformContext
 {
 public:
-	explicit EditorTransformContext(db::Database* database, world::World* world)
+	explicit EditorTransformContext(db::Database* database, IPersistentCache* persistentCache, world::World* world)
 		: m_database(database)
+		, m_persistentCache(persistentCache)
 		, m_world(world)
 	{
 	}
@@ -79,6 +80,11 @@ public:
 		return m_database;
 	}
 
+	virtual IPersistentCache* getPersistentCache() const override final
+	{
+		return m_persistentCache;
+	}
+
 	virtual world::World* getWorld() const override final
 	{
 		return m_world;
@@ -86,6 +92,7 @@ public:
 
 private:
 	db::Database* m_database;
+	IPersistentCache* m_persistentCache;
 	world::World* m_world;
 };
 
@@ -218,7 +225,7 @@ void SceneOperatorPreviewExtension::apply(bool run)
 		}
 
 		Scene* scene = m_context->getScene();
-		EditorTransformContext context(m_context->getSourceDatabase(), scene ? scene->getWorld() : nullptr);
+		EditorTransformContext context(m_context->getSourceDatabase(), m_context->getEditor()->getPersistentCache(), scene ? scene->getWorld() : nullptr);
 
 		// Run geometric operators on a throwaway clone so they start from canonical transforms.
 		Ref< SceneAsset > working = DeepClone(authored).create< SceneAsset >();

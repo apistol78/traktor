@@ -36,7 +36,6 @@ T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.shape.SplineEntityReplicator", 0, Splin
 bool SplineEntityReplicator::create(const editor::IPipelineSettings* settings)
 {
 	m_assetPath = settings->getPropertyIncludeHash< std::wstring >(L"Pipeline.AssetPath");
-	m_modelCachePath = settings->getPropertyIncludeHash< std::wstring >(L"Pipeline.ModelCache.Path");
 	return true;
 }
 
@@ -134,7 +133,7 @@ Ref< const model::Model > SplineEntityReplicator::createModel(
 			continue;
 
 		// Create an instance of the layer component.
-		Ref< SplineLayerComponent > layer = layerData->createComponent(pipelineCommon->getSourceDatabase(), m_modelCachePath, m_assetPath);
+		Ref< SplineLayerComponent > layer = layerData->createComponent(pipelineCommon->getSourceDatabase(), pipelineCommon->getPersistentCache(), m_assetPath);
 		if (!layer)
 			continue;
 

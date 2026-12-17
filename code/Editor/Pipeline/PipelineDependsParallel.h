@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022-2024 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -25,6 +25,7 @@
 namespace traktor
 {
 
+class IPersistentCache;
 class Job;
 
 }
@@ -51,7 +52,8 @@ public:
 		db::Database* outputDatabase,
 		PipelineDependencySet* dependencySet,
 		IPipelineDb* pipelineDb,
-		PipelineInstanceCache* instanceCache
+		PipelineInstanceCache* instanceCache,
+		IPersistentCache* persistentCache
 	);
 
 	virtual ~PipelineDependsParallel();
@@ -92,6 +94,8 @@ public:
 
 	virtual Ref< const ISerializable > getObjectReadOnly(const Guid& instanceGuid) override final;
 
+	virtual IPersistentCache* getPersistentCache() const override final;
+
 private:
 	RefArray< Job > m_jobs;
 	Ref< PipelineFactory > m_pipelineFactory;
@@ -100,6 +104,7 @@ private:
 	Ref< PipelineDependencySet > m_dependencySet;
 	Ref< IPipelineDb > m_pipelineDb;
 	Ref< PipelineInstanceCache > m_instanceCache;
+	Ref< IPersistentCache > m_persistentCache;
 	ThreadLocal m_currentDependency;
 	ReaderWriterLock m_readCacheLock;
 	Semaphore m_jobsLock;

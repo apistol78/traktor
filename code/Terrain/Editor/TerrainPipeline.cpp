@@ -284,13 +284,17 @@ T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.terrain.TerrainPipeline", 21, TerrainPi
 bool TerrainPipeline::create(const editor::IPipelineSettings* settings, db::Database* database)
 {
 	m_assetPath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.AssetPath", L"");
-	m_heightfieldCachePath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.HeightfieldCache.Path", L"");
 	return editor::DefaultPipeline::create(settings, database);
 }
 
 TypeInfoSet TerrainPipeline::getAssetTypes() const
 {
 	return makeTypeInfoSet< TerrainAsset, TerrainImageAsset >();
+}
+
+bool TerrainPipeline::shouldCache() const
+{
+	return true;
 }
 
 bool TerrainPipeline::buildDependencies(
@@ -325,7 +329,7 @@ bool TerrainPipeline::buildDependencies(
 		const int32_t tileCount = heightfieldAsset->getTileCount();
 
 		Ref< db::Instance > heightfieldInstance = pipelineDepends->getSourceDatabase()->getInstance(terrainAsset->getHeightfield());
-		Ref< const hf::TileStorage > tileStorage = heightfieldInstance ? hf::TileStorage::getShared(heightfieldInstance, heightfieldAsset, m_heightfieldCachePath) : nullptr;
+		Ref< const hf::TileStorage > tileStorage = heightfieldInstance ? hf::TileStorage::getShared(heightfieldInstance, heightfieldAsset, pipelineDepends->getPersistentCache()) : nullptr;
 		const int32_t size = tileStorage ? tileStorage->readSize() : 0;
 		if (size <= 0)
 		{
@@ -372,7 +376,7 @@ bool TerrainPipeline::buildOutput(
 
 		const bool color = (imageAsset->m_name == L"Color");
 		const uint32_t layer = color ? hf::Heightfield::LyColor : hf::Heightfield::LySplat;
-		Ref< const hf::TileStorage > tileStorage = hf::TileStorage::getShared(heightfieldInstance, heightfieldAsset, m_heightfieldCachePath);
+		Ref< const hf::TileStorage > tileStorage = hf::TileStorage::getShared(heightfieldInstance, heightfieldAsset, pipelineBuilder->getPersistentCache());
 
 		Ref< hf::Heightfield > heightfield = (imageAsset->m_tileX >= 0) ? tileStorage->readHeightfieldTile(heightfieldAsset->getWorldExtent(), imageAsset->m_tileX, imageAsset->m_tileZ, 0, layer) : tileStorage->readHeightfieldOverview(heightfieldAsset->getWorldExtent(), imageAsset->m_overviewSize, layer);
 		const uint8_t* data = heightfield ? (color ? heightfield->getColors() : heightfield->getSplats()) : nullptr;
@@ -429,7 +433,7 @@ bool TerrainPipeline::buildOutput(
 			return false;
 		}
 
-		Ref< const hf::TileStorage > tileStorage = hf::TileStorage::getShared(heightfieldAssetInstance, heightfieldAsset, m_heightfieldCachePath);
+		Ref< const hf::TileStorage > tileStorage = hf::TileStorage::getShared(heightfieldAssetInstance, heightfieldAsset, pipelineBuilder->getPersistentCache());
 
 		const int32_t size = tileStorage->readSize();
 		if (size <= 0)

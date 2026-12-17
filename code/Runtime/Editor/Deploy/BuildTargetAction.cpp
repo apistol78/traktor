@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022-2024 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -215,16 +215,6 @@ bool BuildTargetAction::execute(IProgressListener* progressListener)
 	Path assetPath = m_globalSettings->getProperty< std::wstring >(L"Pipeline.AssetPath");
 	assetPath = FileSystem::getInstance().getAbsolutePath(assetPath);
 	pipelineConfiguration->setProperty< PropertyString >(L"Pipeline.AssetPath", assetPath.getPathName());
-
-	// Set model cache path.
-	Path modelCachePath = m_globalSettings->getProperty< std::wstring >(L"Pipeline.ModelCache.Path");
-	modelCachePath = FileSystem::getInstance().getAbsolutePath(modelCachePath);
-	pipelineConfiguration->setProperty< PropertyString >(L"Pipeline.ModelCache.Path", modelCachePath.getPathName());
-
-	// Set heightfield cache path.
-	Path heightfieldCachePath = m_globalSettings->getProperty< std::wstring >(L"Pipeline.HeightfieldCache.Path");
-	heightfieldCachePath = FileSystem::getInstance().getAbsolutePath(heightfieldCachePath);
-	pipelineConfiguration->setProperty< PropertyString >(L"Pipeline.HeightfieldCache.Path", heightfieldCachePath.getPathName());
 
 	// Insert mesh pipeline's material templates.
 	const IPropertyValue* materialTemplates = m_globalSettings->getProperty(L"MeshPipeline.MaterialTemplates");

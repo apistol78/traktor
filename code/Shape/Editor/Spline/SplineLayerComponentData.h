@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022-2023 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -21,6 +21,13 @@
 #	define T_DLLCLASS T_DLLIMPORT
 #endif
 
+namespace traktor
+{
+
+class IPersistentCache;
+
+}
+
 namespace traktor::db
 {
 	
@@ -38,7 +45,7 @@ class T_DLLCLASS SplineLayerComponentData : public world::IEntityComponentData
 	T_RTTI_CLASS;
 
 public:
-	virtual Ref< SplineLayerComponent > createComponent(db::Database* database, const Path& modelCachePath, const std::wstring& assetPath) const = 0;
+	virtual Ref< SplineLayerComponent > createComponent(db::Database* database, IPersistentCache* persistentCache, const std::wstring& assetPath) const = 0;
 
 	virtual int32_t getOrdinal() const override final;
 

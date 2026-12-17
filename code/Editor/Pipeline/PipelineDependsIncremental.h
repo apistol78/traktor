@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -18,6 +18,13 @@
 #else
 #	define T_DLLCLASS T_DLLIMPORT
 #endif
+
+namespace traktor
+{
+
+class IPersistentCache;
+
+}
 
 namespace traktor::editor
 {
@@ -42,6 +49,7 @@ public:
 		PipelineDependencySet* dependencySet,
 		IPipelineDb* pipelineDb,
 		PipelineInstanceCache* instanceCache,
+		IPersistentCache* persistentCache,
 		const std::function< bool(const Guid&) >& excludeDependencyFilter = nullptr,
 		uint32_t recursionDepth = ~0U
 	);
@@ -82,6 +90,8 @@ public:
 
 	virtual Ref< const ISerializable > getObjectReadOnly(const Guid& instanceGuid) override final;
 
+	virtual IPersistentCache* getPersistentCache() const override final;
+
 private:
 	Ref< PipelineFactory > m_pipelineFactory;
 	Ref< db::Database > m_sourceDatabase;
@@ -89,6 +99,7 @@ private:
 	Ref< PipelineDependencySet > m_dependencySet;
 	Ref< IPipelineDb > m_pipelineDb;
 	Ref< PipelineInstanceCache > m_instanceCache;
+	Ref< IPersistentCache > m_persistentCache;
 	std::function< bool(const Guid&) > m_excludeDependencyFilter;
 	uint32_t m_maxRecursionDepth;
 	uint32_t m_currentRecursionDepth;

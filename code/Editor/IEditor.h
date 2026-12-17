@@ -21,6 +21,7 @@ namespace traktor
 
 class Guid;
 class ILogTarget;
+class IPersistentCache;
 class ISerializable;
 class Object;
 class ObjectStore;
@@ -41,8 +42,8 @@ class Instance;
 namespace traktor::editor
 {
 
-class IEditorPage;
 class IBrowseFilter;
+class IEditorPage;
 class IPipelineDepends;
 class PipelineDependencySet;
 
@@ -164,6 +165,9 @@ public:
 
 	/*! Get object store. */
 	virtual ObjectStore* getObjectStore() = 0;
+
+	/*! Get persistent cache. */
+	virtual IPersistentCache* getPersistentCache() const = 0;
 };
 
 }

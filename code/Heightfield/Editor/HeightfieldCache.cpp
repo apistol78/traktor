@@ -8,14 +8,10 @@
  */
 #include "Heightfield/Editor/HeightfieldCache.h"
 
-#include "Compress/Lzf/DeflateStreamLzf.h"
-#include "Compress/Lzf/InflateStreamLzf.h"
-#include "Core/Guid.h"
-#include "Core/Io/FileSystem.h"
 #include "Core/Io/IStream.h"
-#include "Core/Io/Reader.h"
-#include "Core/Io/Writer.h"
 #include "Core/Log/Log.h"
+#include "Core/Misc/IPersistentCache.h"
+#include "Core/Misc/Murmur3.h"
 #include "Core/Singleton/SingletonManager.h"
 #include "Core/Thread/Acquire.h"
 #include "Heightfield/Heightfield.h"
@@ -26,7 +22,7 @@ namespace traktor::hf
 namespace
 {
 
-const int32_t c_cacheVersion = 3; //!< Bump when evaluation of layers change.
+const int32_t c_cacheVersion = 4; //!< Bump when evaluation of layers change.
 
 HeightfieldCache* createInstance()
 {
@@ -49,39 +45,33 @@ void HeightfieldCache::destroy()
 	delete this;
 }
 
-Ref< Heightfield > HeightfieldCache::get(const Path& cachePath, const std::wstring& name, uint64_t stamp, const Vector4& worldExtent, const Vector4& worldCenter, const std::function< Ref< Heightfield >() >& create)
+Ref< Heightfield > HeightfieldCache::get(IPersistentCache* cache, const std::wstring& name, uint64_t stamp, const Vector4& worldExtent, const Vector4& worldCenter, const std::function< Ref< Heightfield >() >& create)
 {
-	if (cachePath.empty())
+	if (!cache)
 		return create();
 
-	const Path fileName = cachePath.getPathName() + L"/" + name + L".tile";
+	Murmur3 nameHash;
+	nameHash.begin();
+	nameHash.feed(name);
+	nameHash.feed(c_cacheVersion);
+	nameHash.end();
+
+	const Key key(0x00000500, nameHash.get(), (uint32_t)(stamp >> 32), (uint32_t)stamp);
 
 	Semaphore* lock;
 	{
 		T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_lock);
-		lock = &m_locks[fileName.getPathName()];
+		lock = &m_locks[name];
 	}
 
 	// Concurrent requests of same tile wait for first to read or create it.
 	T_ANONYMOUS_VAR(Acquire< Semaphore >)(*lock);
 
-	Ref< IStream > file = FileSystem::getInstance().open(fileName, File::FmRead | File::FmMapped);
-	if (file)
+	Ref< IStream > stream = cache->get(key);
+	if (stream)
 	{
-		int32_t version = 0;
-		uint64_t fileStamp = 0;
-		Reader(file) >> version;
-		Reader(file) >> fileStamp;
-
-		Ref< Heightfield > tile;
-		if (version == c_cacheVersion && fileStamp == stamp)
-		{
-			Ref< IStream > inflate = new compress::InflateStreamLzf(file);
-			tile = HeightfieldFormat().read(inflate, worldExtent, worldCenter);
-			inflate->close();
-		}
-
-		file->close();
+		Ref< Heightfield > tile = HeightfieldFormat().read(stream, worldExtent, worldCenter);
+		stream->close();
 		if (tile)
 			return tile;
 	}
@@ -90,25 +80,13 @@ Ref< Heightfield > HeightfieldCache::get(const Path& cachePath, const std::wstri
 	if (!tile)
 		return nullptr;
 
-	// Written as intermediate file first so no reader, of any process, see a partial tile.
-	const Path intermediateFileName = fileName.getPathName() + L"~" + Guid::create().format();
-	Ref< IStream > out = FileSystem::getInstance().makeAllDirectories(fileName.getPathOnly()) ? FileSystem::getInstance().open(intermediateFileName, File::FmWrite) : nullptr;
-	if (!out)
+	if ((stream = cache->put(key)) != nullptr)
 	{
-		log::warning << L"Unable to write heightfield tile into cache \"" << fileName.getPathName() << L"\"." << Endl;
-		return tile;
+		if (HeightfieldFormat().write(stream, tile))
+			stream->close();
+		else
+			log::warning << L"Unable to write heightfield tile \"" << name << L"\" into cache." << Endl;
 	}
-
-	Writer(out) << c_cacheVersion;
-	Writer(out) << stamp;
-
-	Ref< IStream > deflate = new compress::DeflateStreamLzf(out);
-	const bool written = HeightfieldFormat().write(deflate, tile);
-	deflate->close();
-	out->close();
-
-	if (!written || !FileSystem::getInstance().move(fileName, intermediateFileName, true))
-		FileSystem::getInstance().remove(intermediateFileName);
 
 	return tile;
 }

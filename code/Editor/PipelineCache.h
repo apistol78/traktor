@@ -25,6 +25,7 @@
 namespace traktor
 {
 
+class IPersistentCache;
 class IStream;
 class OutputStream;
 
@@ -32,8 +33,6 @@ class OutputStream;
 
 namespace traktor::editor
 {
-
-class IPersistentCache;
 
 /*! Pipeline cache.
  * \ingroup Editor

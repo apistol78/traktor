@@ -333,7 +333,6 @@ bool HeightfieldAssetEditor::create(ui::Container* parent)
 	if (!m_instance || !m_asset)
 		return false;
 
-	m_cachePath = m_editor->getSettings()->getProperty< std::wstring >(L"Pipeline.HeightfieldCache.Path");
 
 	m_tileSize = TileStorage(m_instance, m_asset).readSize() / m_asset->getTileCount();
 	m_layer = -1;
@@ -1222,7 +1221,7 @@ void HeightfieldAssetEditor::readMask(const TileStorage& storage, int32_t tileX,
 
 bool HeightfieldAssetEditor::readPreview()
 {
-	const TileStorage storage(m_instance, m_asset, m_cachePath);
+	const TileStorage storage(m_instance, m_asset, m_editor->getPersistentCache());
 	const Vector4 worldExtent = m_asset->getWorldExtent();
 	const int32_t count = m_asset->getTileCount();
 	const int32_t layer = (m_layer >= 0) ? m_layer : (int32_t)m_asset->getLayers().size() - 1;
@@ -1279,7 +1278,7 @@ bool HeightfieldAssetEditor::readPreview()
 
 bool HeightfieldAssetEditor::readTilePreview()
 {
-	const TileStorage storage(m_instance, m_asset, m_cachePath);
+	const TileStorage storage(m_instance, m_asset, m_editor->getPersistentCache());
 	AlignedVector< uint16_t > mask;
 	readMask(storage, m_selectedTileX, m_selectedTileZ, mask);
 	Ref< const Heightfield > tile = storage.readMergedTile(m_asset->getWorldExtent(), m_selectedTileX, m_selectedTileZ, (m_layer >= 0) ? m_layer + 1 : -1);
@@ -1452,7 +1451,7 @@ void HeightfieldAssetEditor::eventPropertiesChanged(ui::ContentChangeEvent* even
 	const EditLayer* editLayer = (m_layer >= 0) ? dynamic_type_cast< const EditLayer* >(m_asset->getLayers()[m_layer]) : nullptr;
 	if (editLayer && editLayer->isDelta() != m_layerDelta)
 	{
-		const TileStorage storage(m_instance, m_asset, m_cachePath);
+		const TileStorage storage(m_instance, m_asset, m_editor->getPersistentCache());
 		m_document->setModified();
 		if (!editLayer->convertHeights(&storage, m_layer, m_asset->getWorldExtent(), editLayer->isDelta()))
 			log::error << L"Unable to convert heights of edit layer; layer output changed." << Endl;

@@ -107,7 +107,6 @@ private:
 		uint32_t lastUsed = 0;
 	};
 
-	std::wstring m_heightfieldCachePath;
 	mutable Semaphore m_candidatesLock;
 	mutable SmallMap< uint32_t, CachedCandidates > m_candidates;	//!< Keyed by seed and spacing, thus each layer keep its own.
 	mutable Semaphore m_memosLock;

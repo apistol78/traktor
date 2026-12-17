@@ -10,6 +10,7 @@
 #include "Core/Io/IMappedFile.h"
 #include "Core/Io/IStream.h"
 #include "Core/Log/Log.h"
+#include "Core/Misc/IPersistentCache.h"
 #include "Core/Misc/Murmur3.h"
 #include "Core/Misc/Save.h"
 #include "Core/Serialization/ISerializable.h"
@@ -37,6 +38,7 @@ PipelineDependsIncremental::PipelineDependsIncremental(
 	PipelineDependencySet* dependencySet,
 	IPipelineDb* pipelineDb,
 	PipelineInstanceCache* instanceCache,
+	IPersistentCache* persistentCache,
 	const std::function< bool(const Guid&) >& excludeDependencyFilter,
 	uint32_t recursionDepth
 )
@@ -46,6 +48,7 @@ PipelineDependsIncremental::PipelineDependsIncremental(
 ,	m_dependencySet(dependencySet)
 ,	m_pipelineDb(pipelineDb)
 ,	m_instanceCache(instanceCache)
+,	m_persistentCache(persistentCache)
 ,	m_excludeDependencyFilter(excludeDependencyFilter)
 ,	m_maxRecursionDepth(recursionDepth)
 ,	m_currentRecursionDepth(0)
@@ -289,6 +292,11 @@ Ref< const ISerializable > PipelineDependsIncremental::getObjectReadOnly(const G
 		return m_instanceCache->getObjectReadOnly(instanceGuid);
 	else
 		return nullptr;
+}
+
+IPersistentCache* PipelineDependsIncremental::getPersistentCache() const
+{
+	return m_persistentCache;
 }
 
 void PipelineDependsIncremental::addUniqueDependency(

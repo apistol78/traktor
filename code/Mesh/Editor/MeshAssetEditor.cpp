@@ -80,7 +80,6 @@ MeshAssetEditor::MeshAssetEditor(editor::IEditor* editor)
 	: m_editor(editor)
 {
 	m_assetPath = m_editor->getSettings()->getProperty< std::wstring >(L"Pipeline.AssetPath");
-	m_modelCachePath = m_editor->getSettings()->getProperty< std::wstring >(L"Pipeline.ModelCache.Path");
 }
 
 bool MeshAssetEditor::create(ui::Widget* parent, db::Instance* instance, ISerializable* object)
@@ -353,7 +352,7 @@ void MeshAssetEditor::updateModel()
 {
 	const Path assetPath = FileSystem::getInstance().getAbsolutePath(m_assetPath, m_asset->getFileName());
 	const std::wstring importFilter = m_asset->getImportFilter();
-	m_model = model::ModelCache::getInstance().get(m_modelCachePath, assetPath, importFilter);
+	m_model = model::ModelCache::getInstance().get(m_editor->getPersistentCache(), assetPath, importFilter);
 }
 
 void MeshAssetEditor::updateFile()

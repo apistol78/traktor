@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022-2024 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -9,6 +9,7 @@
 #include "Core/Misc/ObjectStore.h"
 #include "Core/Io/FileSystem.h"
 #include "Database/Database.h"
+#include "Editor/IEditor.h"
 #include "Physics/PhysicsManager.h"
 #include "Render/IRenderSystem.h"
 #include "Render/Shader.h"
@@ -40,10 +41,10 @@ T_IMPLEMENT_RTTI_CLASS(L"traktor.shape.EntityFactory", EntityFactory, world::Abs
 
 EntityFactory::EntityFactory(
 	const std::wstring& assetPath,
-	const std::wstring& modelCachePath
+	editor::IEditor* editor
 )
 :	m_assetPath(assetPath)
-,	m_modelCachePath(modelCachePath)
+,	m_editor(editor)
 {
 }
 
@@ -90,7 +91,7 @@ Ref< world::IEntityComponent > EntityFactory::createEntityComponent(const world:
 	{
 		return splineLayerData->createComponent(
 			m_database,
-			m_modelCachePath,
+			m_editor->getPersistentCache(),
 			m_assetPath
 		);
 	}

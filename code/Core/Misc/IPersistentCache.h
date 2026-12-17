@@ -14,7 +14,7 @@
 
 // import/export mechanism.
 #undef T_DLLCLASS
-#if defined(T_EDITOR_EXPORT)
+#if defined(T_CORE_EXPORT)
 #	define T_DLLCLASS T_DLLEXPORT
 #else
 #	define T_DLLCLASS T_DLLIMPORT
@@ -27,13 +27,8 @@ class IStream;
 class OutputStream;
 class PropertyGroup;
 
-}
-
-namespace traktor::editor
-{
-
 /*! Persistent key/blob storage.
- * \ingroup Editor
+ * \ingroup Core
  *
  * A blob written through put becomes visible to get
  * once the returned stream has been closed.

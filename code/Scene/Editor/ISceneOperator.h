@@ -23,6 +23,7 @@
 namespace traktor
 {
 
+class IPersistentCache;
 class ISerializable;
 
 }
@@ -80,6 +81,8 @@ public:
 		}
 
 		virtual db::Database* getSourceDatabase() const = 0;
+
+		virtual IPersistentCache* getPersistentCache() const = 0;
 
 		/*! Instantiated world of the scene; null unless transforming within the scene editor. */
 		virtual world::World* getWorld() const = 0;

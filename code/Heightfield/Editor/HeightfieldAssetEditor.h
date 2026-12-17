@@ -109,7 +109,6 @@ private:
 	editor::IDocument* m_document;
 	Ref< db::Instance > m_instance;
 	Ref< HeightfieldAsset > m_asset;
-	std::wstring m_cachePath;
 	SmallMap< int32_t, Preview > m_previews;	 //!< Previews by identifier of layer, -1 for all layers merged.
 	SmallMap< int32_t, ShapeFile > m_shapeFiles; //!< Files of shape, mountain, attribute and splat layers by identifier of layer.
 	Ref< drawing::Image > m_previewImages[ChCount];

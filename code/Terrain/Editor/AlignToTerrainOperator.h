@@ -132,7 +132,6 @@ private:
 	};
 
 	Ref< world::EntityReplicatorCache > m_entityReplicatorCache;
-	std::wstring m_heightfieldCachePath;
 	mutable Semaphore m_tilesLock;
 	mutable Guid m_tilesHeightfieldId;						//!< Heightfield instance which tiles are read from.
 	mutable AlignedVector< uint32_t > m_tileStamps;			//!< Stamp of each tile, and its neighbours, when read.

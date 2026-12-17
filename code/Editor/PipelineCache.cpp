@@ -9,7 +9,7 @@
 #include "Editor/PipelineCache.h"
 
 #include "Core/Io/IStream.h"
-#include "Editor/IPersistentCache.h"
+#include "Core/Misc/IPersistentCache.h"
 
 #include <cstring>
 

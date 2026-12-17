@@ -88,7 +88,8 @@ public:
 	 * \param pipelineBuilder Pipeline builder.
 	 * \param asset Navigation mesh asset.
 	 * \param outGrid Grid of chunks.
-	 * eturn True if successful.
+	 * 
+eturn True if successful.
 	 */
 	static bool calculateChunkGrid(editor::IPipelineBuilder* pipelineBuilder, const NavMeshAsset* asset, ChunkGrid& outGrid);
 
@@ -97,7 +98,8 @@ public:
 	 * \param navMeshId Id of navigation mesh.
 	 * \param chunkX Chunk x coordinate.
 	 * \param chunkZ Chunk z coordinate.
-	 * eturn Id of chunk.
+	 * 
+eturn Id of chunk.
 	 */
 	static Guid getChunkId(const Guid& navMeshId, int32_t chunkX, int32_t chunkZ);
 
@@ -115,7 +117,6 @@ private:
 	static void setupConfig(const NavMeshAsset* asset, rcConfig& outCfg);
 
 	std::wstring m_assetPath;
-	std::wstring m_heightfieldCachePath;
 	bool m_editor = false;
 	bool m_build = true;
 	bool m_buildThreads = true;

@@ -12,6 +12,7 @@
 #include "Core/Io/Writer.h"
 #include "Core/Log/Log.h"
 #include "Core/Misc/EnterLeave.h"
+#include "Core/Misc/IPersistentCache.h"
 #include "Core/Misc/String.h"
 #include "Core/Serialization/DeepClone.h"
 #include "Core/Serialization/DeepHash.h"
@@ -134,6 +135,7 @@ PipelineBuilder::PipelineBuilder(
 	: m_pipelineFactory(pipelineFactory)
 	, m_sourceDatabase(sourceDatabase)
 	, m_outputDatabase(outputDatabase)
+	, m_persistentCache(cache)
 	, m_pipelineDb(pipelineDb)
 	, m_instanceCache(instanceCache)
 	, m_listener(listener)
@@ -151,13 +153,12 @@ PipelineBuilder::PipelineBuilder(
 	, m_cacheMiss(0)
 	, m_cacheVoid(0)
 {
-	if (cache)
-		m_cache = new PipelineCache(cache);
-	else
-		m_cache = new PipelineCache(new MemoryPersistentCache());
+	// If no cache is provided then use a non-persistent, in-memory, cache.
+	if (!m_persistentCache)
+		m_persistentCache = new MemoryPersistentCache();
 
-	// Create data access memento cache.
-	m_dataAccessCache = new DataAccessCache(cache);
+	m_cache = new PipelineCache(m_persistentCache);
+	m_dataAccessCache = new DataAccessCache(m_persistentCache);
 }
 
 bool PipelineBuilder::build(const PipelineDependencySet* dependencySet, bool rebuild)
@@ -519,6 +520,7 @@ bool PipelineBuilder::buildAdHocOutput(const ISerializable* sourceAsset, const s
 		&dependencySet,
 		m_pipelineDb,
 		m_instanceCache,
+		m_persistentCache,
 		[&](const Guid& id) -> bool {
 			T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_adHocBuildsLock);
 			const auto it = m_adHocBuilds.find(id);
@@ -781,7 +783,7 @@ uint32_t PipelineBuilder::calculateInclusiveHash(const ISerializable* sourceAsse
 
 	// Scan dependencies of source asset.
 	PipelineDependencySet dependencySet;
-	PipelineDependsIncremental pipelineDepends(m_pipelineFactory, m_sourceDatabase, m_outputDatabase, &dependencySet, m_pipelineDb, m_instanceCache);
+	PipelineDependsIncremental pipelineDepends(m_pipelineFactory, m_sourceDatabase, m_outputDatabase, &dependencySet, m_pipelineDb, m_instanceCache, m_persistentCache);
 	pipelineDepends.addDependency(sourceAsset);
 	pipelineDepends.waitUntilFinished();
 
@@ -890,6 +892,11 @@ Ref< const ISerializable > PipelineBuilder::getObjectReadOnly(const Guid& instan
 		m_profiler->end();
 	}
 	return object;
+}
+
+IPersistentCache* PipelineBuilder::getPersistentCache() const
+{
+	return m_persistentCache;
 }
 
 DataAccessCache* PipelineBuilder::getDataAccessCache() const

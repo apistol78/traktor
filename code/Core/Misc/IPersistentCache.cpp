@@ -6,11 +6,11 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
-#include "Editor/IPersistentCache.h"
+#include "Core/Misc/IPersistentCache.h"
 
-namespace traktor::editor
+namespace traktor
 {
 
-T_IMPLEMENT_RTTI_CLASS(L"traktor.editor.IPersistentCache", IPersistentCache, Object)
+T_IMPLEMENT_RTTI_CLASS(L"traktor.IPersistentCache", IPersistentCache, Object)
 
 }

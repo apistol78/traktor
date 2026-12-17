@@ -10,8 +10,8 @@
 
 #include "Core/Containers/SmallMap.h"
 #include "Core/Io/ChunkMemory.h"
+#include "Core/Misc/IPersistentCache.h"
 #include "Core/Thread/Semaphore.h"
-#include "Editor/IPersistentCache.h"
 
 // import/export mechanism.
 #undef T_DLLCLASS

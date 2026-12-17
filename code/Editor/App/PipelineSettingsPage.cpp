@@ -102,9 +102,6 @@ bool PipelineSettingsPage::create(ui::Container* parent, const PropertyGroup* or
 	m_editInstanceCachePath = new ui::Edit();
 	m_editInstanceCachePath->create(container, settings->getProperty< std::wstring >(L"Pipeline.InstanceCache.Path"), ui::WsNone);
 
-	m_editModelCachePath = new ui::Edit();
-	m_editModelCachePath->create(container, settings->getProperty< std::wstring >(L"Pipeline.ModelCache.Path"), ui::WsNone);
-
 	m_editAssetPath = new ui::Edit();
 	m_editAssetPath->create(container, settings->getProperty< std::wstring >(L"Pipeline.AssetPath"), ui::Edit::WsReadOnly);
 
@@ -135,7 +132,6 @@ bool PipelineSettingsPage::apply(PropertyGroup* settings)
 	settings->setProperty< PropertyBoolean >(L"Pipeline.FileCache.Write", m_checkFileCacheWrite->isChecked());
 
 	settings->setProperty< PropertyString >(L"Pipeline.InstanceCache.Path", m_editInstanceCachePath->getText());
-	settings->setProperty< PropertyString >(L"Pipeline.ModelCache.Path", m_editModelCachePath->getText());
 
 	return true;
 }

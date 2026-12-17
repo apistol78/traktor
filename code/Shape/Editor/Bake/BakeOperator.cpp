@@ -364,7 +364,6 @@ bool BakeOperator::create(const editor::IPipelineSettings* settings)
 {
 	// Read all settings first so pipeline hash is consistent.
 	m_assetPath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.AssetPath", L"");
-	m_modelCachePath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.ModelCache.Path", L"");
 	m_compressionMethod = settings->getPropertyIncludeHash< std::wstring >(L"BakeOperator.CompressionMethod", L"FP16");
 	m_asynchronous = settings->getPropertyIncludeHash< bool >(L"Pipeline.TargetEditor", false) && !settings->getPropertyExcludeHash< bool >(L"Pipeline.TargetEditor.Build", false);
 	m_traceIrradianceGrid = settings->getPropertyIncludeHash< bool >(L"BakeOperator.TraceIrradianceGrid", true);

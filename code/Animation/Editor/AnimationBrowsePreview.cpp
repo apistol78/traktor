@@ -49,11 +49,9 @@ Ref< ui::IBitmap > AnimationBrowsePreview::generate(editor::IEditor* editor, db:
 	meshThumb->clear(Color4f(0.4f, 0.4f, 0.6f, 0.0f));
 
 	const std::wstring assetPath = editor->getSettings()->getProperty< std::wstring >(L"Pipeline.AssetPath", L"");
-	const std::wstring modelCachePath = editor->getSettings()->getProperty< std::wstring >(L"Pipeline.ModelCache.Path");
-
 	const Path fileName = FileSystem::getInstance().getAbsolutePath(assetPath, asset->getFileName());
 
-	Ref< const model::Model > model = model::ModelCache::getInstance().get(modelCachePath, fileName, L""); //, asset->getImportFilter());
+	Ref< const model::Model > model = model::ModelCache::getInstance().get(editor->getPersistentCache(), fileName, L"");
 	if (!model)
 		return nullptr;
 

@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -13,6 +13,7 @@
 #include "Core/Io/IMappedFile.h"
 #include "Core/Io/IStream.h"
 #include "Core/Log/Log.h"
+#include "Core/Misc/IPersistentCache.h"
 #include "Core/Misc/Murmur3.h"
 #include "Core/Misc/SafeDestroy.h"
 #include "Core/Misc/Save.h"
@@ -44,7 +45,8 @@ PipelineDependsParallel::PipelineDependsParallel(
 	db::Database* outputDatabase,
 	PipelineDependencySet* dependencySet,
 	IPipelineDb* pipelineDb,
-	PipelineInstanceCache* instanceCache
+	PipelineInstanceCache* instanceCache,
+	IPersistentCache* persistentCache
 )
 :	m_pipelineFactory(pipelineFactory)
 ,	m_sourceDatabase(sourceDatabase)
@@ -52,6 +54,7 @@ PipelineDependsParallel::PipelineDependsParallel(
 ,	m_dependencySet(dependencySet)
 ,	m_pipelineDb(pipelineDb)
 ,	m_instanceCache(instanceCache)
+,	m_persistentCache(persistentCache)
 ,	m_result(true)
 {
 }
@@ -244,6 +247,11 @@ Ref< const ISerializable > PipelineDependsParallel::getObjectReadOnly(const Guid
 		return m_instanceCache->getObjectReadOnly(instanceGuid);
 	else
 		return nullptr;
+}
+
+IPersistentCache* PipelineDependsParallel::getPersistentCache() const
+{
+	return m_persistentCache;
 }
 
 Ref< PipelineDependency > PipelineDependsParallel::findOrCreateDependency(

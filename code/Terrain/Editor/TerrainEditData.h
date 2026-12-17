@@ -24,6 +24,13 @@
 #	define T_DLLCLASS T_DLLIMPORT
 #endif
 
+namespace traktor
+{
+
+class IPersistentCache;
+
+}
+
 namespace traktor::db
 {
 
@@ -58,9 +65,9 @@ class T_DLLCLASS TerrainEditData : public Object
 
 public:
 	/*! \param editLayerId Identifier of edit layer which is edited, or -1 to only read all layers merged.
-	 * \param cachePath Directory where outputs of heightfield layers are cached.
+	 * \param cache Persistent cache where outputs of heightfield layers are cached.
 	 */
-	bool create(const db::Instance* heightfieldInstance, const hf::HeightfieldAsset* heightfieldAsset, int32_t editLayerId, const std::wstring& cachePath);
+	bool create(const db::Instance* heightfieldInstance, const hf::HeightfieldAsset* heightfieldAsset, int32_t editLayerId, IPersistentCache* cache);
 
 	int32_t getSize() const { return m_size; }
 

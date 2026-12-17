@@ -66,16 +66,16 @@ public:
 
 	virtual int64_t read(void* block, int64_t nbytes)
 	{
-		int64_t ret = ::read(m_pipe, block, nbytes);
-		if (ret < 0)
-		{
-			// No data on pipe, would block if pipe was in block mode.
-			if (errno == EAGAIN)
-				return 0;
-			else
-				return -1;
-		}
-		return ret;
+		const int64_t ret = ::read(m_pipe, block, nbytes);
+		if (ret > 0)
+			return ret;
+
+		// No data on pipe, would block if pipe was in block mode.
+		if (ret < 0 && errno == EAGAIN)
+			return 0;
+
+		// Pipe has been closed by child, or failed.
+		return -1;
 	}
 
 	virtual int64_t write(const void* block, int64_t nbytes)

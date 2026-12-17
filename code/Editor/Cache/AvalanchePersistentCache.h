@@ -9,7 +9,7 @@
 #pragma once
 
 #include "Avalanche/Dictionary.h"
-#include "Editor/IPersistentCache.h"
+#include "Core/Misc/IPersistentCache.h"
 
 // import/export mechanism.
 #undef T_DLLCLASS

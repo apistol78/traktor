@@ -50,7 +50,6 @@ T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.shape.PrefabEntityReplicator", 2, Prefa
 bool PrefabEntityReplicator::create(const editor::IPipelineSettings* settings)
 {
 	m_assetPath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.AssetPath");
-	m_modelCachePath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.ModelCache.Path");
 	return true;
 }
 
@@ -128,7 +127,7 @@ Ref< const model::Model > PrefabEntityReplicator::createVisualModel(
 
 			// Load the model references by the mesh asset.
 			const Path filePath = FileSystem::getInstance().getAbsolutePath(Path(m_assetPath) + meshAsset->getFileName());
-			Ref< model::Model > model = model::ModelCache::getInstance().getMutable(m_modelCachePath, filePath, meshAsset->getImportFilter());
+			Ref< model::Model > model = model::ModelCache::getInstance().getMutable(pipelineCommon->getPersistentCache(), filePath, meshAsset->getImportFilter());
 			if (!model)
 			{
 				log::error << L"Prefab failed; unable to read model \"" << filePath.getPathName() << L"\"." << Endl;
@@ -234,7 +233,7 @@ Ref< const model::Model > PrefabEntityReplicator::createCollisionModel(
 
 			// Load the model references by the mesh asset.
 			const Path filePath = FileSystem::getInstance().getAbsolutePath(Path(m_assetPath) + meshAsset->getFileName());
-			Ref< model::Model > shapeModel = model::ModelCache::getInstance().getMutable(m_modelCachePath, filePath, meshAsset->getImportFilter());
+			Ref< model::Model > shapeModel = model::ModelCache::getInstance().getMutable(pipelineCommon->getPersistentCache(), filePath, meshAsset->getImportFilter());
 			if (!shapeModel)
 			{
 				log::error << L"Prefab failed; unable to read collision model \"" << filePath.getPathName() << L"\"." << Endl;

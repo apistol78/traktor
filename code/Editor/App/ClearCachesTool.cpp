@@ -88,25 +88,6 @@ bool ClearCachesTool::launch(ui::Widget* parent, IEditor* editor, const Property
 	}
 
 	{
-		const std::wstring cachePath = editor->getSettings()->getProperty< std::wstring >(L"Pipeline.ModelCache.Path");
-		log::info << L"Clearing model cache \"" << cachePath << L"\"..." << Endl;
-		if (!clearDirectory(cachePath))
-		{
-			log::error << L"Failed to clear path \"" << cachePath << L"\"." << Endl;
-			return false;
-		}
-	}
-	{
-		const std::wstring cachePath = editor->getSettings()->getProperty< std::wstring >(L"Pipeline.HeightfieldCache.Path");
-		log::info << L"Clearing heightfield cache \"" << cachePath << L"\"..." << Endl;
-		if (!clearDirectory(cachePath))
-		{
-			log::error << L"Failed to clear path \"" << cachePath << L"\"." << Endl;
-			return false;
-		}
-	}
-
-	{
 		const std::wstring connectionString = editor->getSettings()->getProperty< std::wstring >(L"Pipeline.Db");
 
 		std::vector< std::wstring > pairs;

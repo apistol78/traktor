@@ -8,7 +8,7 @@
  */
 #pragma once
 
-#include "Editor/IPersistentCache.h"
+#include "Core/Misc/IPersistentCache.h"
 
 #include <string>
 

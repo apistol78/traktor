@@ -89,7 +89,6 @@ public:
 private:
 	editor::IEditor* m_editor;
 	std::wstring m_assetPath;
-	std::wstring m_modelCachePath;
 	Ref< db::Instance > m_instance;
 	Ref< MeshAsset > m_asset;
 	Ref< const model::Model > m_model;

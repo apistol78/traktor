@@ -52,10 +52,10 @@ float storedHeight(const hf::Heightfield* below, int32_t x, int32_t z, float uni
 
 T_IMPLEMENT_RTTI_CLASS(L"traktor.terrain.TerrainEditData", TerrainEditData, Object)
 
-bool TerrainEditData::create(const db::Instance* heightfieldInstance, const hf::HeightfieldAsset* heightfieldAsset, int32_t editLayerId, const std::wstring& cachePath)
+bool TerrainEditData::create(const db::Instance* heightfieldInstance, const hf::HeightfieldAsset* heightfieldAsset, int32_t editLayerId, IPersistentCache* cache)
 {
 	m_heightfieldInstance = heightfieldInstance;
-	m_storage = new hf::TileStorage(m_heightfieldInstance, heightfieldAsset, cachePath);
+	m_storage = new hf::TileStorage(m_heightfieldInstance, heightfieldAsset, cache);
 
 	m_worldExtent = heightfieldAsset->getWorldExtent();
 	m_tileCount = heightfieldAsset->getTileCount();

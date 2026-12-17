@@ -320,7 +320,6 @@ MeshPipeline::MeshPipeline()
 bool MeshPipeline::create(const editor::IPipelineSettings* settings, db::Database* database)
 {
 	m_assetPath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.AssetPath");
-	m_modelCachePath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.ModelCache.Path");
 	m_promoteHalf = settings->getPropertyIncludeHash< bool >(L"MeshPipeline.PromoteHalf", false);
 	m_enableCustomShaders = settings->getPropertyIncludeHash< bool >(L"MeshPipeline.EnableCustomShaders", true);
 	m_enableCustomTemplates = settings->getPropertyIncludeHash< bool >(L"MeshPipeline.EnableCustomTemplates", true);
@@ -515,7 +514,7 @@ bool MeshPipeline::buildOutput(
 
 		// Load and prepare models through model cache.
 		const Path filePath = FileSystem::getInstance().getAbsolutePath(Path(m_assetPath) + asset->getFileName());
-		model = model::ModelCache::getInstance().getMutable(m_modelCachePath, filePath, asset->getImportFilter());
+		model = model::ModelCache::getInstance().getMutable(pipelineBuilder->getPersistentCache(), filePath, asset->getImportFilter());
 	}
 
 	if (model == nullptr)

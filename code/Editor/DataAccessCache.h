@@ -26,14 +26,13 @@
 namespace traktor
 {
 
+class IPersistentCache;
 class IStream;
 
 }
 
 namespace traktor::editor
 {
-
-class IPersistentCache;
 
 /*! Data access cache.
  *

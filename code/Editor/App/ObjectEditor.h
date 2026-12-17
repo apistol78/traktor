@@ -98,6 +98,8 @@ public:
 
 	virtual ObjectStore* getObjectStore() override final;
 
+	virtual IPersistentCache* getPersistentCache() const override final;
+
 private:
 	IEditor* m_editor;
 	ui::Dialog* m_parent;

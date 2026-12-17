@@ -34,8 +34,9 @@ namespace
 class FauxPipelineCommon : public editor::IPipelineCommon
 {
 public:
-	explicit FauxPipelineCommon(db::Database* database)
+	explicit FauxPipelineCommon(db::Database* database, IPersistentCache* persistentCache)
 		: m_database(database)
+		, m_persistentCache(persistentCache)
 	{
 	}
 
@@ -49,8 +50,14 @@ public:
 		return m_database->getObjectReadOnly(instanceGuid);
 	}
 
+	virtual IPersistentCache* getPersistentCache() const override final
+	{
+		return m_persistentCache;
+	}
+
 private:
 	db::Database* m_database;
+	IPersistentCache* m_persistentCache;
 };
 
 struct SourceModel
@@ -108,7 +115,7 @@ bool ExportAsModelWizardTool::launch(ui::Widget* parent, editor::IEditor* editor
 	if (saveAsDialog.showModalThenDestroy(fileName) != ui::DialogResult::Ok)
 		return false;
 
-	FauxPipelineCommon pipelineCommon(editor->getSourceDatabase());
+	FauxPipelineCommon pipelineCommon(editor->getSourceDatabase(), editor->getPersistentCache());
 
 	AlignedVector< SourceModel > sourceModels;
 

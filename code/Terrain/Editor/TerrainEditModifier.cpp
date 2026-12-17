@@ -319,7 +319,7 @@ bool TerrainEditModifier::activate()
 	m_context->getUIExtensionOf< TerrainSceneEditorUIExtension >()->setEditLayers(editLayerNames, editLayer);
 
 	m_data = new TerrainEditData();
-	if (!m_data->create(m_heightfieldInstance, heightfieldAsset, m_editLayerId, m_context->getEditor()->getSettings()->getProperty< std::wstring >(L"Pipeline.HeightfieldCache.Path")))
+	if (!m_data->create(m_heightfieldInstance, heightfieldAsset, m_editLayerId, m_context->getEditor()->getPersistentCache()))
 	{
 		deactivate();
 		return false;
@@ -613,7 +613,7 @@ void TerrainEditModifier::setEditLayer(int32_t editLayer)
 	// Edits are written at end of each stroke, thus only data and brush need to be created for new edit layer.
 	Ref< const hf::HeightfieldAsset > heightfieldAsset = m_heightfieldAsset ? m_heightfieldAsset : m_heightfieldInstance->getObject< hf::HeightfieldAsset >();
 	Ref< TerrainEditData > data = new TerrainEditData();
-	if (!heightfieldAsset || !data->create(m_heightfieldInstance, heightfieldAsset, m_editLayerId, m_context->getEditor()->getSettings()->getProperty< std::wstring >(L"Pipeline.HeightfieldCache.Path")))
+	if (!heightfieldAsset || !data->create(m_heightfieldInstance, heightfieldAsset, m_editLayerId, m_context->getEditor()->getPersistentCache()))
 		return;
 
 	m_data = data;

@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -305,6 +305,9 @@ Ref< net::SocketStream > Client::establish(uint8_t command)
 		log::error << L"Unable to connect to avalanche server at " << m_serverAddress.getHostName() << L":" << m_serverAddress.getPort() << L"." << Endl;
 		return nullptr;
 	}
+
+	// Requests are sent as several small writes, do not wait for acknowledge in between.
+	socket->setNoDelay(true);
 
 	Ref< net::SocketStream > stream = new net::SocketStream(socket, true, true, 5000);
 	if (stream->write(&command, sizeof(uint8_t)) != sizeof(uint8_t))

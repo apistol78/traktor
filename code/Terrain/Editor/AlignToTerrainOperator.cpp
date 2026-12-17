@@ -87,6 +87,11 @@ public:
 		return m_context.getObjectReadOnly(instanceGuid);
 	}
 
+	virtual IPersistentCache* getPersistentCache() const override final
+	{
+		return m_context.getPersistentCache();
+	}
+
 private:
 	const scene::ISceneOperator::TransformContext& m_context;
 };
@@ -339,7 +344,6 @@ T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.terrain.AlignToTerrainOperator", 0, Ali
 
 bool AlignToTerrainOperator::create(const editor::IPipelineSettings* settings)
 {
-	m_heightfieldCachePath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.HeightfieldCache.Path", L"");
 
 	// Create entity replicators; used to measure entity footprints.
 	m_entityReplicatorCache = new world::EntityReplicatorCache();
@@ -561,7 +565,7 @@ bool AlignToTerrainOperator::transform(
 		return true;
 
 	// Tiles are read through cache of decoded tiles which is shared by all storages.
-	const hf::TileStorage storage(heightfieldInstance, heightfieldAsset, m_heightfieldCachePath);
+	const hf::TileStorage storage(heightfieldInstance, heightfieldAsset, context.getPersistentCache());
 	TerrainTiles terrainTiles;
 	terrainTiles.storage = &storage;
 	terrainTiles.worldExtent = heightfieldAsset->getWorldExtent();

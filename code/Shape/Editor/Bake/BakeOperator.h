@@ -71,7 +71,6 @@ private:
 	static Ref< TracerProcessor > ms_tracerProcessor;
 
 	std::wstring m_assetPath;
-	std::wstring m_modelCachePath;
 	const TypeInfo* m_tracerType = nullptr;
 	std::wstring m_compressionMethod;
 	bool m_asynchronous = false;

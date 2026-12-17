@@ -84,7 +84,6 @@ bool RagDollSkeletonEditor::create(ui::Widget* parent, db::Instance* instance, I
 
 	Ref< const PropertyGroup > settings = m_editor->getSettings();
 	m_assetPath = settings->getProperty< std::wstring >(L"Pipeline.AssetPath");
-	m_modelCachePath = settings->getProperty< std::wstring >(L"Pipeline.ModelCache.Path");
 
 	Ref< ui::Splitter > splitter = new ui::Splitter();
 	if (!splitter->create(parent, true, 300_ut))
@@ -206,7 +205,7 @@ void RagDollSkeletonEditor::browseSkeleton()
 		return;
 
 	const Path fileName = FileSystem::getInstance().getAbsolutePath(m_assetPath, skeletonAsset->getFileName());
-	Ref< model::Model > model = model::ModelCache::getInstance().getMutable(m_modelCachePath, fileName, L"");
+	Ref< model::Model > model = model::ModelCache::getInstance().getMutable(m_editor->getPersistentCache(), fileName, L"");
 	if (!model)
 		return;
 

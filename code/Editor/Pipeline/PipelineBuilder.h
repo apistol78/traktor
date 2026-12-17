@@ -29,6 +29,7 @@
 namespace traktor
 {
 
+class IPersistentCache;
 class Thread;
 
 }
@@ -43,7 +44,6 @@ class Group;
 namespace traktor::editor
 {
 
-class IPersistentCache;
 class IPipelineDb;
 class PipelineCache;
 class PipelineFactory;
@@ -94,6 +94,8 @@ public:
 
 	virtual Ref< const ISerializable > getObjectReadOnly(const Guid& instanceGuid) override final;
 
+	virtual IPersistentCache* getPersistentCache() const override final;
+
 	virtual DataAccessCache* getDataAccessCache() const override final;
 
 	virtual PipelineProfiler* getProfiler() const override final;
@@ -131,6 +133,7 @@ private:
 	Ref< PipelineFactory > m_pipelineFactory;
 	Ref< db::Database > m_sourceDatabase;
 	Ref< db::Database > m_outputDatabase;
+	Ref< IPersistentCache > m_persistentCache;
 	Ref< PipelineCache > m_cache;
 	Ref< IPipelineDb > m_pipelineDb;
 	Ref< PipelineInstanceCache > m_instanceCache;

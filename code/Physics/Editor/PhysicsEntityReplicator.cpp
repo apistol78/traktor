@@ -53,8 +53,6 @@ T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.physics.PhysicsEntityReplicator", 0, Ph
 bool PhysicsEntityReplicator::create(const editor::IPipelineSettings* settings)
 {
 	m_assetPath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.AssetPath");
-	m_modelCachePath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.ModelCache.Path");
-	m_heightfieldCachePath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.HeightfieldCache.Path", L"");
 	return true;
 }
 
@@ -223,7 +221,7 @@ Ref< const model::Model > PhysicsEntityReplicator::createModel(
 
 		// Read source model.
 		Path filePath = FileSystem::getInstance().getAbsolutePath(Path(m_assetPath) + meshAsset->getFileName());
-		Ref< model::Model > shapeModel = model::ModelCache::getInstance().getMutable(m_modelCachePath, filePath, meshAsset->getImportFilter());
+		Ref< model::Model > shapeModel = model::ModelCache::getInstance().getMutable(pipelineCommon->getPersistentCache(), filePath, meshAsset->getImportFilter());
 		if (!shapeModel)
 			return nullptr;
 
@@ -267,7 +265,7 @@ Ref< const model::Model > PhysicsEntityReplicator::createModel(
 		if (!heightfieldAsset)
 			return nullptr;
 
-		Ref< hf::Heightfield > heightfield = hf::TileStorage(heightfieldAssetInstance, heightfieldAsset, m_heightfieldCachePath).readHeightfieldOverview(heightfieldAsset->getWorldExtent());
+		Ref< hf::Heightfield > heightfield = hf::TileStorage(heightfieldAssetInstance, heightfieldAsset, pipelineCommon->getPersistentCache()).readHeightfieldOverview(heightfieldAsset->getWorldExtent());
 		if (!heightfield)
 			return nullptr;
 

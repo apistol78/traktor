@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022-2024 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -23,6 +23,13 @@ namespace traktor::db
 {
 
 class Database;
+
+}
+
+namespace traktor::editor
+{
+
+class IEditor;
 
 }
 
@@ -60,7 +67,7 @@ class T_DLLCLASS EntityFactory : public world::AbstractEntityFactory
 public:
 	explicit EntityFactory(
 		const std::wstring& assetPath,
-		const std::wstring& modelCachePath
+		editor::IEditor* editor
 	);
 
 	virtual bool initialize(const ObjectStore& objectStore) override final;
@@ -79,7 +86,7 @@ private:
 	Ref< render::IRenderSystem > m_renderSystem;
 	Ref< physics::PhysicsManager > m_physicsManager;
 	std::wstring m_assetPath;
-	std::wstring m_modelCachePath;
+	editor::IEditor* m_editor;
 };
 
 }

@@ -320,7 +320,7 @@ footer .wrap { padding-block: 20px 36px; }
 	<dt>Concurrency</dt>
 	<dd>Reads can run from many jobs at once and fork jobs of their own. Writes update the stamp arrays without a lock, so they need the storage to themselves.</dd>
 	<dt>Caches</dt>
-	<dd>Layer outputs on disk (<code>HeightfieldCache</code>), decoded tiles in memory (up to 4 GiB, shared by all storages), and the eroded heightfield of each erosion layer.</dd>
+	<dd>Layer outputs in the persistent cache (<code>HeightfieldCache</code>), decoded tiles in memory (up to 4 GiB, shared by all storages), and the eroded heightfield of each erosion layer.</dd>
 </dl>
 </section>
 
@@ -363,7 +363,7 @@ footer .wrap { padding-block: 20px 36px; }
 			<text x="500" y="58" text-anchor="middle" class="nm">TileStorage</text>
 			<text x="500" y="73" text-anchor="middle" class="sm">Object · Traktor.Heightfield.Editor</text>
 			<text x="320" y="97" class="mono">m_layerHashes : uint64[layers]</text>
-			<text x="320" y="112" class="mono">m_cachePath : Path</text>
+			<text x="320" y="112" class="mono">m_cache : IPersistentCache</text>
 			<text x="320" y="127" class="mono">m_tileCount : int32</text>
 			<text x="320" y="142" class="mono">m_tileSize : int32</text>
 			<text x="320" y="157" class="mono">m_baseStamp : uint64</text>
@@ -404,8 +404,8 @@ footer .wrap { padding-block: 20px 36px; }
 			<rect x="770" y="195" width="215" height="82" class="frame"/>
 			<line x1="770" y1="235" x2="985" y2="235" class="sep"/>
 			<text x="877" y="213" text-anchor="middle" class="nm">HeightfieldCache</text>
-			<text x="877" y="228" text-anchor="middle" class="sm">ISingleton · files on disk</text>
-			<text x="780" y="252" class="mono">get(cachePath, name, stamp,</text>
+			<text x="877" y="228" text-anchor="middle" class="sm">ISingleton · IPersistentCache</text>
+			<text x="780" y="252" class="mono">get(cache, name, stamp,</text>
 			<text x="780" y="267" class="mono">    extent, center, create)</text>
 
 			<!-- Heightfield -->
@@ -547,7 +547,7 @@ footer .wrap { padding-block: 20px 36px; }
 		<tr><td><code>HeightfieldAsset</code></td><td>Heightfield.Editor</td><td>Source object. World extent, tile count, layers bottom first. <code>addLayer</code> hands out ids from <code>m_nextLayerId</code>, and ids are never reused, so a new layer never picks up streams of a removed one. The default base layer is an <code>EditLayer</code> named Base with id 0.</td></tr>
 		<tr><td><code>HeightfieldAssetLayer</code></td><td>Heightfield.Editor</td><td>One step of the stack. <code>apply</code> modifies the output of the layers below in place. <code>read</code> returns the layer alone with its mask, for editors. <code>haveData</code>, <code>haveMask</code> and <code>isGlobal</code> tell the storage what is stored and how stamps propagate. <code>getChannels</code> names the optional channels <code>apply</code> may add.</td></tr>
 		<tr><td><code>TileStorage</code></td><td>Heightfield.Editor</td><td>Stream names and encoding, layer reads and writes, merged evaluation, stamps, overview sizing, the decoded-tile cache.</td></tr>
-		<tr><td><code>HeightfieldCache</code></td><td>Heightfield.Editor</td><td>Singleton disk cache of evaluated layer outputs, one file per layer and tile, valid while its stamp matches.</td></tr>
+		<tr><td><code>HeightfieldCache</code></td><td>Heightfield.Editor</td><td>Singleton cache of evaluated layer outputs in an <code>IPersistentCache</code>, one entry per layer, tile and stamp.</td></tr>
 		<tr><td><code>db::Instance</code></td><td>Database</td><td>Holds the asset object and the named data streams. The caller owns the checkout and commit around writes.</td></tr>
 		<tr><td><code>Heightfield</code></td><td>Heightfield</td><td>Sample container used for tiles and for every read result. Heights and cuts always exist; splats, colors, indices and up to 16 attributes are optional. A tile carries its world extent and center.</td></tr>
 	</tbody>
@@ -628,13 +628,13 @@ footer .wrap { padding-block: 20px 36px; }
 	<li>If only the base is evaluated and it stores data, its stored tile is returned directly.</li>
 	<li>Otherwise the output of the top evaluated layer is asked for from <code>HeightfieldCache</code>, named <code>&lt;guid&gt;_&lt;layerId&gt;_&lt;x&gt;_&lt;z&gt;</code> and keyed by the layer's stamp for that tile.</li>
 	<li>On a miss the cache calls back into the storage, which reads the merged tile one layer down (recursing through steps 1 to 3), or creates an empty tile for the base. Then it calls the layer's <code>apply</code> and updates cell bounds.</li>
-	<li>The cache writes the new output to disk and returns it.</li>
+	<li>The cache puts the new output into the persistent cache and returns it.</li>
 </ol>
 
 <figure>
 	<p class="fig-title">Figure 3 · readMergedTile with three layers, layer 2 stale, layer 1 cached</p>
 	<div class="fig">
-		<svg class="dg" viewBox="0 0 1000 562" role="img" aria-label="Sequence diagram. The caller asks TileStorage for a merged tile. TileStorage asks HeightfieldCache for the output of layer 2, which is stale, so the cache calls create back into TileStorage. TileStorage recursively reads the merged tile of two layers, which the cache returns from disk. TileStorage then calls apply on layer 2, which reads its stored mask through TileStorage from the instance. The tile is returned to the cache, written to disk, and returned to the caller.">
+		<svg class="dg" viewBox="0 0 1000 562" role="img" aria-label="Sequence diagram. The caller asks TileStorage for a merged tile. TileStorage asks HeightfieldCache for the output of layer 2, which is stale, so the cache calls create back into TileStorage. TileStorage recursively reads the merged tile of two layers, which the cache returns from the persistent cache. TileStorage then calls apply on layer 2, which reads its stored mask through TileStorage from the instance. The tile is returned to the cache, put into the persistent cache, and returned to the caller.">
 			<defs>
 				<marker id="f3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="mkd"/></marker>
 				<marker id="f3o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L9,5 L1,9" class="mko"/></marker>
@@ -649,7 +649,7 @@ footer .wrap { padding-block: 20px 36px; }
 			<rect x="5" y="16" width="150" height="40" class="head"/><rect x="5" y="16" width="150" height="40" class="frame"/>
 			<text x="80" y="33" text-anchor="middle" class="tb">caller</text><text x="80" y="48" text-anchor="middle" class="sm">pipeline · editor</text>
 			<rect x="215" y="16" width="150" height="40" class="keyhead"/><rect x="215" y="16" width="150" height="40" class="keyframe"/>
-			<text x="290" y="33" text-anchor="middle" class="tb">TileStorage</text><text x="290" y="48" text-anchor="middle" class="sm">cachePath set</text>
+			<text x="290" y="33" text-anchor="middle" class="tb">TileStorage</text><text x="290" y="48" text-anchor="middle" class="sm">cache set</text>
 			<rect x="425" y="16" width="150" height="40" class="head"/><rect x="425" y="16" width="150" height="40" class="frame"/>
 			<text x="500" y="33" text-anchor="middle" class="tb">HeightfieldCache</text><text x="500" y="48" text-anchor="middle" class="sm">singleton</text>
 			<rect x="635" y="16" width="150" height="40" class="head"/><rect x="635" y="16" width="150" height="40" class="frame"/>
@@ -676,7 +676,7 @@ footer .wrap { padding-block: 20px 36px; }
 			<text x="395" y="238" text-anchor="middle" class="mono halo">get("…_&lt;id₁&gt;_x_z", s[1])</text>
 
 			<line x1="500" y1="276" x2="292" y2="276" class="ret" marker-end="url(#f3o)"/>
-			<text x="395" y="270" text-anchor="middle" class="sm halo">tile, read from disk</text>
+			<text x="395" y="270" text-anchor="middle" class="sm halo">tile, read from cache</text>
 
 			<line x1="290" y1="308" x2="708" y2="308" class="flow" marker-end="url(#f3a)"/>
 			<text x="500" y="302" text-anchor="middle" class="mono halo">apply(storage, 2, ext, x, z, tile)</text>
@@ -694,7 +694,7 @@ footer .wrap { padding-block: 20px 36px; }
 			<text x="395" y="430" text-anchor="middle" class="sm halo">tile (create returns)</text>
 
 			<path d="M500,460 H530 V476 H502" class="flow" marker-end="url(#f3a)"/>
-			<text x="538" y="473" class="sm halo">write &lt;name&gt;.tile via temporary file</text>
+			<text x="538" y="473" class="sm halo">put tile into persistent cache</text>
 
 			<line x1="500" y1="500" x2="292" y2="500" class="ret" marker-end="url(#f3o)"/>
 			<text x="395" y="494" text-anchor="middle" class="sm halo">tile</text>
@@ -703,7 +703,7 @@ footer .wrap { padding-block: 20px 36px; }
 			<text x="185" y="526" text-anchor="middle" class="sm halo">tile</text>
 		</svg>
 	</div>
-	<figcaption>Without a cache path, <code>HeightfieldCache::get</code> calls <code>create()</code> directly, so every layer of the tile is evaluated on every read. Storages built for edits (<code>HeightfieldAssetEditor::modifyTiles</code>) and for stamps only (dependency passes) have no cache path.</figcaption>
+	<figcaption>Without a cache, <code>HeightfieldCache::get</code> calls <code>create()</code> directly, so every layer of the tile is evaluated on every read. Storages built for edits (<code>HeightfieldAssetEditor::modifyTiles</code>) and for stamps only (dependency passes) have no cache.</figcaption>
 </figure>
 
 <h3>Layer contract</h3>
@@ -842,16 +842,16 @@ footer .wrap { padding-block: 20px 36px; }
 <table class="wide">
 	<thead><tr><th>Cache</th><th>Key and validity</th><th>Holds</th><th>Scope</th></tr></thead>
 	<tbody>
-		<tr><td><code>HeightfieldCache</code><br>disk</td><td>File <code>&lt;cachePath&gt;/&lt;guid&gt;_&lt;layerId&gt;_&lt;x&gt;_&lt;z&gt;.tile</code>. Valid while its stamp equals the layer's stamp for the tile and the cache version matches.</td><td>Output of one layer at one tile, <code>HeightfieldFormat</code> compressed with LZF.</td><td>Persistent and shared by processes, so the editor and <code>Traktor.Pipeline.App</code> reuse each other's work. Written to a temporary file and moved into place, so no reader sees a partial tile. Concurrent requests for one file wait for the first.</td></tr>
+		<tr><td><code>HeightfieldCache</code><br>persistent</td><td>Key from name <code>&lt;guid&gt;_&lt;layerId&gt;_&lt;x&gt;_&lt;z&gt;</code>, the cache version and the layer's stamp for the tile.</td><td>Output of one layer at one tile, <code>HeightfieldFormat</code>.</td><td>Stored in the <code>IPersistentCache</code> given to the storage; processes using the same Avalanche or file cache reuse each other's work. An entry is visible once its stream is closed, so no reader sees a partial tile. Concurrent requests for one tile wait for the first.</td></tr>
 		<tr><td><code>s_cache</code><br>memory</td><td><code>getCacheKey(layer)/x_z</code>, valid while its stamp matches.</td><td>Decoded merged tiles, or tiles of one layer, used by region reads.</td><td>Process-wide, up to 4 GiB of decoded samples, least recently used evicted first. <code>HeightfieldPipeline::destroy</code> calls <code>flushCache</code>.</td></tr>
 		<tr><td><code>s_stamps</code><br>memory</td><td><code>&lt;guid&gt;/&lt;stream&gt;</code>, valid while the stored stream's last write time, in seconds, matches. Existence comes from the instance's data names, so missing streams are never opened.</td><td>Stamp of one stored stream.</td><td>Process-wide. A stream written through any storage is pending until its transaction is committed and might be reverted, so it is read from the instance, and not cached, until its stored write time changes.</td></tr>
-		<tr><td><code>s_shared</code><br>memory</td><td><code>&lt;guid&gt;/&lt;cachePath&gt;</code>, valid while the asset's deep hash matches and no storage has written since it was created.</td><td>One storage per heightfield, returned by <code>getShared</code>.</td><td>Process-wide, created while holding its lock so concurrent builds wait for one storage. <code>flushCache</code> drops it, so it lasts at most one build. Commits keep it valid, as they don't change stamps; a revert leaves outputs cached under pending stamps, which never come back.</td></tr>
+		<tr><td><code>s_shared</code><br>memory</td><td><code>&lt;guid&gt;/&lt;cache&gt;</code>, valid while the asset's deep hash matches and no storage has written since it was created.</td><td>One storage per heightfield, returned by <code>getShared</code>.</td><td>Process-wide, created while holding its lock so concurrent builds wait for one storage. <code>flushCache</code> drops it, so it lasts at most one build. Commits keep it valid, as they don't change stamps; a revert leaves outputs cached under pending stamps, which never come back.</td></tr>
 		<tr><td><code>s_eroded</code><br>memory</td><td><code>getCacheKey(layer)</code>, valid while <code>getGlobalStamp(layer)</code> matches.</td><td>The heightfield below an erosion layer and its eroded result, at the layer's resolution.</td><td>Process-wide, in <code>ErosionLayer.cpp</code>. One reader erodes while others for the same layer wait.</td></tr>
 	</tbody>
 </table>
 </div>
 
-<p>The cache path comes from the setting <code>Pipeline.HeightfieldCache.Path</code>, <code>data/Temp/Caches/Heightfield</code> by default. Pipelines, operators, the MCP tool, editor previews and the scene editor pass it. Consumers keep their own stamp-keyed state on top: editor previews per tile, <code>AlignToTerrainOperator</code> decoded tiles and aligned transforms between transforms, and the build hashes of <code>TerrainPipeline</code> and <code>NavMeshPipeline</code>.</p>
+<p>The cache is the <code>IPersistentCache</code> of the editor or of the pipeline; Avalanche, file or memory, as configured by the pipeline cache settings. Pipelines, operators, the MCP tool, editor previews and the scene editor pass it. Consumers keep their own stamp-keyed state on top: editor previews per tile, <code>AlignToTerrainOperator</code> decoded tiles and aligned transforms between transforms, and the build hashes of <code>TerrainPipeline</code> and <code>NavMeshPipeline</code>.</p>
 </section>
 
 <!-- 7 -->
@@ -1051,30 +1051,30 @@ footer .wrap { padding-block: 20px 36px; }
 	<figcaption>Package boxes group consumers by role; the module of each reader is on its second line. Only <code>TerrainEditData</code> keeps a storage across calls; every other consumer builds one per operation.</figcaption>
 </figure>
 
-<p>In the table, <code>tile(b)</code> means <code>readHeightfieldTile</code> with border <code>b</code>, and <code>overview</code> means <code>readHeightfieldOverview</code>. The constructor column tells whether the storage gets a cache path, or an explicit tile count.</p>
+<p>In the table, <code>tile(b)</code> means <code>readHeightfieldTile</code> with border <code>b</code>, and <code>overview</code> means <code>readHeightfieldOverview</code>. The constructor column tells whether the storage gets a cache, or an explicit tile count.</p>
 
 <div class="tbl">
 <table class="wide">
 	<thead><tr><th>Consumer</th><th>Constructed with</th><th>Calls</th><th>Why</th></tr></thead>
 	<tbody>
 		<tr class="grp"><td colspan="4">Writers</td></tr>
-		<tr><td><code>HeightfieldAssetEditor</code></td><td>no cache for edits; cache path for previews; two storages with explicit tile counts when retiling</td><td><code>readLayerTile</code> → <code>writeLayerTiles</code>, <code>readMergedTile</code>, <code>getStamp</code>, <code>readStoredMask</code>, <code>readSize</code>, <code>calculateOverviewSize</code></td><td>Tool edits on the selected layer (<code>modifyTiles</code>), raw import, resolution change (<code>resampleTiles</code>), tile count change (<code>redistributeTiles</code>: old grid read through one storage, new grid written through another). Previews re-read only tiles whose stamp changed.</td></tr>
+		<tr><td><code>HeightfieldAssetEditor</code></td><td>no cache for edits; cache for previews; two storages with explicit tile counts when retiling</td><td><code>readLayerTile</code> → <code>writeLayerTiles</code>, <code>readMergedTile</code>, <code>getStamp</code>, <code>readStoredMask</code>, <code>readSize</code>, <code>calculateOverviewSize</code></td><td>Tool edits on the selected layer (<code>modifyTiles</code>), raw import, resolution change (<code>resampleTiles</code>), tile count change (<code>redistributeTiles</code>: old grid read through one storage, new grid written through another). Previews re-read only tiles whose stamp changed.</td></tr>
 		<tr><td><code>EditLayer::convertHeights</code></td><td>the editor's storage</td><td><code>readStoredTile</code>, <code>readMergedTile(…, layer)</code>, <code>writeLayerTiles</code></td><td>Rewrites stored heights between absolute and delta when the delta option changes, so the layer's output stays the same.</td></tr>
 		<tr><td><code>NewHeightfieldWizardTool</code>, <code>ImportHeightfieldWizardTool</code></td><td>no cache</td><td><code>writeLayerHeightfield(0, …)</code></td><td>Create a heightfield, new or imported, and store it as the base layer.</td></tr>
 		<tr><td><code>CropHeightfieldWizardTool</code></td><td>no cache</td><td><code>readSize</code>, <code>readLayerHeightfield</code> → <code>writeLayerHeightfield</code></td><td>Crops every layer with data or mask, masks included.</td></tr>
 		<tr><td><code>SplitHeightfieldWizardTool</code></td><td>source, plus a target with the new tile count</td><td><code>readSize</code>, <code>readLayerHeightfield</code> → <code>writeLayerHeightfield</code></td><td>Splits every layer into a new tile grid.</td></tr>
-		<tr><td><code>TerrainEditData</code></td><td>cache path; kept for the edit session</td><td><code>readSize</code>, <code>readLayerTile</code>, <code>readMergedTile</code> with the edit layer, the layers up to it and below it, <code>writeLayerTiles</code> per modified tile</td><td>Scene-editor painting through <code>TerrainEditModifier</code> and its brushes. Keeps the edit layer's tile, the merged tiles around it and the mask per tile; writes modified tiles and refreshes their merged output.</td></tr>
+		<tr><td><code>TerrainEditData</code></td><td>cache; kept for the edit session</td><td><code>readSize</code>, <code>readLayerTile</code>, <code>readMergedTile</code> with the edit layer, the layers up to it and below it, <code>writeLayerTiles</code> per modified tile</td><td>Scene-editor painting through <code>TerrainEditModifier</code> and its brushes. Keeps the edit layer's tile, the merged tiles around it and the mask per tile; writes modified tiles and refreshes their merged output.</td></tr>
 		<tr class="grp"><td colspan="4">Readers</td></tr>
-		<tr><td><code>HeightfieldPipeline</code></td><td><code>getShared</code>, cache path</td><td><code>tile(0)</code>, <code>overview(size)</code>, <code>overview</code>, <code>flushCache</code> on destroy</td><td>Builds the runtime <code>Heightfield</code> of each <code>HeightfieldTileAsset</code>, and an overview as the product of the asset itself.</td></tr>
-		<tr><td><code>HeightfieldTexturePipeline</code></td><td><code>getShared</code>, cache path</td><td><code>tile(0)</code> or <code>tile(1)</code> for normals, <code>overview(size)</code>, <code>readHeightfield</code></td><td>Height and normal textures per tile, for the overview, or for the whole heightfield.</td></tr>
-		<tr><td><code>OcclusionTexturePipeline</code></td><td><code>getShared</code>, cache path</td><td><code>readHeightfield</code></td><td>Occlusion texture over the whole heightfield.</td></tr>
-		<tr><td><code>TerrainPipeline</code></td><td><code>getShared</code>, cache path, in both passes</td><td><code>readStamp</code>, <code>readSize</code>, <code>readChannels</code>, <code>calculateOverviewSize</code>, <code>tile(0)</code> and <code>overview(size)</code> with one channel</td><td>Declares a <code>HeightfieldTileAsset</code> per tile and one overview, each carrying <code>readStamp</code> of the tiles it reads (+1 neighbours, ±1 for normals) so only changed tiles rebuild. Builds splat and color image tiles. <code>readChannels</code> decides whether splat and color maps exist.</td></tr>
-		<tr><td><code>NavMeshPipeline</code></td><td><code>getShared</code>, cache path</td><td><code>readStamp</code> over the tiles a navmesh chunk covers, <code>readSize</code>, <code>tile(border)</code></td><td>Converts the terrain tiles that overlap the navmesh bounds, plus a border, into source models; one job per tile.</td></tr>
-		<tr><td><code>AlignToTerrainOperator</code></td><td>cache path</td><td><code>readSize</code>, <code>readStamp</code> of each 3 × 3 neighbourhood, <code>tile(1)</code></td><td>Snaps entities to the surface. Keeps decoded tiles between transforms and reuses one until its stamp changes.</td></tr>
-		<tr><td><code>ScatterOnTerrainOperator</code></td><td>cache path</td><td><code>readStamp</code> of all tiles, <code>tile(1)</code></td><td>Folds the stamp into its result hash; samples heights and attributes for scattered instances.</td></tr>
-		<tr><td><code>TerrainEntityReplicator</code></td><td>cache path</td><td><code>readSize</code>, <code>overview</code></td><td>Converts the terrain into a model for entity replication.</td></tr>
-		<tr><td><code>PhysicsEntityReplicator</code></td><td>cache path</td><td><code>overview</code></td><td>Converts heightfield collision shapes into a model.</td></tr>
-		<tr><td><code>HeightfieldQueryTool</code></td><td>cache path from editor settings</td><td><code>readSize</code>, <code>tile(1)</code></td><td>MCP <code>query_heightfield</code>: reads only the tiles that contain queried points; the border keeps normals continuous across tiles.</td></tr>
+		<tr><td><code>HeightfieldPipeline</code></td><td><code>getShared</code>, cache</td><td><code>tile(0)</code>, <code>overview(size)</code>, <code>overview</code>, <code>flushCache</code> on destroy</td><td>Builds the runtime <code>Heightfield</code> of each <code>HeightfieldTileAsset</code>, and an overview as the product of the asset itself.</td></tr>
+		<tr><td><code>HeightfieldTexturePipeline</code></td><td><code>getShared</code>, cache</td><td><code>tile(0)</code> or <code>tile(1)</code> for normals, <code>overview(size)</code>, <code>readHeightfield</code></td><td>Height and normal textures per tile, for the overview, or for the whole heightfield.</td></tr>
+		<tr><td><code>OcclusionTexturePipeline</code></td><td><code>getShared</code>, cache</td><td><code>readHeightfield</code></td><td>Occlusion texture over the whole heightfield.</td></tr>
+		<tr><td><code>TerrainPipeline</code></td><td><code>getShared</code>, cache, in both passes</td><td><code>readStamp</code>, <code>readSize</code>, <code>readChannels</code>, <code>calculateOverviewSize</code>, <code>tile(0)</code> and <code>overview(size)</code> with one channel</td><td>Declares a <code>HeightfieldTileAsset</code> per tile and one overview, each carrying <code>readStamp</code> of the tiles it reads (+1 neighbours, ±1 for normals) so only changed tiles rebuild. Builds splat and color image tiles. <code>readChannels</code> decides whether splat and color maps exist.</td></tr>
+		<tr><td><code>NavMeshPipeline</code></td><td><code>getShared</code>, cache</td><td><code>readStamp</code> over the tiles a navmesh chunk covers, <code>readSize</code>, <code>tile(border)</code></td><td>Converts the terrain tiles that overlap the navmesh bounds, plus a border, into source models; one job per tile.</td></tr>
+		<tr><td><code>AlignToTerrainOperator</code></td><td>cache</td><td><code>readSize</code>, <code>readStamp</code> of each 3 × 3 neighbourhood, <code>tile(1)</code></td><td>Snaps entities to the surface. Keeps decoded tiles between transforms and reuses one until its stamp changes.</td></tr>
+		<tr><td><code>ScatterOnTerrainOperator</code></td><td>cache</td><td><code>readStamp</code> of all tiles, <code>tile(1)</code></td><td>Folds the stamp into its result hash; samples heights and attributes for scattered instances.</td></tr>
+		<tr><td><code>TerrainEntityReplicator</code></td><td>cache</td><td><code>readSize</code>, <code>overview</code></td><td>Converts the terrain into a model for entity replication.</td></tr>
+		<tr><td><code>PhysicsEntityReplicator</code></td><td>cache</td><td><code>overview</code></td><td>Converts heightfield collision shapes into a model.</td></tr>
+		<tr><td><code>HeightfieldQueryTool</code></td><td>editor's cache</td><td><code>readSize</code>, <code>tile(1)</code></td><td>MCP <code>query_heightfield</code>: reads only the tiles that contain queried points; the border keeps normals continuous across tiles.</td></tr>
 	</tbody>
 </table>
 </div>
@@ -1120,8 +1120,8 @@ footer .wrap { padding-block: 20px 36px; }
 		<tr><td><code>code/Heightfield/Editor/HeightfieldAsset.h</code>, <code>.cpp</code></td><td>Asset object, layer ids, conversion of older asset versions into edit layers.</td></tr>
 		<tr><td><code>code/Heightfield/Editor/HeightfieldAssetLayer.h</code>, <code>.cpp</code></td><td>Layer base class and default flags.</td></tr>
 		<tr><td><code>code/Heightfield/Editor/*Layer.cpp</code></td><td>Edit, erosion, noise, mountain, shape, terrace, splat and attribute layers.</td></tr>
-		<tr><td><code>code/Heightfield/Editor/HeightfieldCache.h</code>, <code>.cpp</code></td><td>Disk cache of layer outputs.</td></tr>
-		<tr><td><code>code/Heightfield/HeightfieldFormat.cpp</code></td><td>Tile file format used by the disk cache and the legacy <code>Data</code> stream.</td></tr>
+		<tr><td><code>code/Heightfield/Editor/HeightfieldCache.h</code>, <code>.cpp</code></td><td>Cache of layer outputs, stored in an <code>IPersistentCache</code>.</td></tr>
+		<tr><td><code>code/Heightfield/HeightfieldFormat.cpp</code></td><td>Tile format used by the heightfield cache and the legacy <code>Data</code> stream.</td></tr>
 		<tr><td><code>code/Heightfield/Editor/HeightfieldAssetEditor.cpp</code></td><td>Asset editor: layer edits, previews, retiling and resampling.</td></tr>
 		<tr><td><code>code/Heightfield/Editor/*WizardTool.cpp</code></td><td>New, import, crop and split wizards.</td></tr>
 		<tr><td><code>code/Heightfield/Editor/*Pipeline.cpp</code></td><td>Heightfield, texture and occlusion pipelines.</td></tr>

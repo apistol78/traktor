@@ -125,7 +125,6 @@ bool SplineEntityPipeline::create(const editor::IPipelineSettings* settings, db:
 		return false;
 
 	m_assetPath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.AssetPath", L"");
-	m_modelCachePath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.ModelCache.Path", L"");
 	m_platform = settings->getPropertyIncludeHash< std::wstring >(L"ShaderPipeline.Platform");
 	m_targetEditor = settings->getPropertyIncludeHash< bool >(L"Pipeline.TargetEditor", false);
 
@@ -193,7 +192,7 @@ Ref< ISerializable > SplineEntityPipeline::buildProduct(
 
 			// Read model specified by mesh asset.
 			const Path filePath = FileSystem::getInstance().getAbsolutePath(Path(m_assetPath) + meshAsset->getFileName());
-			Ref< model::Model > model = model::ModelCache::getInstance().getMutable(m_modelCachePath, filePath, meshAsset->getImportFilter());
+			Ref< model::Model > model = model::ModelCache::getInstance().getMutable(pipelineBuilder->getPersistentCache(), filePath, meshAsset->getImportFilter());
 			if (!model)
 				continue;
 

@@ -19,6 +19,7 @@
 #include "Core/Log/Log.h"
 #include "Core/Math/MathUtils.h"
 #include "Core/Misc/EnterLeave.h"
+#include "Core/Misc/IPersistentCache.h"
 #include "Core/Misc/Murmur3.h"
 #include "Core/Misc/SafeDestroy.h"
 #include "Core/Misc/String.h"
@@ -369,16 +370,16 @@ int32_t bandEnd(int32_t begin, int32_t end, int32_t step)
 
 T_IMPLEMENT_RTTI_CLASS(L"traktor.hf.TileStorage", TileStorage, Object)
 
-TileStorage::TileStorage(db::Instance* instance, const HeightfieldAsset* asset, const Path& cachePath)
+TileStorage::TileStorage(db::Instance* instance, const HeightfieldAsset* asset, IPersistentCache* cache)
 	: TileStorage(instance, asset, asset->getTileCount())
 {
-	m_cachePath = cachePath;
+	m_cache = cache;
 }
 
-TileStorage::TileStorage(const db::Instance* instance, const HeightfieldAsset* asset, const Path& cachePath)
+TileStorage::TileStorage(const db::Instance* instance, const HeightfieldAsset* asset, IPersistentCache* cache)
 	: TileStorage(const_cast< db::Instance* >(instance), asset, asset->getTileCount())
 {
-	m_cachePath = cachePath;
+	m_cache = cache;
 }
 
 TileStorage::TileStorage(db::Instance* instance, const HeightfieldAsset* asset, int32_t tileCount)
@@ -439,9 +440,9 @@ void TileStorage::flushCache()
 	s_cacheBytes = 0;
 }
 
-Ref< const TileStorage > TileStorage::getShared(const db::Instance* instance, const HeightfieldAsset* asset, const Path& cachePath)
+Ref< const TileStorage > TileStorage::getShared(const db::Instance* instance, const HeightfieldAsset* asset, IPersistentCache* cache)
 {
-	const std::wstring key = instance->getGuid().format() + L"/" + cachePath.getPathName();
+	const std::wstring key = instance->getGuid().format() + L"/" + toString((uint64_t)(uintptr_t)cache);
 	const uint32_t assetHash = DeepHash(asset).get();
 
 	// Created while locked so concurrent builds wait for one storage instead of each creating their own.
@@ -450,7 +451,7 @@ Ref< const TileStorage > TileStorage::getShared(const db::Instance* instance, co
 	if (!shared.storage || shared.assetHash != assetHash || shared.writes != s_writes)
 	{
 		shared.writes = s_writes;
-		shared.storage = new TileStorage(instance, asset, cachePath);
+		shared.storage = new TileStorage(instance, asset, cache);
 		shared.assetHash = assetHash;
 	}
 	return shared.storage;
@@ -577,7 +578,7 @@ Ref< Heightfield > TileStorage::readMergedTile(const Vector4& worldExtent, int32
 
 	// Output of layer is read from cache, or evaluated from output of layer below, or from an empty tile if base, which is also cached.
 	const std::wstring name = m_instance->getGuid().format() + L"_" + toString(m_layers[layer]->getId()) + L"_" + toString(tileX) + L"_" + toString(tileZ);
-	return HeightfieldCache::getInstance().get(m_cachePath, name, getStamp(layer, tileX, tileZ), getTileExtent(worldExtent, m_tileCount), getTileCenter(worldExtent, m_tileCount, tileX, tileZ), [&]() -> Ref< Heightfield > {
+	return HeightfieldCache::getInstance().get(m_cache, name, getStamp(layer, tileX, tileZ), getTileExtent(worldExtent, m_tileCount), getTileCenter(worldExtent, m_tileCount, tileX, tileZ), [&]() -> Ref< Heightfield > {
 		Ref< Heightfield > merged = (layer > 0) ? readMergedTile(worldExtent, tileX, tileZ, layer) : createTile(worldExtent, tileX, tileZ);
 		if (!merged || !m_layers[layer]->apply(this, layer, worldExtent, tileX, tileZ, merged))
 			return nullptr;

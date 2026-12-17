@@ -382,7 +382,7 @@ bool perform(const PipelineParameters& params)
 	}
 
 	// Create cache if enabled.
-	Ref< editor::IPersistentCache > persistentCache;
+	Ref< IPersistentCache > persistentCache;
 	if (settings->getProperty< bool >(L"Pipeline.AvalancheCache", false))
 	{
 		persistentCache = new editor::AvalanchePersistentCache();
@@ -422,7 +422,8 @@ bool perform(const PipelineParameters& params)
 			outputDatabaseAndCache.database,
 			&pipelineDependencySet,
 			pipelineDb,
-			sourceDatabaseAndCache.cache
+			sourceDatabaseAndCache.cache,
+			persistentCache
 		);
 	}
 	else
@@ -433,7 +434,8 @@ bool perform(const PipelineParameters& params)
 			outputDatabaseAndCache.database,
 			&pipelineDependencySet,
 			pipelineDb,
-			sourceDatabaseAndCache.cache
+			sourceDatabaseAndCache.cache,
+			persistentCache
 		);
 	}
 

@@ -122,7 +122,6 @@ T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.terrain.ScatterOnTerrainOperator", 0, S
 
 bool ScatterOnTerrainOperator::create(const editor::IPipelineSettings* settings)
 {
-	m_heightfieldCachePath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.HeightfieldCache.Path", L"");
 	return true;
 }
 
@@ -181,7 +180,7 @@ bool ScatterOnTerrainOperator::transform(
 		return true;
 
 	const Vector4& worldExtent = heightfieldAsset->getWorldExtent();
-	const hf::TileStorage storage(heightfieldInstance, heightfieldAsset, m_heightfieldCachePath);
+	const hf::TileStorage storage(heightfieldInstance, heightfieldAsset, context.getPersistentCache());
 	const int32_t tileCount = heightfieldAsset->getTileCount();
 	const float originX = -worldExtent.x() * 0.5f;
 	const float originZ = -worldExtent.z() * 0.5f;

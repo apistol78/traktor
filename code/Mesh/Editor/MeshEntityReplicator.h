@@ -55,7 +55,6 @@ public:
 
 private:
 	std::wstring m_assetPath;
-	std::wstring m_modelCachePath;
 	mutable Semaphore m_shaderGraphPreviewLock;
 	mutable Ref< render::ShaderGraphPreview > m_shaderGraphPreview;
 };

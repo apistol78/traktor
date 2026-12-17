@@ -30,6 +30,7 @@
 namespace traktor
 {
 
+class IPersistentCache;
 class IStream;
 
 }
@@ -49,9 +50,9 @@ public:
 
 	virtual void destroy();
 
-	Ref< const Model > get(const Path& cachePath, const Path& fileName, const std::wstring& filter);
+	Ref< const Model > get(IPersistentCache* cache, const Path& fileName, const std::wstring& filter);
 
-	Ref< Model > getMutable(const Path& cachePath, const Path& fileName, const std::wstring& filter);
+	Ref< Model > getMutable(IPersistentCache* cache, const Path& fileName, const std::wstring& filter);
 
 private:
 	struct ModelWithStamp

@@ -1770,7 +1770,8 @@ void EditorForm::buildAssetsThread(AlignedVector< Guid > assetGuids, bool rebuil
 			m_outputDatabase,
 			&dependencySet,
 			m_pipelineDb,
-			&instanceCache);
+			&instanceCache,
+			m_persistentCache);
 	else
 		pipelineDepends = new PipelineDependsIncremental(
 			&pipelineFactory,
@@ -1778,7 +1779,8 @@ void EditorForm::buildAssetsThread(AlignedVector< Guid > assetGuids, bool rebuil
 			m_outputDatabase,
 			&dependencySet,
 			m_pipelineDb,
-			&instanceCache);
+			&instanceCache,
+			m_persistentCache);
 
 	log::info << L"Collecting dependencies..." << Endl;
 	log::info << IncreaseIndent;
@@ -1977,6 +1979,7 @@ Ref< IPipelineDepends > EditorForm::createPipelineDepends(PipelineDependencySet*
 		dependencySet,
 		nullptr,
 		instanceCache,
+		m_persistentCache,
 		nullptr,
 		recursionDepth);
 }
@@ -1984,6 +1987,11 @@ Ref< IPipelineDepends > EditorForm::createPipelineDepends(PipelineDependencySet*
 ObjectStore* EditorForm::getObjectStore()
 {
 	return m_objectStore;
+}
+
+IPersistentCache* EditorForm::getPersistentCache() const
+{
+	return m_persistentCache;
 }
 
 void EditorForm::beginBuild(int32_t index, int32_t count, const PipelineDependency* dependency)

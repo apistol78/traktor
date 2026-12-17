@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -24,6 +24,7 @@ namespace traktor
 {
 
 class File;
+class IPersistentCache;
 class ISerializable;
 class IStream;
 class Path;
@@ -56,6 +57,8 @@ public:
 	Ref< const T > getObjectReadOnly(const Guid& guid) {
 		return dynamic_type_cast< const T* >(getObjectReadOnly(guid));
 	}
+
+	virtual IPersistentCache* getPersistentCache() const = 0;
 };
 
 }

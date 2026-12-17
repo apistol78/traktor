@@ -206,4 +206,9 @@ ObjectStore* ObjectEditor::getObjectStore()
 	return m_editor->getObjectStore();
 }
 
+IPersistentCache* ObjectEditor::getPersistentCache() const
+{
+	return m_editor->getPersistentCache();
+}
+
 }

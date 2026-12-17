@@ -7,9 +7,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 #include "Core/Io/FileSystem.h"
+#include "Core/Io/IStream.h"
 #include "Core/Log/Log.h"
+#include "Core/Misc/IPersistentCache.h"
 #include "Core/Misc/Murmur3.h"
-#include "Core/Misc/String.h"
 #include "Core/Serialization/BinarySerializer.h"
 #include "Core/Serialization/DeepClone.h"
 #include "Core/Singleton/SingletonManager.h"
@@ -24,7 +25,7 @@ namespace traktor::model
 	namespace
 	{
 
-const static int32_t c_cacheVersion = 7;
+const uint32_t c_cacheVersion = 8;
 
 uint32_t hash(const std::wstring& text)
 {
@@ -53,7 +54,7 @@ void ModelCache::destroy()
 	delete this;
 }
 
-Ref< const Model > ModelCache::get(const Path& cachePath, const Path& fileName, const std::wstring& filter)
+Ref< const Model > ModelCache::get(IPersistentCache* cache, const Path& fileName, const std::wstring& filter)
 {
 	const auto key = std::make_pair(fileName, filter);
 
@@ -75,25 +76,32 @@ Ref< const Model > ModelCache::get(const Path& cachePath, const Path& fileName, 
 	if (entry->model && entry->timeStamp >= file->getLastWriteTime())
 		return entry->model;
 
-	// Calculate hash of resolved file name.
-	const uint32_t fileNameHash = hash(fileName.getPathName() + L"!" + filter);
+	// Cached model is identified by source file name, filter and time stamp.
+	const Key cacheKey(
+		0x00000400,
+		hash(fileName.getPathName() + L"!" + filter),
+		c_cacheVersion,
+		(uint32_t)file->getLastWriteTime().getSecondsSinceEpoch()
+	);
 
-	// Generate file name of cached model.
-	const Path cachedFileName = cachePath.getPathName() + L"/" + str(L"%08x_%d.tmd", fileNameHash, c_cacheVersion);
-
-	// Check if cached file exist and if it's time stamp match source file's.
-	Ref< File > cachedFile = FileSystem::getInstance().get(cachedFileName);
-	if (cachedFile != nullptr && file->getLastWriteTime() <= cachedFile->getLastWriteTime())
+	// Read model from persistent cache, filter has already been applied on cached model.
+	if (cache != nullptr)
 	{
-		// Valid cache entry found; read from model from cache,
-		// do not use filter as it's written into cache after filter has been applied.
-		Ref< const Model > model = ModelFormat::readAny(cachedFileName, L"");
-		entry->model = model;
-		entry->timeStamp = file->getLastWriteTime();
-		return model;
+		Ref< IStream > stream = cache->get(cacheKey);
+		if (stream != nullptr)
+		{
+			Ref< const Model > model = BinarySerializer(stream).readObject< Model >();
+			stream->close();
+			if (model)
+			{
+				entry->model = model;
+				entry->timeStamp = file->getLastWriteTime();
+				return model;
+			}
+		}
 	}
 
-	// No cached file exist; need to read source model.
+	// No cached model exist; need to read source model.
 	Ref< const Model > model = ModelFormat::readAny(fileName, filter);
 	if (!model)
 		return nullptr;
@@ -102,31 +110,28 @@ Ref< const Model > ModelCache::get(const Path& cachePath, const Path& fileName, 
 	entry->model = model;
 	entry->timeStamp = file->getLastWriteTime();
 
-	// Write cached copy of post-operation model.
-	const Path intermediateFileName = cachedFileName.getPathNameNoExtension() + L"~." + cachedFileName.getExtension();
-	JobManager::getInstance().add([=]() {
-		if (!FileSystem::getInstance().makeAllDirectories(cachedFileName.getPathOnly()))
-		{
-			log::error << L"Unable to create model cache directory." << Endl;
-			return;
-		}
+	// Write copy of post-operation model into persistent cache.
+	if (cache != nullptr)
+	{
+		JobManager::getInstance().add([persistentCache = Ref< IPersistentCache >(cache), cacheKey, model]() {
+			Ref< IStream > stream = persistentCache->put(cacheKey);
+			if (!stream)
+				return;
 
-		if (!ModelFormat::writeAny(intermediateFileName, model))
-		{
-			log::error << L"Unable to write model into cache directory \"" << intermediateFileName.getOriginal() << L"\"." << Endl;
-			return;
-		}
-
-		FileSystem::getInstance().move(cachedFileName, intermediateFileName, true);
-	});
+			if (BinarySerializer(stream).writeObject(model))
+				stream->close();
+			else
+				log::error << L"Unable to write model into persistent cache." << Endl;
+		});
+	}
 
 	// Return model; should be same as one we've written to cache.
 	return model;
 }
 
-Ref< Model > ModelCache::getMutable(const Path& cachePath, const Path& fileName, const std::wstring& filter)
+Ref< Model > ModelCache::getMutable(IPersistentCache* cache, const Path& fileName, const std::wstring& filter)
 {
-	Ref< const Model > model = get(cachePath, fileName, filter);
+	Ref< const Model > model = get(cache, fileName, filter);
 	return model != nullptr ? DeepClone(model).create< Model >() : nullptr;
 }
 

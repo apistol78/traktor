@@ -64,7 +64,6 @@ private:
 	};
 
 	std::wstring m_assetPath;
-	std::wstring m_heightfieldCachePath;
 	HeightFormatType m_heightFormat = HfFloat16;
 	bool m_compressNormals = false;
 	mutable Semaphore m_lock;

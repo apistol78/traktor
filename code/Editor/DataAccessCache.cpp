@@ -9,10 +9,10 @@
 #include "Core/Io/IStream.h"
 #include "Core/Log/Log.h"
 #include "Core/Misc/EnterLeave.h"
+#include "Core/Misc/IPersistentCache.h"
 #include "Core/Serialization/BinarySerializer.h"
 #include "Core/Thread/Acquire.h"
 #include "Editor/DataAccessCache.h"
-#include "Editor/IPersistentCache.h"
 
 namespace traktor::editor
 {
