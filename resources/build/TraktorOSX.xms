@@ -6335,6 +6335,12 @@
 																	<link>LnkYes</link>
 																	<project ref="/object/projects/item/dependencies/item[1]/project/dependencies/item[1]/project/dependencies/item[2]/project"/>
 																</item>
+																<item type="traktor.sb.ExternalDependency" version="3">
+																	<inheritIncludePaths>true</inheritIncludePaths>
+																	<link>LnkYes</link>
+																	<solutionFileName>ExternOSX.xms</solutionFileName>
+																	<projectName>Extern.meshoptimizer</projectName>
+																</item>
 															</dependencies>
 														</project>
 													</item>
