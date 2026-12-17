@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <object type="traktor.mesh.MeshAsset" version="29,traktor.editor.Asset:1">
 	<fileName>$(TRAKTOR_HOME)/data/Assets/System/Scene/Meshes/MaterialReference.blend</fileName>
-	<sourceHash>2200875966</sourceHash>
+	<sourceHash>677521119</sourceHash>
 	<importFilter/>
 	<meshType>MtStatic</meshType>
 	<materialShaders/>

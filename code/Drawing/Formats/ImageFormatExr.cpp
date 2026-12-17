@@ -9,6 +9,7 @@
 #include "Drawing/Config.h"
 #if defined(DRAWING_INCLUDE_EXR)
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <exr.h>
@@ -16,6 +17,7 @@
 #include "Core/Io/DynamicMemoryStream.h"
 #include "Core/Io/MemoryStream.h"
 #include "Core/Io/StreamCopy.h"
+#include "Core/Math/Half.h"
 #include "Drawing/Formats/ImageFormatExr.h"
 #include "Drawing/Image.h"
 #include "Drawing/PixelFormat.h"
@@ -107,8 +109,14 @@ bool ImageFormatExr::write(IStream* stream, const Image* image)
 	if (image->getPixelFormat().getAlphaBits() == 0)
 		img->clearAlpha(1.0f);
 
+	// Use half precision if no information is lost.
+	const float* data = (const float*)img->getData();
+	const bool half = std::all_of(data, data + (size_t)img->getWidth() * img->getHeight() * 4, [](float value) {
+		return halfToFloat(floatToHalf(value)) == value;
+	});
+
 	exr_part part = {};
-	if (exr_rgba_float_to_part(nullptr, (const float*)img->getData(), img->getWidth(), img->getHeight(), 4, EXR_PIXEL_FLOAT, &part) != EXR_SUCCESS)
+	if (exr_rgba_float_to_part(nullptr, data, img->getWidth(), img->getHeight(), 4, half ? EXR_PIXEL_HALF : EXR_PIXEL_FLOAT, &part) != EXR_SUCCESS)
 		return false;
 
 	exr_image exr = {};

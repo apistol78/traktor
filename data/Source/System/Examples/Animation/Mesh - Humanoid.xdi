@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <object type="traktor.mesh.MeshAsset" version="29,traktor.editor.Asset:1">
 	<fileName>$(TRAKTOR_HOME)/data/Assets/System/Examples/Animation/Humanoid.tmd</fileName>
-	<sourceHash>4111378263</sourceHash>
+	<sourceHash>3897763389</sourceHash>
 	<importFilter/>
 	<meshType>MtSkinned</meshType>
 	<materialShaders/>

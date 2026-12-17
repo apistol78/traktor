@@ -100,7 +100,7 @@ void prepareGeometry(const MeshAsset* asset, float reduce, bool renormalize, mod
 
 }
 
-T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.mesh.MeshAssetImporter", 0, MeshAssetImporter, editor::IAssetImporter)
+T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.mesh.MeshAssetImporter", 1, MeshAssetImporter, editor::IAssetImporter)
 
 TypeInfoSet MeshAssetImporter::getAssetTypes() const
 {
