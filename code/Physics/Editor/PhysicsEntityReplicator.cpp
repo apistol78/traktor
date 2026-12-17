@@ -8,28 +8,24 @@
  */
 #include "Physics/Editor/PhysicsEntityReplicator.h"
 
-#include "Core/Io/FileSystem.h"
-#include "Core/Io/IStream.h"
 #include "Core/Math/Const.h"
 #include "Core/Misc/SafeDestroy.h"
 #include "Core/Serialization/DeepHash.h"
 #include "Core/Settings/PropertyBoolean.h"
 #include "Core/Settings/PropertyObject.h"
-#include "Core/Settings/PropertyString.h"
 #include "Database/Database.h"
 #include "Database/Instance.h"
 #include "Editor/IPipelineCommon.h"
 #include "Editor/IPipelineDepends.h"
-#include "Editor/IPipelineSettings.h"
 #include "Heightfield/Editor/ConvertHeightfield.h"
 #include "Heightfield/Editor/HeightfieldAsset.h"
 #include "Heightfield/Editor/TileStorage.h"
 #include "Model/Model.h"
-#include "Model/ModelCache.h"
 #include "Model/Operations/Transform.h"
 #include "Physics/BoxShapeDesc.h"
 #include "Physics/CylinderShapeDesc.h"
 #include "Physics/Editor/MeshAsset.h"
+#include "Physics/Editor/MeshAssetImporter.h"
 #include "Physics/HeightfieldShapeDesc.h"
 #include "Physics/MeshShapeDesc.h"
 #include "Physics/StaticBodyDesc.h"
@@ -48,11 +44,10 @@ const float c_heightfieldMaxError = 0.05f;
 
 }
 
-T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.physics.PhysicsEntityReplicator", 0, PhysicsEntityReplicator, world::IEntityReplicator)
+T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.physics.PhysicsEntityReplicator", 1, PhysicsEntityReplicator, world::IEntityReplicator)
 
 bool PhysicsEntityReplicator::create(const editor::IPipelineSettings* settings)
 {
-	m_assetPath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.AssetPath");
 	return true;
 }
 
@@ -219,9 +214,9 @@ Ref< const model::Model > PhysicsEntityReplicator::createModel(
 		if (!meshAsset)
 			return nullptr;
 
-		// Read source model.
-		Path filePath = FileSystem::getInstance().getAbsolutePath(Path(m_assetPath) + meshAsset->getFileName());
-		Ref< model::Model > shapeModel = model::ModelCache::getInstance().getMutable(pipelineCommon->getPersistentCache(), filePath, meshAsset->getImportFilter());
+		// Read imported model.
+		Ref< const db::Instance > meshAssetInstance = pipelineCommon->getSourceDatabase()->getInstance(meshShape->getMesh());
+		Ref< model::Model > shapeModel = meshAssetInstance ? MeshAssetImporter::readModel(meshAssetInstance) : nullptr;
 		if (!shapeModel)
 			return nullptr;
 
@@ -244,9 +239,6 @@ Ref< const model::Model > PhysicsEntityReplicator::createModel(
 		outputBodyDesc->setFriction(bodyDesc->getFriction());
 		outputBodyDesc->setRestitution(bodyDesc->getRestitution());
 		shapeModel->setProperty< PropertyObject >(type_name(outputBodyDesc), outputBodyDesc);
-
-		shapeModel->apply(model::Transform(
-			scale(meshAsset->getScaleFactor())));
 
 		shapeModel->apply(model::Transform(
 			localTransform.toMatrix44()));

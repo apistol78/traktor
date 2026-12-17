@@ -1,17 +1,15 @@
 /*
  * TRAKTOR
- * Copyright (c) 2023-2024 Anders Pistol.
+ * Copyright (c) 2023-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 #include "Animation/Editor/AnimationAsset.h"
+#include "Animation/Editor/AnimationAssetImporter.h"
 #include "Animation/Editor/AnimationBrowsePreview.h"
 #include "Animation/Editor/SkeletonAsset.h"
-#include "Core/Io/FileSystem.h"
-#include "Core/Settings/PropertyGroup.h"
-#include "Core/Settings/PropertyString.h"
 #include "Database/Instance.h"
 #include "Drawing/Image.h"
 #include "Drawing/Raster.h"
@@ -21,7 +19,6 @@
 #include "Model/Model.h"
 #include "Model/Pose.h"
 #include "Model/Operations/Triangulate.h"
-#include "Model/ModelCache.h"
 #include "Ui/Application.h"
 #include "Ui/Bitmap.h"
 
@@ -48,10 +45,7 @@ Ref< ui::IBitmap > AnimationBrowsePreview::generate(editor::IEditor* editor, db:
 	);
 	meshThumb->clear(Color4f(0.4f, 0.4f, 0.6f, 0.0f));
 
-	const std::wstring assetPath = editor->getSettings()->getProperty< std::wstring >(L"Pipeline.AssetPath", L"");
-	const Path fileName = FileSystem::getInstance().getAbsolutePath(assetPath, asset->getFileName());
-
-	Ref< const model::Model > model = model::ModelCache::getInstance().get(editor->getPersistentCache(), fileName, L"");
+	Ref< const model::Model > model = AnimationAssetImporter::readModel(instance);
 	if (!model)
 		return nullptr;
 

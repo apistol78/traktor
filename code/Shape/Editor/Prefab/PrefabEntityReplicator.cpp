@@ -8,23 +8,24 @@
  */
 #include "Shape/Editor/Prefab/PrefabEntityReplicator.h"
 
-#include "Core/Io/FileSystem.h"
 #include "Core/Log/Log.h"
 #include "Core/Misc/String.h"
 #include "Core/Serialization/DeepClone.h"
 #include "Core/Serialization/DeepHash.h"
 #include "Core/Settings/PropertyObject.h"
 #include "Core/Settings/PropertyString.h"
+#include "Database/Database.h"
+#include "Database/Instance.h"
 #include "Editor/IPipelineCommon.h"
 #include "Editor/IPipelineSettings.h"
 #include "Mesh/Editor/MeshAsset.h"
+#include "Mesh/Editor/MeshAssetImporter.h"
 #include "Mesh/MeshComponentData.h"
 #include "Model/Model.h"
-#include "Model/ModelCache.h"
-#include "Model/ModelFormat.h"
 #include "Model/Operations/MergeModel.h"
 #include "Model/Operations/Transform.h"
 #include "Physics/Editor/MeshAsset.h"
+#include "Physics/Editor/MeshAssetImporter.h"
 #include "Physics/MeshShapeDesc.h"
 #include "Physics/StaticBodyDesc.h"
 #include "Physics/World/RigidBodyComponentData.h"
@@ -45,7 +46,7 @@ const Guid c_shapeMeshAssetSeed(L"{FEC54BB1-1F55-48F5-AB87-58FE1712C42D}");
 
 }
 
-T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.shape.PrefabEntityReplicator", 2, PrefabEntityReplicator, world::IEntityReplicator)
+T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.shape.PrefabEntityReplicator", 3, PrefabEntityReplicator, world::IEntityReplicator)
 
 bool PrefabEntityReplicator::create(const editor::IPipelineSettings* settings)
 {
@@ -125,19 +126,16 @@ Ref< const model::Model > PrefabEntityReplicator::createVisualModel(
 				return world::Traverser::Result::Failed;
 			}
 
-			// Load the model references by the mesh asset.
-			const Path filePath = FileSystem::getInstance().getAbsolutePath(Path(m_assetPath) + meshAsset->getFileName());
-			Ref< model::Model > model = model::ModelCache::getInstance().getMutable(pipelineCommon->getPersistentCache(), filePath, meshAsset->getImportFilter());
+			// Read imported model of the mesh asset.
+			Ref< const db::Instance > meshAssetInstance = pipelineCommon->getSourceDatabase()->getInstance(meshComponentData->getMesh());
+			Ref< model::Model > model = meshAssetInstance ? mesh::MeshAssetImporter::readModel(meshAssetInstance) : nullptr;
 			if (!model)
 			{
-				log::error << L"Prefab failed; unable to read model \"" << filePath.getPathName() << L"\"." << Endl;
+				log::error << L"Prefab failed; model hasn't been imported (" << meshAsset->getFileName().getOriginal() << L")." << Endl;
 				return world::Traverser::Result::Failed;
 			}
 
 			// Transform model into world space.
-			model->apply(model::Transform(
-				translate(meshAsset->getOffset()) *
-				scale(meshAsset->getScaleFactor())));
 			model->apply(model::Transform(
 				inEntityData->getTransform().toMatrix44()));
 
@@ -231,12 +229,12 @@ Ref< const model::Model > PrefabEntityReplicator::createCollisionModel(
 				return world::Traverser::Result::Failed;
 			}
 
-			// Load the model references by the mesh asset.
-			const Path filePath = FileSystem::getInstance().getAbsolutePath(Path(m_assetPath) + meshAsset->getFileName());
-			Ref< model::Model > shapeModel = model::ModelCache::getInstance().getMutable(pipelineCommon->getPersistentCache(), filePath, meshAsset->getImportFilter());
+			// Read imported model of the mesh asset.
+			Ref< const db::Instance > meshAssetInstance = pipelineCommon->getSourceDatabase()->getInstance(meshShape->getMesh());
+			Ref< model::Model > shapeModel = meshAssetInstance ? physics::MeshAssetImporter::readModel(meshAssetInstance) : nullptr;
 			if (!shapeModel)
 			{
-				log::error << L"Prefab failed; unable to read collision model \"" << filePath.getPathName() << L"\"." << Endl;
+				log::error << L"Prefab failed; collision model hasn't been imported (" << meshAsset->getFileName().getOriginal() << L")." << Endl;
 				return world::Traverser::Result::Failed;
 			}
 

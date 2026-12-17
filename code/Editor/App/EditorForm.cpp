@@ -66,6 +66,7 @@
 #include "Editor/Cache/AvalanchePersistentCache.h"
 #include "Editor/Cache/FilePersistentCache.h"
 #include "Editor/Cache/MemoryPersistentCache.h"
+#include "Editor/IAssetImporter.h"
 #include "Editor/IEditorPage.h"
 #include "Editor/IEditorPageFactory.h"
 #include "Editor/IEditorPlugin.h"
@@ -3222,17 +3223,15 @@ void EditorForm::eventTimer(ui::TimerEvent* /*event*/)
 void EditorForm::threadAssetMonitor()
 {
 	RefArray< db::Instance > assetInstances;
-	RefArray< const File > modifiedFiles;
 	RefArray< File > files;
 	AlignedVector< Guid > modifiedAssets;
+	std::set< Guid > pendingImports;
 	DateTime beforeWaiting = DateTime::now();
+	bool initialScan = true;
 
 	while (!m_threadAssetMonitor->stopped())
 	{
-		if (
-			m_sourceDatabase &&
-			m_mergedSettings->getProperty< bool >(L"Editor.BuildWhenAssetModified") &&
-			m_lockBuild.wait(0))
+		if (m_sourceDatabase && m_lockBuild.wait(0))
 		{
 			assetInstances.resize(0);
 			db::recursiveFindChildInstances(
@@ -3243,15 +3242,27 @@ void EditorForm::threadAssetMonitor()
 			const std::wstring assetPath = m_mergedSettings->getProperty< std::wstring >(L"Pipeline.AssetPath", L"");
 
 #if defined(_WIN32) || defined(__LINUX__)
-			// Wait for any asset file change.
-			m_lockBuild.release();
-			if (!OS::getInstance().waitUntilAnyFileChange(assetPath, 1000))
-				continue;
-			m_lockBuild.wait();
+			// Wait for any asset file change, first scan find files modified while editor wasn't running.
+			if (!initialScan)
+			{
+				m_lockBuild.release();
+
+				const bool changed = OS::getInstance().waitUntilAnyFileChange(assetPath, 1000);
+				if (!changed && pendingImports.empty())
+					continue;
+
+				// Files might still be written to, wait until there are no more changes.
+				while (changed && !m_threadAssetMonitor->stopped() && OS::getInstance().waitUntilAnyFileChange(assetPath, 500))
+					;
+
+				m_lockBuild.wait();
+			}
 #endif
 
-			// Find all assets which have archive flag set.
-			modifiedFiles.resize(0);
+			// Capture time before scanning since files might be modified while importing.
+			const DateTime beforeScanning = DateTime::now();
+
+			// Find all assets which have been modified.
 			modifiedAssets.resize(0);
 			for (auto assetInstance : assetInstances)
 			{
@@ -3263,6 +3274,8 @@ void EditorForm::threadAssetMonitor()
 					break;
 
 				const Path fileName = FileSystem::getInstance().getAbsolutePath(assetPath, asset->getFileName());
+				const Guid assetGuid = assetInstance->getGuid();
+				bool modified = (bool)(pendingImports.erase(assetGuid) > 0);
 
 				files = FileSystem::getInstance().find(fileName);
 				for (auto file : files)
@@ -3270,14 +3283,36 @@ void EditorForm::threadAssetMonitor()
 					if (file->getLastWriteTime() > beforeWaiting)
 					{
 						log::info << L"Source asset \"" << file->getPath().getPathName() << L"\" modified." << Endl;
-						modifiedFiles.push_back(file);
-						modifiedAssets.push_back(assetInstance->getGuid());
+						modified = true;
 					}
 				}
+
+				if ((modified || initialScan) && IAssetImporter::needImport(assetPath, assetInstance, asset))
+				{
+					// Try again later if asset is currently being edited.
+					if (!assetInstance->checkout())
+					{
+						pendingImports.insert(assetGuid);
+						continue;
+					}
+
+					// Read again since asset might have been modified before it was checked out.
+					asset = assetInstance->getObject< Asset >();
+
+					log::info << L"Importing \"" << fileName.getPathName() << L"\" into \"" << assetInstance->getPath() << L"\"..." << Endl;
+					if (!asset || !IAssetImporter::importAny(assetPath, assetInstance, asset) || !assetInstance->commit())
+					{
+						log::error << L"Unable to import \"" << fileName.getPathName() << L"\"." << Endl;
+						assetInstance->revert();
+					}
+				}
+
+				if (modified)
+					modifiedAssets.push_back(assetGuid);
 			}
 
-			// Capture time before building any modified assets.
-			beforeWaiting = DateTime::now();
+			beforeWaiting = beforeScanning;
+			initialScan = false;
 
 			m_lockBuild.release();
 
@@ -3287,7 +3322,7 @@ void EditorForm::threadAssetMonitor()
 				break;
 
 			// Build assets.
-			if (!modifiedAssets.empty())
+			if (!modifiedAssets.empty() && m_mergedSettings->getProperty< bool >(L"Editor.BuildWhenAssetModified"))
 			{
 				log::info << L"Modified source asset(s) detected; building asset(s)..." << Endl;
 				buildAssets(modifiedAssets, false);

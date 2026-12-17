@@ -24,7 +24,9 @@
 #include "MCP/Editor/MeshAssetSupport.h"
 #include "MCP/Editor/Json.h"
 #include "Mesh/Editor/MeshAsset.h"
+#include "Mesh/Editor/MeshAssetImporter.h"
 #include "Mesh/Editor/MeshAssetRasterizer.h"
+#include "Model/Model.h"
 
 #include <vector>
 
@@ -46,14 +48,6 @@ const float c_halfPi = 1.5708f;
 const int32_t c_cols = 2;
 const int32_t c_rows = 2;
 const Color4f c_background(0.22f, 0.22f, 0.24f, 1.0f);
-
-// Fallback used when the bounding box is unavailable: classic four views.
-const View c_defaultViews[] = {
-	{ L"front", 0.0f, 0.0f },
-	{ L"right", c_halfPi, 0.0f },
-	{ L"top-down", 0.0f, 1.40f },
-	{ L"three-quarter", 0.7854f, 0.45f }
-};
 
 /*! Pick four camera angles that present the model well for its proportions.
  *
@@ -107,7 +101,7 @@ std::wstring RenderMeshPreviewTool::getName() const
 
 std::wstring RenderMeshPreviewTool::getDescription() const
 {
-	return L"Render a mesh asset so you can see its shape. Returns a PNG image: a 2x2 contact sheet of the mesh from four camera angles chosen to suit its proportions, plus its source-mesh footprint (dimensions and pivot) in the accompanying text. Use this to understand what a model actually represents - its silhouette, proportions and how it might fit together with other pieces - beyond its name and material slots.";
+	return L"Render a mesh asset so you can see its shape. Returns a PNG image: a 2x2 contact sheet of the mesh from four camera angles chosen to suit its proportions, plus its footprint (dimensions and pivot) in the accompanying text. Use this to understand what a model actually represents - its silhouette, proportions and how it might fit together with other pieces - beyond its name and material slots.";
 }
 
 Ref< Json > RenderMeshPreviewTool::getInputSchema() const
@@ -156,17 +150,17 @@ Ref< Json > RenderMeshPreviewTool::invoke(const Json* arguments, std::wstring& o
 	if (cell > 512)
 		cell = 512;
 
-	// Read the footprint first: it drives both view selection and the reported
-	// dimensions/pivot.
-	const mesh::MeshAssetRasterizer rasterizer;
-	Aabb3 boundingBox;
-	const bool haveBox = rasterizer.getBoundingBox(m_editor, meshAsset, boundingBox);
+	Ref< const model::Model > model = mesh::MeshAssetImporter::readModel(instance);
+	if (!model)
+	{
+		outError = L"Failed to rasterize mesh; the source model hasn't been imported.";
+		return nullptr;
+	}
 
-	std::vector< View > views;
-	if (haveBox)
-		views = chooseViews(boundingBox);
-	else
-		views.assign(c_defaultViews, c_defaultViews + sizeof(c_defaultViews) / sizeof(c_defaultViews[0]));
+	// The footprint drives both view selection and the reported dimensions/pivot.
+	const mesh::MeshAssetRasterizer rasterizer;
+	const Aabb3 boundingBox = model->getBoundingBox();
+	const std::vector< View > views = chooseViews(boundingBox);
 
 	// Composite each view into a quadrant of the contact sheet.
 	Ref< drawing::Image > sheet = new drawing::Image(drawing::PixelFormat::getR8G8B8A8(), cell * c_cols, cell * c_rows);
@@ -178,7 +172,7 @@ Ref< Json > RenderMeshPreviewTool::invoke(const Json* arguments, std::wstring& o
 		Ref< drawing::Image > view = new drawing::Image(drawing::PixelFormat::getR8G8B8A8(), cell, cell);
 		view->clear(c_background);
 
-		if (!rasterizer.generate(m_editor, meshAsset, views[i].yaw, views[i].pitch, view))
+		if (!rasterizer.generate(m_editor, meshAsset, model, views[i].yaw, views[i].pitch, view))
 			continue;
 
 		const int32_t dx = (i % c_cols) * cell;
@@ -189,7 +183,7 @@ Ref< Json > RenderMeshPreviewTool::invoke(const Json* arguments, std::wstring& o
 
 	if (rendered == 0)
 	{
-		outError = L"Failed to rasterize mesh; the source model file may be missing or unreadable.";
+		outError = L"Failed to rasterize mesh.";
 		return nullptr;
 	}
 
@@ -215,14 +209,11 @@ Ref< Json > RenderMeshPreviewTool::invoke(const Json* arguments, std::wstring& o
 		views[0].label + L", top-right=" + views[1].label +
 		L", bottom-left=" + views[2].label + L", bottom-right=" + views[3].label + L". ";
 
-	if (haveBox)
-	{
-		const Vector4 size = boundingBox.mx - boundingBox.mn;
-		text +=
-			L"Footprint (model units, WxHxD): " +
-			toString((float)size.x()) + L" x " + toString((float)size.y()) + L" x " + toString((float)size.z()) +
-			L". Pivot: " + pivotLabel(boundingBox) + L". ";
-	}
+	const Vector4 size = boundingBox.mx - boundingBox.mn;
+	text +=
+		L"Footprint (model units, WxHxD): " +
+		toString((float)size.x()) + L" x " + toString((float)size.y()) + L" x " + toString((float)size.z()) +
+		L". Pivot: " + pivotLabel(boundingBox) + L". ";
 
 	text += L"The flat gray is the backdrop, not part of the model.";
 

@@ -6,9 +6,6 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
-#include "Core/Settings/PropertyGroup.h"
-#include "Core/Settings/PropertyString.h"
-#include "Editor/IEditor.h"
 #include "Scene/Editor/SceneEditorContext.h"
 #include "Shape/Editor/SceneEditorPlugin.h"
 #include "Shape/Editor/EntityFactory.h"
@@ -58,12 +55,7 @@ void SceneEditorPlugin::createEntityFactories(
 	RefArray< world::IEntityFactory >& outEntityFactories
 ) const
 {
-	const std::wstring assetPath = context->getEditor()->getSettings()->getProperty< std::wstring >(L"Pipeline.AssetPath");
-
-	outEntityFactories.push_back(new EntityFactory(
-		assetPath,
-		context->getEditor()
-	));
+	outEntityFactories.push_back(new EntityFactory());
 }
 
 void SceneEditorPlugin::createEntityRenderers(

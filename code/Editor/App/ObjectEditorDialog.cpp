@@ -1,16 +1,21 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022-2024 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
+#include "Core/Io/Path.h"
 #include "Core/Io/StringOutputStream.h"
+#include "Core/Log/Log.h"
 #include "Core/Serialization/DeepHash.h"
 #include "Core/Settings/PropertyGroup.h"
 #include "Core/Settings/PropertyInteger.h"
+#include "Core/Settings/PropertyString.h"
 #include "Database/Instance.h"
+#include "Editor/Asset.h"
+#include "Editor/IAssetImporter.h"
 #include "Editor/IObjectEditor.h"
 #include "Editor/IObjectEditorFactory.h"
 #include "Editor/App/ObjectEditor.h"
@@ -86,6 +91,7 @@ bool ObjectEditorDialog::create(IEditor* editor, ui::Widget* parent, db::Instanc
 
 	m_instance = instance;
 	m_instanceGuid = instance->getGuid();
+	m_object = object;
 	m_objectHash = DeepHash(object).get();
 
 	if (!m_objectEditor->create(this, instance, object))
@@ -123,6 +129,19 @@ void ObjectEditorDialog::destroy()
 bool ObjectEditorDialog::apply(bool keep)
 {
 	m_objectEditor->apply();
+
+	// Imported data depend on both source file and settings of the asset.
+	Asset* asset = dynamic_type_cast< Asset* >(m_object);
+	if (asset && DeepHash(asset).get() != m_objectHash)
+	{
+		const std::wstring assetPath = m_editor->getSettings()->getProperty< std::wstring >(L"Pipeline.AssetPath", L"");
+
+		setCursor(ui::Cursor::Wait);
+		if (!IAssetImporter::importAny(assetPath, m_instance, asset))
+			log::error << L"Unable to import \"" << asset->getFileName().getPathName() << L"\" into \"" << m_instance->getPath() << L"\"." << Endl;
+		resetCursor();
+	}
+
 	if (m_instance->commit(keep ? db::CfKeepCheckedOut : db::CfDefault))
 	{
 		m_objectHash = DeepHash(m_instance->getObject()).get();

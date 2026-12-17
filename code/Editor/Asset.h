@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -41,10 +41,17 @@ public:
 
 	const Path& getFileName() const;
 
+	/*! Set hash of source file when it was last imported, zero if not imported. */
+	void setSourceHash(uint32_t sourceHash);
+
+	/*! Get hash of source file when it was last imported. \sa IAssetImporter */
+	uint32_t getSourceHash() const;
+
 	virtual void serialize(ISerializer& s) override;
 
 private:
 	Path m_fileName;
+	uint32_t m_sourceHash = 0;
 };
 
 }

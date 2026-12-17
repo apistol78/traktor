@@ -8,7 +8,6 @@
  */
 #include "Shape/Editor/Spline/SplineEntityPipeline.h"
 
-#include "Core/Io/FileSystem.h"
 #include "Core/Log/Log.h"
 #include "Core/Misc/String.h"
 #include "Core/Serialization/DeepClone.h"
@@ -23,11 +22,10 @@
 #include "Editor/IPipelineDepends.h"
 #include "Editor/IPipelineSettings.h"
 #include "Mesh/Editor/MeshAsset.h"
+#include "Mesh/Editor/MeshAssetImporter.h"
 #include "Mesh/Editor/VertexShaderGenerator.h"
 #include "Mesh/MeshComponentData.h"
 #include "Model/Model.h"
-#include "Model/ModelCache.h"
-#include "Model/ModelFormat.h"
 #include "Model/Operations/CleanDuplicates.h"
 #include "Physics/Editor/MeshAsset.h"
 #include "Physics/MeshShapeDesc.h"
@@ -124,7 +122,6 @@ bool SplineEntityPipeline::create(const editor::IPipelineSettings* settings, db:
 	if (!world::EntityPipeline::create(settings, database))
 		return false;
 
-	m_assetPath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.AssetPath", L"");
 	m_platform = settings->getPropertyIncludeHash< std::wstring >(L"ShaderPipeline.Platform");
 	m_targetEditor = settings->getPropertyIncludeHash< bool >(L"Pipeline.TargetEditor", false);
 
@@ -190,9 +187,8 @@ Ref< ISerializable > SplineEntityPipeline::buildProduct(
 			if (!meshAsset)
 				continue;
 
-			// Read model specified by mesh asset.
-			const Path filePath = FileSystem::getInstance().getAbsolutePath(Path(m_assetPath) + meshAsset->getFileName());
-			Ref< model::Model > model = model::ModelCache::getInstance().getMutable(pipelineBuilder->getPersistentCache(), filePath, meshAsset->getImportFilter());
+			// Read imported model of mesh asset.
+			Ref< model::Model > model = mesh::MeshAssetImporter::readModel(pipelineBuilder->getSourceDatabase()->getInstance(meshId));
 			if (!model)
 				continue;
 

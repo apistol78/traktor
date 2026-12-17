@@ -8,29 +8,23 @@
  */
 #include "Animation/Joint.h"
 #include "Animation/Skeleton.h"
+#include "Animation/Editor/AnimationAssetImporter.h"
 #include "Animation/Editor/SkeletonAsset.h"
 #include "Animation/Editor/SkeletonPipeline.h"
-#include "Core/Io/FileSystem.h"
 #include "Core/Log/Log.h"
 #include "Core/Misc/String.h"
 #include "Core/Serialization/DeepHash.h"
-#include "Core/Settings/PropertyString.h"
 #include "Database/Instance.h"
 #include "Editor/IPipelineBuilder.h"
-#include "Editor/IPipelineDepends.h"
-#include "Editor/IPipelineSettings.h"
 #include "Model/Model.h"
-#include "Model/ModelCache.h"
-#include "Model/Operations/Transform.h"
 
 namespace traktor::animation
 {
 
-T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.animation.SkeletonPipeline", 5, SkeletonPipeline, editor::IPipeline)
+T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.animation.SkeletonPipeline", 6, SkeletonPipeline, editor::IPipeline)
 
 bool SkeletonPipeline::create(const editor::IPipelineSettings* settings, db::Database* database)
 {
-	m_assetPath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.AssetPath", L"");
 	return true;
 }
 
@@ -61,8 +55,6 @@ bool SkeletonPipeline::buildDependencies(
 	const Guid& outputGuid
 ) const
 {
-	Ref< const SkeletonAsset > skeletonAsset = checked_type_cast< const SkeletonAsset* >(sourceAsset);
-	pipelineDepends->addDependency(Path(m_assetPath), skeletonAsset->getFileName().getOriginal());
 	return true;
 }
 
@@ -80,16 +72,12 @@ bool SkeletonPipeline::buildOutput(
 {
 	Ref< const SkeletonAsset > skeletonAsset = checked_type_cast< const SkeletonAsset* >(sourceAsset);
 
-	const Path filePath = FileSystem::getInstance().getAbsolutePath(Path(m_assetPath) + skeletonAsset->getFileName());
-	Ref< model::Model > model = model::ModelCache::getInstance().getMutable(pipelineBuilder->getPersistentCache(), filePath, L"");
+	Ref< model::Model > model = sourceInstance ? AnimationAssetImporter::readModel(sourceInstance) : nullptr;
 	if (!model)
 	{
-		log::error << L"Unable to build skeleton; no such file \"" << skeletonAsset->getFileName().getPathName() << L"\"." << Endl;
+		log::error << L"Unable to build skeleton; source model hasn't been imported (" << skeletonAsset->getFileName().getOriginal() << L")." << Endl;
 		return false;
 	}
-
-	// Scale model according to scale factor in asset.
-	model->apply(model::Transform(scale(skeletonAsset->getScale())));
 
 	// Convert model's skeleton to an animation skeleton.
 	Ref< Skeleton > skeleton = new Skeleton();

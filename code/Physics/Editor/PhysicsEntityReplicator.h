@@ -44,9 +44,6 @@ public:
 		const world::IEntityComponentData* componentData,
 		Usage usage,
 		uint32_t flags) const override final;
-
-private:
-	std::wstring m_assetPath;
 };
 
 }

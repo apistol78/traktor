@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<object type="traktor.mesh.MeshAsset" version="28">
+<object type="traktor.mesh.MeshAsset" version="29,traktor.editor.Asset:1">
 	<fileName>$(TRAKTOR_HOME)/data/Assets/System/Scene/Meshes/Primitive_Sphere.fbx</fileName>
+	<sourceHash>1536757121</sourceHash>
 	<importFilter/>
 	<meshType>MtStatic</meshType>
 	<materialShaders>
@@ -17,6 +18,7 @@
 	<grounded>false</grounded>
 	<decalResponse>true</decalResponse>
 	<enableRaytracing>true</enableRaytracing>
+	<enableDeform>true</enableDeform>
 	<reduce>1</reduce>
 	<raytracingReduce>1</raytracingReduce>
 	<previewAngle>0</previewAngle>

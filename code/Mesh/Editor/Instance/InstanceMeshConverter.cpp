@@ -24,7 +24,6 @@
 #include "Model/Operations/FlattenDoubleSided.h"
 #include "Model/Operations/SortCacheCoherency.h"
 #include "Model/Operations/SortProjectedArea.h"
-#include "Model/Operations/Triangulate.h"
 #include "Render/Buffer.h"
 #include "Render/Mesh/Mesh.h"
 #include "Render/Mesh/MeshWriter.h"
@@ -52,7 +51,6 @@ Ref< MeshResource > InstanceMeshConverter::createResource() const
 
 bool InstanceMeshConverter::getOperations(const MeshAsset* meshAsset, bool editor, RefArray< const model::IModelOperation >& outOperations) const
 {
-	outOperations.push_back(new model::Triangulate());
 	if (!editor)
 		outOperations.push_back(new model::SortCacheCoherency());
 	outOperations.push_back(new model::SortProjectedArea(false));

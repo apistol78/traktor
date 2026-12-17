@@ -26,13 +26,6 @@ class Database;
 
 }
 
-namespace traktor::editor
-{
-
-class IEditor;
-
-}
-
 namespace traktor::physics
 {
 
@@ -65,11 +58,6 @@ class T_DLLCLASS EntityFactory : public world::AbstractEntityFactory
 	T_RTTI_CLASS;
 
 public:
-	explicit EntityFactory(
-		const std::wstring& assetPath,
-		editor::IEditor* editor
-	);
-
 	virtual bool initialize(const ObjectStore& objectStore) override final;
 
 	virtual const TypeInfoSet getEntityTypes() const override final;
@@ -85,8 +73,6 @@ private:
 	Ref< resource::IResourceManager > m_resourceManager;
 	Ref< render::IRenderSystem > m_renderSystem;
 	Ref< physics::PhysicsManager > m_physicsManager;
-	std::wstring m_assetPath;
-	editor::IEditor* m_editor;
 };
 
 }

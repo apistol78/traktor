@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<object type="traktor.mesh.MeshAsset" version="25">
+<object type="traktor.mesh.MeshAsset" version="29,traktor.editor.Asset:1">
 	<fileName>$(TRAKTOR_HOME)/data/Assets/System/Scene/Meshes/Primitive_Cone.fbx</fileName>
+	<sourceHash>3204933585</sourceHash>
 	<importFilter/>
 	<meshType>MtStatic</meshType>
 	<materialShaders/>
@@ -8,9 +9,12 @@
 	<scaleFactor>1, 1, 1, 1</scaleFactor>
 	<offset>0, 0, 0, 0</offset>
 	<renormalize>false</renormalize>
-	<center>false</center>
+	<center>None</center>
 	<grounded>false</grounded>
 	<decalResponse>true</decalResponse>
+	<enableRaytracing>true</enableRaytracing>
+	<enableDeform>true</enableDeform>
 	<reduce>1</reduce>
+	<raytracingReduce>1</raytracingReduce>
 	<previewAngle>0</previewAngle>
 </object>

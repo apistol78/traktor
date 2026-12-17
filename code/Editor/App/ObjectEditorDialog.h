@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022-2024 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -56,6 +56,7 @@ private:
 	Ref< IObjectEditor > m_objectEditor;
 	Ref< ObjectEditor > m_editor;
 	Ref< db::Instance > m_instance;
+	Ref< ISerializable > m_object;
 	Guid m_instanceGuid;
 	uint32_t m_objectHash;
 	bool m_modified;

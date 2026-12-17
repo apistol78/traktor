@@ -8,7 +8,10 @@
  */
 #include "MCP/Editor/Tools/InstanceCloneTool.h"
 
+#include "Core/Containers/AlignedVector.h"
 #include "Core/Guid.h"
+#include "Core/Io/IStream.h"
+#include "Core/Io/StreamCopy.h"
 #include "Core/Rtti/TypeInfo.h"
 #include "Core/Serialization/DeepClone.h"
 #include "Core/Serialization/ISerializable.h"
@@ -130,7 +133,19 @@ Ref< Json > InstanceCloneTool::invoke(const Json* arguments, std::wstring& outEr
 		outError = L"Failed to create clone instance at \"" + destPath + L"\".";
 		return nullptr;
 	}
-	if (!instance->setObject(clone) || !instance->commit())
+
+	bool cloned = instance->setObject(clone);
+
+	AlignedVector< std::wstring > dataNames;
+	source->getDataNames(dataNames);
+	for (const auto& dataName : dataNames)
+	{
+		Ref< IStream > sourceStream = source->readData(dataName);
+		Ref< IStream > cloneStream = instance->writeData(dataName);
+		cloned &= sourceStream && cloneStream && StreamCopy(cloneStream, sourceStream).execute();
+	}
+
+	if (!cloned || !instance->commit())
 	{
 		instance->revert();
 		outError = L"Failed to commit the clone.";

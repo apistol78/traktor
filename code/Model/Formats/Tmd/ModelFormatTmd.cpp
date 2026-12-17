@@ -47,6 +47,21 @@ Ref< Model > ModelFormatTmd::read(const Path& filePath, const std::wstring& filt
 	if (!stream)
 		return nullptr;
 
+	Ref< Model > model = read(stream);
+	if (!model)
+		log::error << L"Unable to read model \"" << filePath.getPathName() << L"\"." << Endl;
+
+	return model;
+}
+
+bool ModelFormatTmd::write(const Path& filePath, const Model* model) const
+{
+	Ref< IStream > stream = FileSystem::getInstance().open(filePath, File::FmWrite);
+	return stream != nullptr ? write(stream, model) : false;
+}
+
+Ref< Model > ModelFormatTmd::read(IStream* stream) const
+{
 	uint32_t magic = 0;
 	uint32_t version = 0;
 	Reader(stream) >> magic >> version;
@@ -60,7 +75,7 @@ Ref< Model > ModelFormatTmd::read(const Path& filePath, const std::wstring& filt
 
 	if (version != c_version)
 	{
-		log::error << L"Unable to read model \"" << filePath.getPathName() << L"\"; unsupported version " << version << L"." << Endl;
+		log::error << L"Unable to read model; unsupported version " << version << L"." << Endl;
 		return nullptr;
 	}
 
@@ -69,12 +84,8 @@ Ref< Model > ModelFormatTmd::read(const Path& filePath, const std::wstring& filt
 	return BinarySerializer(&bs).readObject< Model >();
 }
 
-bool ModelFormatTmd::write(const Path& filePath, const Model* model) const
+bool ModelFormatTmd::write(IStream* stream, const Model* model) const
 {
-	Ref< IStream > stream = FileSystem::getInstance().open(filePath, File::FmWrite);
-	if (!stream)
-		return false;
-
 	BufferedStream bs(stream);
 	Writer(&bs) << c_magic << c_version;
 

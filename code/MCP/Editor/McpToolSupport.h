@@ -13,11 +13,25 @@
 #include <functional>
 #include <string>
 
+namespace traktor
+{
+
+class ISerializable;
+
+}
+
 namespace traktor::db
 {
 
 class Database;
 class Instance;
+
+}
+
+namespace traktor::editor
+{
+
+class IEditor;
 
 }
 
@@ -51,6 +65,14 @@ Ref< db::Instance > resolveInstance(db::Database* database, const Json* argument
  * held alive independently of this call, so a timeout never leaves \a fn dangling.
  */
 bool runOnUiThread(const std::function< void() >& fn, int32_t timeoutMs = 8000);
+
+/*! Import source file of an asset into its checked out instance.
+ * \ingroup MCP
+ *
+ * Must be called before committing an instance whose object has been created or modified.
+ * Returns true if there is nothing to import, i.e. object isn't an asset with an importer.
+ */
+bool importAsset(editor::IEditor* editor, db::Instance* instance, ISerializable* object);
 
 /*! Coerce JSON-encoded string arguments back into structured JSON.
  * \ingroup MCP

@@ -6,41 +6,35 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
-#include "Core/Io/FileSystem.h"
 #include "Core/Io/IStream.h"
 #include "Core/Log/Log.h"
 #include "Core/Math/Const.h"
 #include "Core/Math/Format.h"
 #include "Core/Serialization/DeepHash.h"
-#include "Core/Settings/PropertyString.h"
 #include "Database/Instance.h"
 #include "Editor/IPipelineBuilder.h"
 #include "Editor/IPipelineDepends.h"
-#include "Editor/IPipelineSettings.h"
 #include "Model/Model.h"
-#include "Model/ModelCache.h"
 #include "Model/Operations/CalculateConvexHull.h"
 #include "Model/Operations/CalculateNormals.h"
 #include "Model/Operations/CleanDegenerate.h"
 #include "Model/Operations/CleanDuplicates.h"
-#include "Model/Operations/Reduce.h"
 #include "Model/Operations/ScaleAlongNormal.h"
-#include "Model/Operations/Transform.h"
 #include "Model/Operations/Triangulate.h"
 #include "Physics/Mesh.h"
 #include "Physics/MeshResource.h"
 #include "Physics/Editor/Material.h"
 #include "Physics/Editor/MeshAsset.h"
+#include "Physics/Editor/MeshAssetImporter.h"
 #include "Physics/Editor/MeshPipeline.h"
 
 namespace traktor::physics
 {
 
-T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.physics.MeshPipeline", 13, MeshPipeline, editor::IPipeline)
+T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.physics.MeshPipeline", 14, MeshPipeline, editor::IPipeline)
 
 bool MeshPipeline::create(const editor::IPipelineSettings* settings, db::Database* database)
 {
-	m_assetPath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.AssetPath", L"");
 	return true;
 }
 
@@ -73,9 +67,6 @@ bool MeshPipeline::buildDependencies(
 {
 	const MeshAsset* meshAsset = mandatory_non_null_type_cast< const MeshAsset* >(sourceAsset);
 
-	if (!meshAsset->getFileName().empty())
-		pipelineDepends->addDependency(Path(m_assetPath), meshAsset->getFileName().getOriginal());
-
 	for (auto it : meshAsset->getMaterials())
 		pipelineDepends->addDependency(it.second, editor::PdfUse);
 
@@ -105,15 +96,12 @@ bool MeshPipeline::buildOutput(
 			const_cast< Object* >(buildParams)
 		);
 	}
-	else
-	{
-		const Path filePath = FileSystem::getInstance().getAbsolutePath(Path(m_assetPath) + meshAsset->getFileName());
-		model = model::ModelCache::getInstance().getMutable(pipelineBuilder->getPersistentCache(), filePath, meshAsset->getImportFilter());
-	}
+	else if (sourceInstance)
+		model = MeshAssetImporter::readModel(sourceInstance);
 
 	if (!model)
 	{
-		log::error << L"Physics mesh pipeline failed; no model." << Endl;
+		log::error << L"Physics mesh pipeline failed; source model hasn't been imported (" << meshAsset->getFileName().getOriginal() << L")." << Endl;
 		return false;
 	}
 	if (model->getPositions().empty() || model->getVertices().empty() || model->getPolygons().empty())
@@ -122,42 +110,9 @@ bool MeshPipeline::buildOutput(
 		return false;
 	}
 
-	// Cleanup model suitable for physics.
-	model->clear(model::Model::CfColors | model::Model::CfNormals | model::Model::CfTexCoords | model::Model::CfJoints);
-	model->apply(model::CleanDuplicates(0.01f));
-
-	if (meshAsset->getReduce() < 1.0f)
-		model->apply(model::Reduce(meshAsset->getReduce()));
-
-	model->apply(model::Transform(
-		scale(meshAsset->getScaleFactor())
-	));
-
-	switch (meshAsset->getCenter())
-	{
-	case MeshAsset::CenterMode::XZ:
-		{
-			const Aabb3 boundingBox = model->getBoundingBox();
-			model->apply(model::Transform(translate(-boundingBox.getCenter() * Vector4(1.0f, 0.0f, 1.0f))));
-		}
-		break;
-
-	case MeshAsset::CenterMode::XYZ:
-		{
-			const Aabb3 boundingBox = model->getBoundingBox();
-			model->apply(model::Transform(translate(-boundingBox.getCenter())));
-		}
-		break;
-
-	default:
-		break;
-	}
-
-	if (meshAsset->getGrounded())
-	{
-		const Aabb3 boundingBox = model->getBoundingBox();
-		model->apply(model::Transform(translate(Vector4(0.0f, -boundingBox.mn.y(), 0.0f))));
-	}
+	// Imported models are already prepared.
+	if (buildParams)
+		MeshAssetImporter::prepare(meshAsset, model);
 
 	// Shrink model by margin; need to calculate normals from positions only
 	// as we don't want smooth groups or anything else mess with the normals.

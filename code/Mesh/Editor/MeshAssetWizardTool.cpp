@@ -14,6 +14,7 @@
 #include "Core/Settings/PropertyString.h"
 #include "Database/Group.h"
 #include "Database/Instance.h"
+#include "Editor/IAssetImporter.h"
 #include "Editor/IEditor.h"
 #include "I18N/Text.h"
 #include "Mesh/Editor/MeshAsset.h"
@@ -84,6 +85,13 @@ bool MeshAssetWizardTool::launch(ui::Widget* parent, editor::IEditor* editor, db
 	}
 
 	assetInstance->setObject(asset);
+
+	if (!editor::IAssetImporter::importAny(assetPath, assetInstance, asset))
+	{
+		log::error << L"Failed to import \"" << fileName.getPathName() << L"\"." << Endl;
+		assetInstance->revert();
+		return false;
+	}
 
 	if (!assetInstance->commit())
 	{

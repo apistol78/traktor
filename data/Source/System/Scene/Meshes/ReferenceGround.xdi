@@ -1,18 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<object type="traktor.mesh.MeshAsset" version="23">
+<object type="traktor.mesh.MeshAsset" version="29,traktor.editor.Asset:1">
 	<fileName>$(TRAKTOR_HOME)/data/Assets/System/Scene/Meshes/ReferenceGround.gltf</fileName>
+	<sourceHash>3038827528</sourceHash>
 	<importFilter/>
 	<meshType>MtStatic</meshType>
 	<materialShaders/>
 	<materialTextures/>
-	<scaleFactor>1</scaleFactor>
+	<scaleFactor>1, 1, 1, 1</scaleFactor>
 	<offset>0, 0, 0, 0</offset>
 	<renormalize>false</renormalize>
-	<center>false</center>
+	<center>None</center>
 	<grounded>false</grounded>
 	<decalResponse>true</decalResponse>
-	<lodSteps>8</lodSteps>
-	<lodMaxDistance>100</lodMaxDistance>
-	<lodCullDistance>200</lodCullDistance>
+	<enableRaytracing>true</enableRaytracing>
+	<enableDeform>true</enableDeform>
+	<reduce>1</reduce>
+	<raytracingReduce>1</raytracingReduce>
 	<previewAngle>0</previewAngle>
 </object>

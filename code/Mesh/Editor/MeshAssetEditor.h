@@ -92,6 +92,7 @@ private:
 	Ref< db::Instance > m_instance;
 	Ref< MeshAsset > m_asset;
 	Ref< const model::Model > m_model;
+	Ref< const model::Model > m_sourceModel;
 	Ref< ui::Edit > m_editFileName;
 	Ref< ui::Edit > m_editImportFilter;
 	Ref< ui::Container > m_containerMaterials;
@@ -110,7 +111,7 @@ private:
 	Ref< ui::GridView > m_materialShaderList;
 	Ref< ui::GridView > m_materialTextureList;
 
-	void updateModel();
+	const model::Model* getSourceModel();
 
 	void updateFile();
 

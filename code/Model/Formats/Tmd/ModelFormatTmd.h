@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -36,6 +36,12 @@ public:
 	virtual Ref< Model > read(const Path& filePath, const std::wstring& filter) const override final;
 
 	virtual bool write(const Path& filePath, const Model* model) const override final;
+
+	/*! Read model from stream. */
+	Ref< Model > read(IStream* stream) const;
+
+	/*! Write model to stream. */
+	bool write(IStream* stream, const Model* model) const;
 };
 
 }

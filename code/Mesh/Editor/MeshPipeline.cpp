@@ -33,18 +33,13 @@
 #include "Editor/Pipeline/PipelineProfiler.h"
 #include "Mesh/Editor/Instance/InstanceMeshConverter.h"
 #include "Mesh/Editor/MeshAsset.h"
+#include "Mesh/Editor/MeshAssetImporter.h"
 #include "Mesh/Editor/Skinned/SkinnedMeshConverter.h"
 #include "Mesh/Editor/Static/StaticMeshConverter.h"
 #include "Mesh/Editor/VertexShaderGenerator.h"
 #include "Mesh/MeshResource.h"
 #include "Model/Model.h"
-#include "Model/ModelCache.h"
-#include "Model/Operations/CalculateNormals.h"
-#include "Model/Operations/CalculateTangents.h"
-#include "Model/Operations/CullDistantFaces.h"
 #include "Model/Operations/CutAlpha.h"
-#include "Model/Operations/Reduce.h"
-#include "Model/Operations/Transform.h"
 #include "Render/Editor/IProgramCompiler.h"
 #include "Render/Editor/Shader/Algorithms/ShaderGraphHash.h"
 #include "Render/Editor/Shader/Algorithms/ShaderGraphOptimizer.h"
@@ -307,7 +302,7 @@ AlignedVector< render::VertexElement > getDepthVertexElements(
 
 }
 
-T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.mesh.MeshPipeline", 72, MeshPipeline, editor::IPipeline)
+T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.mesh.MeshPipeline", 73, MeshPipeline, editor::IPipeline)
 
 MeshPipeline::MeshPipeline()
 	: m_promoteHalf(false)
@@ -365,9 +360,6 @@ bool MeshPipeline::buildDependencies(
 	// Add dependency to texture pipeline since we ad-hoc build embedded textures.
 	pipelineDepends->addDependency< render::TextureOutput >();
 
-	if (!asset->getFileName().empty())
-		pipelineDepends->addDependency(Path(m_assetPath), asset->getFileName().getOriginal());
-
 	// Determine vertex shader guid.
 	const Guid vertexShaderGuid = getVertexShaderGuid(asset->getMeshType());
 	if (!vertexShaderGuid.isValid())
@@ -408,7 +400,7 @@ bool MeshPipeline::buildOutput(
 	editor::IPipelineBuilder* pipelineBuilder,
 	const editor::PipelineDependencySet* dependencySet,
 	const editor::PipelineDependency* dependency,
-	const db::Instance* /*sourceInstance*/,
+	const db::Instance* sourceInstance,
 	const ISerializable* sourceAsset,
 	const std::wstring& outputPath,
 	const Guid& outputGuid,
@@ -416,8 +408,8 @@ bool MeshPipeline::buildOutput(
 	uint32_t /*reason*/
 ) const
 {
-	// SmallMap< std::wstring, model::Material > materials;
 	Ref< model::Model > model;
+	Ref< model::Model > rtModel;
 
 	Ref< render::IProgramCompiler > programCompiler = getProgramCompiler();
 	if (!programCompiler)
@@ -448,56 +440,13 @@ bool MeshPipeline::buildOutput(
 		return false;
 	}
 
-	// Create the model operations we need to perform before converting. The raster and ray tracing
-	// meshes share everything but the reduction factor, so build the common tail once and prepend a
-	// different Reduce to each.
-	RefArray< const model::IModelOperation > commonOperations;
-	if (!converter->getOperations(asset, m_editor, commonOperations))
+	// Create the model operations we need to perform before converting.
+	RefArray< const model::IModelOperation > operations;
+	if (!converter->getOperations(asset, m_editor, operations))
 	{
 		log::error << L"Mesh pipeline failed; unable to create model operations." << Endl;
 		return false;
 	}
-
-	// Scale model according to scale factor in asset.
-	commonOperations.push_back(new model::Transform(
-		translate(asset->getOffset()) *
-		scale(asset->getScaleFactor())));
-
-	RefArray< const model::IModelOperation > operations;
-	if (asset->getReduce() < 1.0f)
-		operations.push_back(new model::Reduce(asset->getReduce()));
-	if (asset->getRenormalize())
-	{
-		operations.push_back(new model::CalculateNormals(true));
-		operations.push_back(new model::CalculateTangents(true));
-	}
-	else
-	{
-		operations.push_back(new model::CalculateNormals(false));
-		operations.push_back(new model::CalculateTangents(false));
-	}
-	for (auto operation : commonOperations)
-		operations.push_back(operation);
-
-	RefArray< const model::IModelOperation > rtOperations;
-	if (asset->getRaytracingReduce() < 1.0f)
-	{
-		rtOperations.push_back(new model::Reduce(asset->getRaytracingReduce()));
-		rtOperations.push_back(new model::CalculateNormals(true));
-		rtOperations.push_back(new model::CalculateTangents(true));
-	}
-	else if (asset->getRenormalize())
-	{
-		rtOperations.push_back(new model::CalculateNormals(true));
-		rtOperations.push_back(new model::CalculateTangents(true));
-	}
-	else
-	{
-		rtOperations.push_back(new model::CalculateNormals(false));
-		rtOperations.push_back(new model::CalculateTangents(false));
-	}
-	for (auto operation : commonOperations)
-		rtOperations.push_back(operation);
 
 	// We allow models to be passed as build parameters in case models
 	// are procedurally generated.
@@ -508,18 +457,12 @@ bool MeshPipeline::buildOutput(
 		model = DeepClone(checked_type_cast< const ISerializable* >(buildParams)).create< model::Model >();
 		pipelineBuilder->getProfiler()->end();
 	}
-	else
-	{
-		log::info << L"Loading model \"" << asset->getFileName().getFileName() << L"\"..." << Endl;
-
-		// Load and prepare models through model cache.
-		const Path filePath = FileSystem::getInstance().getAbsolutePath(Path(m_assetPath) + asset->getFileName());
-		model = model::ModelCache::getInstance().getMutable(pipelineBuilder->getPersistentCache(), filePath, asset->getImportFilter());
-	}
+	else if (sourceInstance)
+		model = MeshAssetImporter::readModel(sourceInstance);
 
 	if (model == nullptr)
 	{
-		log::error << L"Mesh pipeline failed; unable to read source model (" << asset->getFileName().getOriginal() << L")." << Endl;
+		log::error << L"Mesh pipeline failed; source model hasn't been imported (" << asset->getFileName().getOriginal() << L")." << Endl;
 		return false;
 	}
 
@@ -529,49 +472,23 @@ bool MeshPipeline::buildOutput(
 		return false;
 	}
 
-	// Clone the ray tracing model from the source before the raster operations so it can be reduced
-	// independently (its own reduce, not stacked on the raster one), then run its operation list.
-	Ref< model::Model > rtModel;
-	if (asset->getEnableRaytracing())
-		rtModel = DeepClone(model.c_ptr()).create< model::Model >();
+	// Imported models are already prepared.
+	if (buildParams)
+		MeshAssetImporter::prepare(asset, model, rtModel);
+	else if (asset->getEnableRaytracing())
+		rtModel = MeshAssetImporter::readRayTracingModel(sourceInstance);
+
+	if (rtModel)
+	{
+		rtModel->setMaterials(model->getMaterials());
+		rtModel->apply(operations);
+	}
 
 	model->apply(operations);
-	if (rtModel)
-		rtModel->apply(rtOperations);
 
-	// Centre/ground from the raster model's bounds and apply the same transform to the ray tracing
-	// model so the two stay aligned even when reduced differently.
-	switch (asset->getCenter())
-	{
-	case MeshAsset::CenterMode::XZ:
-		{
-			const Vector4 centerTranslate = -model->getBoundingBox().getCenter() * Vector4(1.0f, 0.0f, 1.0f);
-			model->apply(model::Transform(translate(centerTranslate)));
-			if (rtModel)
-				rtModel->apply(model::Transform(translate(centerTranslate)));
-		}
-		break;
-
-	case MeshAsset::CenterMode::XYZ:
-		{
-			const Vector4 centerTranslate = -model->getBoundingBox().getCenter();
-			model->apply(model::Transform(translate(centerTranslate)));
-			if (rtModel)
-				rtModel->apply(model::Transform(translate(centerTranslate)));
-		}
-		break;
-
-	default:
-		break;
-	}
-
-	if (asset->getGrounded())
-	{
-		const Vector4 groundTranslate = Vector4(0.0f, -model->getBoundingBox().mn.y(), 0.0f);
-		model->apply(model::Transform(translate(groundTranslate)));
-		if (rtModel)
-			rtModel->apply(model::Transform(translate(groundTranslate)));
-	}
+	// Same geometry is used for ray tracing if there is no separate model.
+	if (asset->getEnableRaytracing() && !rtModel)
+		rtModel = DeepClone(model.c_ptr()).create< model::Model >();
 
 	AlignedVector< model::Material >& modelMaterials = model->getMaterials();
 	if (model->getMaterials().empty())

@@ -140,10 +140,10 @@ Ref< Json > InstanceSetMemberTool::invoke(const Json* arguments, std::wstring& o
 		outError = L"Failed to checkout instance for writing.";
 		return nullptr;
 	}
-	if (!instance->setObject(object) || !instance->commit())
+	if (!instance->setObject(object) || !importAsset(m_editor, instance, object) || !instance->commit())
 	{
 		instance->revert();
-		outError = L"Failed to commit the updated instance.";
+		outError = L"Failed to import and commit the updated instance.";
 		return nullptr;
 	}
 

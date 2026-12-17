@@ -21,13 +21,6 @@
 #	define T_DLLCLASS T_DLLIMPORT
 #endif
 
-namespace traktor
-{
-
-class IPersistentCache;
-
-}
-
 namespace traktor::db
 {
 	
@@ -45,7 +38,7 @@ class T_DLLCLASS SplineLayerComponentData : public world::IEntityComponentData
 	T_RTTI_CLASS;
 
 public:
-	virtual Ref< SplineLayerComponent > createComponent(db::Database* database, IPersistentCache* persistentCache, const std::wstring& assetPath) const = 0;
+	virtual Ref< SplineLayerComponent > createComponent(db::Database* database) const = 0;
 
 	virtual int32_t getOrdinal() const override final;
 

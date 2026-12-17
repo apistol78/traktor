@@ -84,7 +84,6 @@ public:
 
 private:
 	editor::IEditor* m_editor;
-	std::wstring m_assetPath;
 	Ref< db::Instance > m_instance;
 	Ref< RagDollSkeletonAsset > m_asset;
 	Ref< ui::TreeView > m_treeView;

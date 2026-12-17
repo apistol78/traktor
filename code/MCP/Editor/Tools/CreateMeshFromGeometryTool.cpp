@@ -407,10 +407,10 @@ Ref< Json > CreateMeshFromGeometryTool::invoke(const Json* arguments, std::wstri
 		outError = L"Failed to create instance at \"" + path + L"\".";
 		return nullptr;
 	}
-	if (!instance->setObject(meshAsset) || !instance->commit())
+	if (!instance->setObject(meshAsset) || !importAsset(m_editor, instance, meshAsset) || !instance->commit())
 	{
 		instance->revert();
-		outError = L"Failed to commit the new mesh asset.";
+		outError = L"Failed to import and commit the new mesh asset.";
 		return nullptr;
 	}
 

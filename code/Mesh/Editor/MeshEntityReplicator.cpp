@@ -8,21 +8,20 @@
  */
 #include "Mesh/Editor/MeshEntityReplicator.h"
 
-#include "Core/Io/FileSystem.h"
-#include "Core/Io/IStream.h"
 #include "Core/Serialization/DeepHash.h"
 #include "Core/Settings/PropertyObject.h"
 #include "Core/Settings/PropertyString.h"
 #include "Core/Thread/Acquire.h"
+#include "Database/Database.h"
+#include "Database/Instance.h"
 #include "Drawing/Image.h"
 #include "Editor/IPipelineCommon.h"
 #include "Editor/IPipelineDepends.h"
 #include "Editor/IPipelineSettings.h"
 #include "Mesh/Editor/MeshAsset.h"
+#include "Mesh/Editor/MeshAssetImporter.h"
 #include "Mesh/MeshComponentData.h"
 #include "Model/Model.h"
-#include "Model/ModelCache.h"
-#include "Model/Operations/Transform.h"
 #include "Render/Editor/Shader/ShaderGraph.h"
 #include "Render/Editor/Shader/ShaderGraphPreview.h"
 #include "Render/Editor/Texture/TextureSet.h"
@@ -31,7 +30,7 @@
 namespace traktor::mesh
 {
 
-T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.mesh.MeshEntityReplicator", 0, MeshEntityReplicator, world::IEntityReplicator)
+T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.mesh.MeshEntityReplicator", 1, MeshEntityReplicator, world::IEntityReplicator)
 
 bool MeshEntityReplicator::create(const editor::IPipelineSettings* settings)
 {
@@ -77,15 +76,11 @@ Ref< const model::Model > MeshEntityReplicator::createModel(
 	if (!meshAsset)
 		return nullptr;
 
-	// Read source model.
-	Path filePath = FileSystem::getInstance().getAbsolutePath(Path(m_assetPath) + meshAsset->getFileName());
-	Ref< model::Model > model = model::ModelCache::getInstance().getMutable(pipelineCommon->getPersistentCache(), filePath, meshAsset->getImportFilter());
+	// Read imported model.
+	Ref< const db::Instance > meshAssetInstance = pipelineCommon->getSourceDatabase()->getInstance(meshComponentData->getMesh());
+	Ref< model::Model > model = meshAssetInstance ? MeshAssetImporter::readModel(meshAssetInstance) : nullptr;
 	if (!model)
 		return nullptr;
-
-	model->apply(model::Transform(
-		translate(meshAsset->getOffset()) *
-		scale(meshAsset->getScaleFactor())));
 
 	if ((flags & world::IEntityReplicator::Flags::SkipMaterials) == 0)
 	{
@@ -94,20 +89,7 @@ Ref< const model::Model > MeshEntityReplicator::createModel(
 		outputMeshAsset->setMeshType(mesh::MeshAsset::MeshType::Static);
 		outputMeshAsset->setMaterialShaders(meshAsset->getMaterialShaders());
 
-		const auto& materialTextures = meshAsset->getMaterialTextures();
 		const auto& materialShaders = meshAsset->getMaterialShaders();
-
-		// Bind texture references in material maps.
-		for (auto& material : model->getMaterials())
-		{
-			auto diffuseMap = material.getDiffuseMap();
-			auto it = materialTextures.find(diffuseMap.name);
-			if (it != materialTextures.end())
-			{
-				diffuseMap.texture = it->second;
-				material.setDiffuseMap(diffuseMap);
-			}
-		}
 
 		// Previews are shared by all models created by this replicator.
 		Ref< render::ShaderGraphPreview > shaderGraphPreview;
@@ -137,7 +119,7 @@ Ref< const model::Model > MeshEntityReplicator::createModel(
 			}
 		}
 
-		outputMeshAsset->setMaterialTextures(materialTextures);
+		outputMeshAsset->setMaterialTextures(meshAsset->getMaterialTextures());
 		model->setProperty< PropertyObject >(type_name< MeshAsset >(), outputMeshAsset);
 	}
 

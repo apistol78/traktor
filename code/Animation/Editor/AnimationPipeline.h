@@ -65,9 +65,6 @@ public:
 		const ISerializable* sourceAsset,
 		const Object* buildParams
 	) const override final;
-
-private:
-	std::wstring m_assetPath;
 };
 
 }

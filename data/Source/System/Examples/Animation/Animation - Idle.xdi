@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<object type="traktor.animation.AnimationAsset" version="8">
+<object type="traktor.animation.AnimationAsset" version="13,traktor.editor.Asset:1">
 	<fileName>$(TRAKTOR_HOME)/data/Assets/System/Examples/Animation/Humanoid.tmd</fileName>
+	<sourceHash>3897763389</sourceHash>
 	<targetSkeleton>{00000000-0000-0000-0000-000000000000}</targetSkeleton>
+	<rigNameTranslation>{00000000-0000-0000-0000-000000000000}</rigNameTranslation>
 	<take>Idle</take>
 	<scale>1, 1, 1, 1</scale>
 	<translate>0, 0, 0, 0</translate>
-	<removeLocomotion>false</removeLocomotion>
+	<removeMotionJoint/>
+	<removeTranslation>false</removeTranslation>
+	<removeRotation>false</removeRotation>
+	<maxDuration>0</maxDuration>
 </object>

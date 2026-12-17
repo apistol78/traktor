@@ -11,6 +11,7 @@
 #include "Core/Guid.h"
 #include "Core/Io/FileSystem.h"
 #include "Core/Io/Path.h"
+#include "Core/Serialization/ISerializable.h"
 #include "Core/Settings/PropertyGroup.h"
 #include "Core/Settings/PropertyString.h"
 #include "Database/Database.h"
@@ -129,6 +130,21 @@ Ref< Json > ModelSaveTool::invoke(const Json* arguments, std::wstring& outError)
 		}
 		if (!writeModelFile(Path(entry->filePath), model, outError))
 			return nullptr;
+
+		// Update imported data of the originating mesh asset.
+		Ref< db::Database > database = m_editor->getSourceDatabase();
+		Ref< db::Instance > instance = (database && entry->meshAssetGuid.isNotNull()) ? database->getInstance(entry->meshAssetGuid) : nullptr;
+		if (instance && instance->checkout())
+		{
+			Ref< ISerializable > object = instance->getObject();
+			if (!importAsset(m_editor, instance, object) || !instance->commit())
+			{
+				instance->revert();
+				outError = L"Failed to import the written model into its mesh asset.";
+				return nullptr;
+			}
+		}
+
 		Ref< Json > result = Json::createObject();
 		result->set(L"handle", Json::createNumber((int64_t)handle));
 		result->setString(L"file", entry->filePath);
@@ -182,10 +198,10 @@ Ref< Json > ModelSaveTool::invoke(const Json* arguments, std::wstring& outError)
 			outError = L"Failed to create instance at \"" + path + L"\".";
 			return nullptr;
 		}
-		if (!instance->setObject(meshAsset) || !instance->commit())
+		if (!instance->setObject(meshAsset) || !importAsset(m_editor, instance, meshAsset) || !instance->commit())
 		{
 			instance->revert();
-			outError = L"Failed to commit the new mesh asset.";
+			outError = L"Failed to import and commit the new mesh asset.";
 			return nullptr;
 		}
 

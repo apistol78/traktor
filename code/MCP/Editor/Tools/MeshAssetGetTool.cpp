@@ -17,7 +17,8 @@
 #include "MCP/Editor/MeshAssetSupport.h"
 #include "MCP/Editor/Json.h"
 #include "Mesh/Editor/MeshAsset.h"
-#include "Mesh/Editor/MeshAssetRasterizer.h"
+#include "Mesh/Editor/MeshAssetImporter.h"
+#include "Model/Model.h"
 
 namespace traktor::mcp
 {
@@ -78,11 +79,11 @@ Ref< Json > MeshAssetGetTool::invoke(const Json* arguments, std::wstring& outErr
 	result->set(L"materialShaders", materialMapToJson(meshAsset->getMaterialShaders()));
 	result->set(L"materialTextures", materialMapToJson(meshAsset->getMaterialTextures()));
 
-	// Source-mesh footprint: dimensions + pivot, for layout/kit-bashing reasoning.
-	// Omitted silently if the model file cannot be read (this stays a metadata read).
-	Aabb3 boundingBox;
-	if (mesh::MeshAssetRasterizer().getBoundingBox(m_editor, meshAsset, boundingBox))
-		result->set(L"boundingBox", boundingBoxToJson(boundingBox));
+	// Footprint: dimensions + pivot, for layout/kit-bashing reasoning.
+	// Omitted silently if the mesh hasn't been imported (this stays a metadata read).
+	Ref< const model::Model > model = mesh::MeshAssetImporter::readModel(instance);
+	if (model)
+		result->set(L"boundingBox", boundingBoxToJson(model->getBoundingBox()));
 
 	return result;
 }

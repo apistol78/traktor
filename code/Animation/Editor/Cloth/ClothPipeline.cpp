@@ -7,18 +7,14 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 #include "Animation/Cloth/Cloth.h"
+#include "Animation/Editor/AnimationAssetImporter.h"
 #include "Animation/Editor/Cloth/ClothAsset.h"
 #include "Animation/Editor/Cloth/ClothPipeline.h"
-#include "Core/Io/FileSystem.h"
 #include "Core/Log/Log.h"
 #include "Core/Serialization/DeepHash.h"
-#include "Core/Settings/PropertyString.h"
 #include "Database/Instance.h"
 #include "Editor/IPipelineBuilder.h"
-#include "Editor/IPipelineDepends.h"
-#include "Editor/IPipelineSettings.h"
 #include "Model/Model.h"
-#include "Model/ModelCache.h"
 #include "Model/Operations/Triangulate.h"
 
 namespace traktor::animation
@@ -61,11 +57,10 @@ uint32_t indexOfVertexInPolygon(const model::Polygon& polygon, uint32_t vertexId
 
 	}
 
-T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.animation.ClothPipeline", 20, ClothPipeline, editor::IPipeline)
+T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.animation.ClothPipeline", 21, ClothPipeline, editor::IPipeline)
 
 bool ClothPipeline::create(const editor::IPipelineSettings* settings, db::Database* database)
 {
-	m_assetPath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.AssetPath", L"");
 	return true;
 }
 
@@ -96,8 +91,6 @@ bool ClothPipeline::buildDependencies(
 	const Guid& outputGuid
 ) const
 {
-	Ref< const ClothAsset > clothAsset = mandatory_non_null_type_cast< const ClothAsset* >(sourceAsset);
-	pipelineDepends->addDependency(m_assetPath, clothAsset->getFileName().getPathName());
 	return true;
 }
 
@@ -115,12 +108,11 @@ bool ClothPipeline::buildOutput(
 {
 	Ref< const ClothAsset > clothAsset = mandatory_non_null_type_cast< const ClothAsset* >(sourceAsset);
 
-	// Read source model.
-	const Path filePath = FileSystem::getInstance().getAbsolutePath(Path(m_assetPath) + clothAsset->getFileName());
-	Ref< model::Model > model = model::ModelCache::getInstance().getMutable(pipelineBuilder->getPersistentCache(), filePath, L"");
+	// Read imported model.
+	Ref< model::Model > model = sourceInstance ? AnimationAssetImporter::readModel(sourceInstance) : nullptr;
 	if (!model)
 	{
-		log::error << L"Unable to build cloth; no such file \"" << clothAsset->getFileName().getPathName() << L"\"." << Endl;
+		log::error << L"Unable to build cloth; source model hasn't been imported (" << clothAsset->getFileName().getOriginal() << L")." << Endl;
 		return false;
 	}
 

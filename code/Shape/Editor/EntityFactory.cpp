@@ -9,7 +9,6 @@
 #include "Core/Misc/ObjectStore.h"
 #include "Core/Io/FileSystem.h"
 #include "Database/Database.h"
-#include "Editor/IEditor.h"
 #include "Physics/PhysicsManager.h"
 #include "Render/IRenderSystem.h"
 #include "Render/Shader.h"
@@ -38,15 +37,6 @@ const resource::Id< render::Shader > c_defaultShader(Guid(L"{F01DE7F1-64CE-4613-
 	}
 
 T_IMPLEMENT_RTTI_CLASS(L"traktor.shape.EntityFactory", EntityFactory, world::AbstractEntityFactory)
-
-EntityFactory::EntityFactory(
-	const std::wstring& assetPath,
-	editor::IEditor* editor
-)
-:	m_assetPath(assetPath)
-,	m_editor(editor)
-{
-}
 
 bool EntityFactory::initialize(const ObjectStore& objectStore)
 {
@@ -88,13 +78,7 @@ Ref< world::IEntityComponent > EntityFactory::createEntityComponent(const world:
 	else if (auto solidComponentData = dynamic_type_cast< const SolidComponentData* >(&entityComponentData))
 		return solidComponentData->createComponent(builder, m_resourceManager, m_renderSystem);
 	else if (auto splineLayerData = dynamic_type_cast< const SplineLayerComponentData* >(&entityComponentData))
-	{
-		return splineLayerData->createComponent(
-			m_database,
-			m_editor->getPersistentCache(),
-			m_assetPath
-		);
-	}
+		return splineLayerData->createComponent(m_database);
 	else if (auto splineComponentData = dynamic_type_cast< const SplineComponentData* >(&entityComponentData))
 	{
 		resource::Proxy< render::Shader > shader;

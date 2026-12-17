@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2023 Anders Pistol.
+ * Copyright (c) 2023-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -17,24 +17,22 @@ class Image;
 
 }
 
-namespace traktor::editor
+namespace traktor::model
 {
 
-class IEditor;
+class Model;
 
 }
 
 namespace traktor::physics
 {
 
-class MeshAsset;
-
 class MeshAssetRasterizer : public Object
 {
 	T_RTTI_CLASS;
 
 public:
-	bool generate(const editor::IEditor* editor, const MeshAsset* asset, drawing::Image* outImage) const;
+	bool generate(const model::Model* model, drawing::Image* outImage) const;
 };
 
 }

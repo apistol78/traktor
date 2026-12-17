@@ -12,7 +12,6 @@
 #include "Core/Math/TransformPath.h"
 #include "Core/Serialization/DeepHash.h"
 #include "Core/Settings/PropertyObject.h"
-#include "Core/Settings/PropertyString.h"
 #include "Editor/IPipelineCommon.h"
 #include "Editor/IPipelineSettings.h"
 #include "Mesh/Editor/MeshAsset.h"
@@ -35,7 +34,6 @@ T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.shape.SplineEntityReplicator", 0, Splin
 
 bool SplineEntityReplicator::create(const editor::IPipelineSettings* settings)
 {
-	m_assetPath = settings->getPropertyIncludeHash< std::wstring >(L"Pipeline.AssetPath");
 	return true;
 }
 
@@ -133,7 +131,7 @@ Ref< const model::Model > SplineEntityReplicator::createModel(
 			continue;
 
 		// Create an instance of the layer component.
-		Ref< SplineLayerComponent > layer = layerData->createComponent(pipelineCommon->getSourceDatabase(), pipelineCommon->getPersistentCache(), m_assetPath);
+		Ref< SplineLayerComponent > layer = layerData->createComponent(pipelineCommon->getSourceDatabase());
 		if (!layer)
 			continue;
 

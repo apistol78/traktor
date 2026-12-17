@@ -26,9 +26,10 @@
 #include "I18N/Format.h"
 #include "I18N/Text.h"
 #include "Mesh/Editor/MeshAsset.h"
+#include "Mesh/Editor/MeshAssetImporter.h"
 #include "Mesh/Editor/MeshAssetRasterizer.h"
 #include "Model/Model.h"
-#include "Model/ModelCache.h"
+#include "Model/ModelFormat.h"
 #include "Render/Editor/Shader/Algorithms/ShaderGraphOptimizer.h"
 #include "Render/Editor/Shader/ShaderGraph.h"
 #include "Render/Editor/Texture/TextureAsset.h"
@@ -269,7 +270,10 @@ bool MeshAssetEditor::create(ui::Widget* parent, db::Instance* instance, ISerial
 	m_materialTextureList->addColumn(new ui::GridColumn(i18n::Text(L"MESHASSET_EDITOR_TEXTURE_USAGE"), 300_ut));
 	m_materialTextureList->addEventHandler< ui::MouseDoubleClickEvent >(this, &MeshAssetEditor::eventMaterialTextureListDoubleClick);
 
-	updateModel();
+	m_model = MeshAssetImporter::readModel(m_instance);
+	if (!m_model)
+		m_model = getSourceModel();
+
 	updatePreview();
 	updateFile();
 	updateMaterialList();
@@ -348,11 +352,15 @@ ui::Size MeshAssetEditor::getPreferredSize() const
 		600);
 }
 
-void MeshAssetEditor::updateModel()
+const model::Model* MeshAssetEditor::getSourceModel()
 {
-	const Path assetPath = FileSystem::getInstance().getAbsolutePath(m_assetPath, m_asset->getFileName());
-	const std::wstring importFilter = m_asset->getImportFilter();
-	m_model = model::ModelCache::getInstance().get(m_editor->getPersistentCache(), assetPath, importFilter);
+	// Only read when necessary since it might be slow; imported model lacks embedded images not used by the asset.
+	if (!m_sourceModel)
+	{
+		const Path assetPath = FileSystem::getInstance().getAbsolutePath(m_assetPath, m_asset->getFileName());
+		m_sourceModel = model::ModelFormat::readAny(assetPath, m_asset->getImportFilter());
+	}
+	return m_sourceModel;
 }
 
 void MeshAssetEditor::updateFile()
@@ -394,7 +402,7 @@ void MeshAssetEditor::updatePreview()
 		m_imagePreview->pixel(256_ut));
 	meshThumb->clear(Color4f(0.6f, 0.6f, 0.6f, 1.0f));
 
-	if (MeshAssetRasterizer().generate(m_editor, m_asset, meshThumb))
+	if (MeshAssetRasterizer().generate(m_editor, m_asset, m_model, meshThumb))
 	{
 		drawing::ScaleFilter scaleFilter(
 			m_imagePreview->pixel(128_ut),
@@ -520,7 +528,6 @@ void MeshAssetEditor::updateMaterialList()
 				textureItem->add(ss.str().substr(3));
 
 				textureItem->setData(L"INSTANCE", materialTextureInstance);
-				textureItem->setData(L"EMBEDDED_IMAGE", (Object*)modelTextures[j].embedded);
 				m_materialTextureList->addRow(textureItem);
 			}
 		}
@@ -540,8 +547,12 @@ void MeshAssetEditor::createMaterialShader()
 	const std::wstring materialName = selectedItem->get(0)->getText();
 	std::wstring outputName = materialName;
 
+	const model::Model* sourceModel = getSourceModel();
+	if (!sourceModel)
+		return;
+
 	// Find model material to associate shader with.
-	const AlignedVector< model::Material >& materials = m_model->getMaterials();
+	const AlignedVector< model::Material >& materials = sourceModel->getMaterials();
 	const auto it = std::find_if(materials.begin(), materials.end(), [&](const model::Material& material) {
 		return material.getName() == materialName;
 	});
@@ -657,7 +668,7 @@ void MeshAssetEditor::createMaterialShader()
 	Ref< render::ShaderGraph > materialShader = world::MaterialShaderGenerator(
 		[&](const Guid& fragmentId) {
 		return m_editor->getSourceDatabase()->getObjectReadOnly< render::ShaderGraph >(fragmentId);
-	}).generateSurface(material, haveVertexColors(*m_model), m_asset->getDecalResponse());
+	}).generateSurface(material, haveVertexColors(*sourceModel), m_asset->getDecalResponse());
 	if (materialShader)
 	{
 		materialShader = render::ShaderGraphOptimizer(materialShader).removeUnusedBranches(true);
@@ -797,7 +808,29 @@ void MeshAssetEditor::extractMaterialTexture()
 	if (!selectedItem)
 		return;
 
-	const drawing::Image* embeddedImage = selectedItem->getData< const drawing::Image >(L"EMBEDDED_IMAGE");
+	const model::Model* sourceModel = getSourceModel();
+	if (!sourceModel)
+		return;
+
+	// Find embedded image by name of texture.
+	const std::wstring textureName = selectedItem->get(0)->getText();
+	Ref< const drawing::Image > embeddedImage;
+	for (const auto& material : sourceModel->getMaterials())
+	{
+		const model::Material::Map* maps[] = {
+			&material.getDiffuseMap(),
+			&material.getSpecularMap(),
+			&material.getRoughnessMap(),
+			&material.getMetalnessMap(),
+			&material.getTransparencyMap(),
+			&material.getEmissiveMap(),
+			&material.getReflectiveMap(),
+			&material.getNormalMap()
+		};
+		for (auto map : maps)
+			if (embeddedImage == nullptr && map->name == textureName)
+				embeddedImage = map->image;
+	}
 	if (!embeddedImage)
 		return;
 
@@ -843,7 +876,9 @@ void MeshAssetEditor::eventBrowseClick(ui::ButtonClickEvent* event)
 		m_editFileName->setText(path.getOriginal());
 		m_asset->setFileName(path);
 
-		updateModel();
+		m_sourceModel = nullptr;
+		m_model = getSourceModel();
+
 		updatePreview();
 		updateFile();
 		updateMaterialList();

@@ -22,9 +22,10 @@
 #include "I18N/Format.h"
 #include "I18N/Text.h"
 #include "Model/Model.h"
-#include "Model/ModelCache.h"
+#include "Model/ModelFormat.h"
 #include "Physics/Editor/Material.h"
 #include "Physics/Editor/MeshAsset.h"
+#include "Physics/Editor/MeshAssetImporter.h"
 #include "Ui/Application.h"
 #include "Ui/Button.h"
 #include "Ui/CheckBox.h"
@@ -146,7 +147,10 @@ bool MeshAssetEditor::create(ui::Widget* parent, db::Instance* instance, ISerial
 	m_materialList->addColumn(new ui::GridColumn(i18n::Text(L"PHYSICS_MESHASSET_EDITOR_MATERIAL_INSTANCE"), 350_ut));
 	m_materialList->addEventHandler< ui::MouseDoubleClickEvent >(this, &MeshAssetEditor::eventMaterialListDoubleClick);
 
-	updateModel();
+	m_model = MeshAssetImporter::readModel(m_instance);
+	if (!m_model)
+		updateModel();
+
 	updateFile();
 	updateMaterialList();
 
@@ -197,8 +201,7 @@ ui::Size MeshAssetEditor::getPreferredSize() const
 void MeshAssetEditor::updateModel()
 {
 	const Path assetPath = FileSystem::getInstance().getAbsolutePath(m_assetPath, m_asset->getFileName());
-	const std::wstring importFilter = L""; // m_asset->getImportFilter();
-	m_model = model::ModelCache::getInstance().getMutable(m_editor->getPersistentCache(), assetPath, importFilter);
+	m_model = model::ModelFormat::readAny(assetPath, m_asset->getImportFilter());
 }
 
 void MeshAssetEditor::updateFile()

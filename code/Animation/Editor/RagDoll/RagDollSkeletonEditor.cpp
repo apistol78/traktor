@@ -8,6 +8,7 @@
  */
 #include "Animation/Editor/RagDoll/RagDollSkeletonEditor.h"
 
+#include "Animation/Editor/AnimationAssetImporter.h"
 #include "Animation/Editor/RagDoll/RagDollBone.h"
 #include "Animation/Editor/RagDoll/RagDollPreviewControl.h"
 #include "Animation/Editor/RagDoll/RagDollSkeletonAsset.h"
@@ -15,19 +16,14 @@
 #include "Animation/Joint.h"
 #include "Animation/Skeleton.h"
 #include "Animation/SkeletonUtils.h"
-#include "Core/Io/FileSystem.h"
 #include "Core/Misc/ObjectStore.h"
 #include "Core/Misc/SafeDestroy.h"
-#include "Core/Settings/PropertyGroup.h"
-#include "Core/Settings/PropertyString.h"
 #include "Database/Database.h"
 #include "Database/Group.h"
 #include "Database/Instance.h"
 #include "Editor/IEditor.h"
 #include "I18N/Text.h"
 #include "Model/Model.h"
-#include "Model/ModelCache.h"
-#include "Model/Operations/Transform.h"
 #include "Render/IRenderSystem.h"
 #include "Ui/Command.h"
 #include "Ui/Container.h"
@@ -81,9 +77,6 @@ bool RagDollSkeletonEditor::create(ui::Widget* parent, db::Instance* instance, I
 	m_asset = dynamic_type_cast< RagDollSkeletonAsset* >(object);
 	if (!m_instance || !m_asset)
 		return false;
-
-	Ref< const PropertyGroup > settings = m_editor->getSettings();
-	m_assetPath = settings->getProperty< std::wstring >(L"Pipeline.AssetPath");
 
 	Ref< ui::Splitter > splitter = new ui::Splitter();
 	if (!splitter->create(parent, true, 300_ut))
@@ -200,17 +193,9 @@ void RagDollSkeletonEditor::browseSkeleton()
 	if (!instance)
 		return;
 
-	Ref< SkeletonAsset > skeletonAsset = instance->getObject< SkeletonAsset >();
-	if (!skeletonAsset)
-		return;
-
-	const Path fileName = FileSystem::getInstance().getAbsolutePath(m_assetPath, skeletonAsset->getFileName());
-	Ref< model::Model > model = model::ModelCache::getInstance().getMutable(m_editor->getPersistentCache(), fileName, L"");
+	Ref< model::Model > model = AnimationAssetImporter::readModel(instance);
 	if (!model)
 		return;
-
-	// Apply the asset scale so the overlay matches the built skeleton.
-	model->apply(model::Transform(scale(skeletonAsset->getScale())));
 
 	// Build a transient skeleton and evaluate object space joint transforms.
 	Ref< Skeleton > skeleton = new Skeleton();

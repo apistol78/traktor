@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022-2024 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -11,7 +11,9 @@
 #include "Drawing/PixelFormat.h"
 #include "Drawing/Filters/GaussianBlurFilter.h"
 #include "Drawing/Filters/ScaleFilter.h"
+#include "Model/Model.h"
 #include "Physics/Editor/MeshAsset.h"
+#include "Physics/Editor/MeshAssetImporter.h"
 #include "Physics/Editor/MeshAssetRasterizer.h"
 #include "Physics/Editor/MeshBrowsePreview.h"
 #include "Ui/Application.h"
@@ -29,8 +31,8 @@ TypeInfoSet MeshBrowsePreview::getPreviewTypes() const
 
 Ref< ui::IBitmap > MeshBrowsePreview::generate(editor::IEditor* editor, db::Instance* instance, int32_t size) const
 {
-	Ref< const MeshAsset > asset = instance->getObject< MeshAsset >();
-	if (!asset)
+	Ref< const model::Model > model = MeshAssetImporter::readModel(instance);
+	if (!model)
 		return nullptr;
 
 	// Rasterize at twice the requested size and scale down, so the result is
@@ -42,7 +44,7 @@ Ref< ui::IBitmap > MeshBrowsePreview::generate(editor::IEditor* editor, db::Inst
 	);
 	meshThumb->clear(Color4f(0.0f, 0.0f, 0.0f, 0.0f));
 
-	MeshAssetRasterizer().generate(editor, asset, meshThumb);
+	MeshAssetRasterizer().generate(model, meshThumb);
 
 	drawing::ScaleFilter scaleFilter(
 		size,

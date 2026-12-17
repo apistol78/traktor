@@ -7,38 +7,20 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 #include <numeric>
-#include "Core/Io/FileSystem.h"
 #include "Core/Math/TransformPath.h"
 #include "Core/Serialization/AttributeType.h"
 #include "Core/Serialization/ISerializer.h"
 #include "Core/Serialization/Member.h"
 #include "Database/Database.h"
+#include "Database/Instance.h"
 #include "Mesh/Editor/MeshAsset.h"
+#include "Mesh/Editor/MeshAssetImporter.h"
 #include "Model/Model.h"
-#include "Model/ModelCache.h"
-#include "Model/Operations/Triangulate.h"
 #include "Shape/Editor/Spline/ExtrudeShapeLayer.h"
 #include "Shape/Editor/Spline/ExtrudeShapeLayerData.h"
 
 namespace traktor::shape
 {
-	namespace
-	{
-		
-Ref< model::Model > readModel(const mesh::MeshAsset* meshAsset, IPersistentCache* persistentCache, const std::wstring& assetPath)
-{
-	// Read model specified by mesh asset.
-	const Path filePath = FileSystem::getInstance().getAbsolutePath(Path(assetPath) + meshAsset->getFileName());
-	Ref< model::Model > model = model::ModelCache::getInstance().getMutable(persistentCache, filePath, meshAsset->getImportFilter());
-	if (!model)
-		return nullptr;
-
-	// Only triangles; this method must only return triangle meshes.
-	model->apply(model::Triangulate());
-	return model;
-}
-		
-	}
 
 T_IMPLEMENT_RTTI_EDIT_CLASS(L"traktor.shape.ExtrudeShapeLayerData", 1, ExtrudeShapeLayerData, SplineLayerComponentData)
 
@@ -49,7 +31,7 @@ ExtrudeShapeLayerData::ExtrudeShapeLayerData()
 {
 }
 
-Ref< SplineLayerComponent > ExtrudeShapeLayerData::createComponent(db::Database* database, IPersistentCache* persistentCache, const std::wstring& assetPath) const
+Ref< SplineLayerComponent > ExtrudeShapeLayerData::createComponent(db::Database* database) const
 {
 	Ref< mesh::MeshAsset > meshStart;
 	Ref< mesh::MeshAsset > meshRepeat;
@@ -62,7 +44,7 @@ Ref< SplineLayerComponent > ExtrudeShapeLayerData::createComponent(db::Database*
 	meshRepeat = database->getObjectReadOnly< mesh::MeshAsset >(m_meshRepeat);
 	if (!meshRepeat)
 		return nullptr;
-	modelRepeat = readModel(meshRepeat, persistentCache, assetPath);
+	modelRepeat = mesh::MeshAssetImporter::readModel(database->getInstance(m_meshRepeat));
 	if (!modelRepeat)
 		return nullptr;
 
@@ -71,7 +53,7 @@ Ref< SplineLayerComponent > ExtrudeShapeLayerData::createComponent(db::Database*
 		meshStart = database->getObjectReadOnly< mesh::MeshAsset >(m_meshStart);
 		if (!meshStart)
 			return nullptr;
-		modelStart = readModel(meshStart, persistentCache, assetPath);
+		modelStart = mesh::MeshAssetImporter::readModel(database->getInstance(m_meshStart));
 		if (!modelStart)
 			return nullptr;
 	}
@@ -80,7 +62,7 @@ Ref< SplineLayerComponent > ExtrudeShapeLayerData::createComponent(db::Database*
 		meshEnd = database->getObjectReadOnly< mesh::MeshAsset >(m_meshEnd);
 		if (!meshEnd)
 			return nullptr;
-		modelEnd = readModel(meshEnd, persistentCache, assetPath);
+		modelEnd = mesh::MeshAssetImporter::readModel(database->getInstance(m_meshEnd));
 		if (!modelEnd)
 			return nullptr;
 	}

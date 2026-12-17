@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022-2025 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -14,7 +14,9 @@
 #include "Drawing/Image.h"
 #include "Drawing/PixelFormat.h"
 #include "Mesh/Editor/MeshAsset.h"
+#include "Mesh/Editor/MeshAssetImporter.h"
 #include "Mesh/Editor/MeshAssetRasterizer.h"
+#include "Model/Model.h"
 #include "Ui/Application.h"
 #include "Ui/Bitmap.h"
 
@@ -34,6 +36,10 @@ Ref< ui::IBitmap > MeshBrowsePreview::generate(editor::IEditor* editor, db::Inst
 	if (!asset)
 		return nullptr;
 
+	Ref< const model::Model > model = MeshAssetImporter::readModel(instance);
+	if (!model)
+		return nullptr;
+
 	// Rasterize at twice the requested size and scale down, so the result is
 	// supersampled rather than upscaled.
 	Ref< drawing::Image > meshThumb = new drawing::Image(
@@ -42,7 +48,7 @@ Ref< ui::IBitmap > MeshBrowsePreview::generate(editor::IEditor* editor, db::Inst
 		size * 2);
 	meshThumb->clear(Color4f(0.0f, 0.0f, 0.0f, 0.0f));
 
-	MeshAssetRasterizer().generate(editor, asset, meshThumb);
+	MeshAssetRasterizer().generate(editor, asset, model, meshThumb);
 
 	drawing::ScaleFilter scaleFilter(
 		size,

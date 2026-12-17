@@ -25,6 +25,7 @@
 #include "Database/Group.h"
 #include "Database/Instance.h"
 #include "Database/Traverse.h"
+#include "Editor/IAssetImporter.h"
 #include "Editor/IEditor.h"
 #include "I18N/Text.h"
 #include "Mesh/Editor/MeshAsset.h"
@@ -433,6 +434,8 @@ void GameEntityWizardDialog::eventDialogClick(ui::ButtonClickEvent* event)
 			}
 		}
 
+		const std::wstring assetPath = m_editor->getSettings()->getProperty< std::wstring >(L"Pipeline.AssetPath", L"");
+
 		Ref< world::EntityData > entityData = new world::EntityData();
 		entityData->setId(Guid::create());
 		entityData->setName(name);
@@ -456,6 +459,13 @@ void GameEntityWizardDialog::eventDialogClick(ui::ButtonClickEvent* event)
 			}
 
 			skeletonAssetInstance->setObject(skeletonAsset);
+
+			if (!editor::IAssetImporter::importAny(assetPath, skeletonAssetInstance, skeletonAsset))
+			{
+				log::error << L"Game entity wizard failed; unable to import skeleton." << Endl;
+				skeletonAssetInstance->revert();
+				return;
+			}
 
 			if (!skeletonAssetInstance->commit())
 			{
@@ -483,6 +493,13 @@ void GameEntityWizardDialog::eventDialogClick(ui::ButtonClickEvent* event)
 			}
 
 			animationAssetInstance->setObject(animationAsset);
+
+			if (!editor::IAssetImporter::importAny(assetPath, animationAssetInstance, animationAsset))
+			{
+				log::error << L"Game entity wizard failed; unable to import animation." << Endl;
+				animationAssetInstance->revert();
+				return;
+			}
 
 			if (!animationAssetInstance->commit())
 			{
@@ -517,6 +534,13 @@ void GameEntityWizardDialog::eventDialogClick(ui::ButtonClickEvent* event)
 			}
 
 			meshAssetInstance->setObject(meshAsset);
+
+			if (!editor::IAssetImporter::importAny(assetPath, meshAssetInstance, meshAsset))
+			{
+				log::error << L"Game entity wizard failed; unable to import visual mesh." << Endl;
+				meshAssetInstance->revert();
+				return;
+			}
 
 			if (!meshAssetInstance->commit())
 			{
@@ -570,6 +594,13 @@ void GameEntityWizardDialog::eventDialogClick(ui::ButtonClickEvent* event)
 			}
 
 			meshAssetInstance->setObject(meshAsset);
+
+			if (!editor::IAssetImporter::importAny(assetPath, meshAssetInstance, meshAsset))
+			{
+				log::error << L"Game entity wizard failed; unable to import collision mesh." << Endl;
+				meshAssetInstance->revert();
+				return;
+			}
 
 			if (!meshAssetInstance->commit())
 			{

@@ -9,6 +9,7 @@
 #include <functional>
 #include "Core/Io/FileSystem.h"
 #include "Core/Math/Const.h"
+#include "Core/Serialization/DeepClone.h"
 #include "Core/Settings/PropertyGroup.h"
 #include "Core/Settings/PropertyString.h"
 #include "Database/Database.h"
@@ -16,7 +17,6 @@
 #include "Drawing/Filters/GammaFilter.h"
 #include "Editor/IEditor.h"
 #include "Model/Model.h"
-#include "Model/ModelCache.h"
 #include "Model/ModelRasterizer.h"
 #include "Model/Operations/Triangulate.h"
 #include "Mesh/Editor/MeshAsset.h"
@@ -37,23 +37,11 @@ int32_t wrap(int32_t v, int32_t l)
 	return (c < 0) ? c + l : c;
 }
 
-/*! Load the asset's source model from the model cache (no triangulation or
- * material binding). Cheap path for callers that only need geometry, e.g. the
- * bounding box. Returns null if the model file cannot be read. */
-Ref< model::Model > loadModel(const editor::IEditor* editor, const MeshAsset* asset)
+/*! Clone model and bind its material maps (shader-graph previews and texture
+ * images) ready for rasterization. Shared by both generate() overloads. */
+Ref< model::Model > prepareModel(const editor::IEditor* editor, const MeshAsset* asset, const model::Model* sourceModel)
 {
-	const std::wstring assetPath = editor->getSettings()->getProperty< std::wstring >(L"Pipeline.AssetPath", L"");
-
-	const Path fileName = FileSystem::getInstance().getAbsolutePath(assetPath, asset->getFileName());
-	return model::ModelCache::getInstance().getMutable(editor->getPersistentCache(), fileName, asset->getImportFilter());
-}
-
-/*! Load the asset's model and bind its material maps (shader-graph previews and
- * texture images) ready for rasterization. Shared by both generate() overloads.
- * Returns null if the model file cannot be read. */
-Ref< model::Model > prepareModel(const editor::IEditor* editor, const MeshAsset* asset)
-{
-	Ref< model::Model > model = loadModel(editor, asset);
+	Ref< model::Model > model = DeepClone(sourceModel).create< model::Model >();
 	if (!model)
 		return nullptr;
 
@@ -160,39 +148,29 @@ Matrix44 calculateModelView(const Aabb3& boundingBox, const Matrix44& rotation)
 
 T_IMPLEMENT_RTTI_CLASS(L"traktor.mesh.MeshAssetRasterizer", MeshAssetRasterizer, Object)
 
-bool MeshAssetRasterizer::generate(const editor::IEditor* editor, const MeshAsset* asset, drawing::Image* outImage) const
+bool MeshAssetRasterizer::generate(const editor::IEditor* editor, const MeshAsset* asset, const model::Model* model, drawing::Image* outImage) const
 {
-	Ref< model::Model > model = prepareModel(editor, asset);
-	if (!model)
+	Ref< model::Model > preparedModel = prepareModel(editor, asset, model);
+	if (!preparedModel)
 		return false;
 
 	// Rasterize model.
-	const Matrix44 modelView = calculateModelView(model->getBoundingBox(), rotateY(asset->getPreviewAngle()));
-	return model::ModelRasterizer().generate(model, modelView, outImage);
+	const Matrix44 modelView = calculateModelView(preparedModel->getBoundingBox(), rotateY(asset->getPreviewAngle()));
+	return model::ModelRasterizer().generate(preparedModel, modelView, outImage);
 }
 
-bool MeshAssetRasterizer::generate(const editor::IEditor* editor, const MeshAsset* asset, float yaw, float pitch, drawing::Image* outImage) const
+bool MeshAssetRasterizer::generate(const editor::IEditor* editor, const MeshAsset* asset, const model::Model* model, float yaw, float pitch, drawing::Image* outImage) const
 {
-	Ref< model::Model > model = prepareModel(editor, asset);
-	if (!model)
+	Ref< model::Model > preparedModel = prepareModel(editor, asset, model);
+	if (!preparedModel)
 		return false;
 
 	// Negate pitch so a positive pitch tilts the camera to look DOWN onto the
 	// model's top (+Y). With +pitch the model tips toward the viewer's underside,
 	// and single-sided geometry (e.g. floor tiles with up-facing triangles only)
 	// is backface-culled, leaving the view nearly empty.
-	const Matrix44 modelView = calculateModelView(model->getBoundingBox(), rotateX(-pitch) * rotateY(yaw));
-	return model::ModelRasterizer().generate(model, modelView, outImage);
-}
-
-bool MeshAssetRasterizer::getBoundingBox(const editor::IEditor* editor, const MeshAsset* asset, Aabb3& outBoundingBox) const
-{
-	Ref< model::Model > model = loadModel(editor, asset);
-	if (!model)
-		return false;
-
-	outBoundingBox = model->getBoundingBox();
-	return !outBoundingBox.empty();
+	const Matrix44 modelView = calculateModelView(preparedModel->getBoundingBox(), rotateX(-pitch) * rotateY(yaw));
+	return model::ModelRasterizer().generate(preparedModel, modelView, outImage);
 }
 
 }

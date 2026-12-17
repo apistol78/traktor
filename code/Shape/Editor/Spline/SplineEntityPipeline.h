@@ -51,7 +51,6 @@ public:
 	) const override final;
 
 private:
-	std::wstring m_assetPath;
 	std::wstring m_platform;
 	bool m_targetEditor = false;
 	Ref< SplineEntityReplicator > m_replicator;

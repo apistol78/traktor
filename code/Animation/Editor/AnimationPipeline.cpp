@@ -10,27 +10,23 @@
 
 #include "Animation/Animation.h"
 #include "Animation/Editor/AnimationAsset.h"
+#include "Animation/Editor/AnimationAssetImporter.h"
 #include "Animation/Editor/RigNameTranslation.h"
-#include "Animation/Editor/SkeletonAsset.h"
 #include "Animation/Joint.h"
 #include "Animation/Skeleton.h"
 #include "Animation/SkeletonUtils.h"
-#include "Core/Io/FileSystem.h"
 #include "Core/Log/Log.h"
 #include "Core/Math/Const.h"
 #include "Core/Math/Format.h"
 #include "Core/Misc/String.h"
 #include "Core/Serialization/DeepHash.h"
 #include "Core/Settings/PropertyBoolean.h"
-#include "Core/Settings/PropertyString.h"
+#include "Database/Database.h"
 #include "Database/Instance.h"
 #include "Editor/IPipelineBuilder.h"
 #include "Editor/IPipelineDepends.h"
-#include "Editor/IPipelineSettings.h"
 #include "Model/Joint.h"
 #include "Model/Model.h"
-#include "Model/ModelCache.h"
-#include "Model/Operations/Transform.h"
 #include "Model/Pose.h"
 
 #include <algorithm>
@@ -132,11 +128,10 @@ bool alignRestDirections(const model::Model* modelSkeleton, uint32_t jointSkelet
 
 	}
 
-T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.animation.AnimationPipeline", 29, AnimationPipeline, editor::IPipeline)
+T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.animation.AnimationPipeline", 30, AnimationPipeline, editor::IPipeline)
 
 bool AnimationPipeline::create(const editor::IPipelineSettings* settings, db::Database* database)
 {
-	m_assetPath = settings->getPropertyExcludeHash< std::wstring >(L"Pipeline.AssetPath", L"");
 	return true;
 }
 
@@ -168,9 +163,6 @@ bool AnimationPipeline::buildDependencies(
 {
 	Ref< const AnimationAsset > animationAsset = checked_type_cast< const AnimationAsset* >(sourceAsset);
 
-	// Animation source data.
-	pipelineDepends->addDependency(m_assetPath, animationAsset->getFileName().getPathName());
-
 	// Retarget skeleton.
 	if (animationAsset->getTargetSkeleton().isNotNull())
 		pipelineDepends->addDependency(animationAsset->getTargetSkeleton(), editor::PdfUse);
@@ -195,12 +187,11 @@ bool AnimationPipeline::buildOutput(
 {
 	Ref< const AnimationAsset > animationAsset = checked_type_cast< const AnimationAsset* >(sourceAsset);
 
-	// Read source model.
-	const Path filePath = FileSystem::getInstance().getAbsolutePath(Path(m_assetPath) + animationAsset->getFileName());
-	Ref< model::Model > modelAnimation = model::ModelCache::getInstance().getMutable(pipelineBuilder->getPersistentCache(), filePath, L"");
+	// Read imported model; contain only the take which should be used.
+	Ref< model::Model > modelAnimation = sourceInstance ? AnimationAssetImporter::readModel(sourceInstance) : nullptr;
 	if (!modelAnimation)
 	{
-		log::error << L"Unable to build animation; no such file \"" << animationAsset->getFileName().getPathName() << L"\"." << Endl;
+		log::error << L"Unable to build animation; source model hasn't been imported (" << animationAsset->getFileName().getOriginal() << L")." << Endl;
 		return false;
 	}
 
@@ -228,26 +219,20 @@ bool AnimationPipeline::buildOutput(
 	Ref< model::Model > modelSkeleton = modelAnimation;
 	if (animationAsset->getTargetSkeleton().isNotNull())
 	{
-		Ref< const SkeletonAsset > skeletonAsset = pipelineBuilder->getObjectReadOnly< SkeletonAsset >(animationAsset->getTargetSkeleton());
-		if (!skeletonAsset)
+		Ref< const db::Instance > skeletonInstance = pipelineBuilder->getSourceDatabase()->getInstance(animationAsset->getTargetSkeleton());
+		if (!skeletonInstance)
 		{
 			log::error << L"Unable to build animation; no such skeleton asset." << Endl;
 			return false;
 		}
 
-		const Path filePath = FileSystem::getInstance().getAbsolutePath(Path(m_assetPath) + skeletonAsset->getFileName());
-		modelSkeleton = model::ModelCache::getInstance().getMutable(pipelineBuilder->getPersistentCache(), filePath, L"");
+		modelSkeleton = AnimationAssetImporter::readModel(skeletonInstance);
 		if (!modelSkeleton)
 		{
-			log::error << L"Unable to build animation; no such file \"" << skeletonAsset->getFileName().getPathName() << L"\"." << Endl;
+			log::error << L"Unable to build animation; skeleton \"" << skeletonInstance->getPath() << L"\" hasn't been imported." << Endl;
 			return false;
 		}
 	}
-
-	// Scale and/or translate animation data.
-	modelAnimation->apply(model::Transform(
-		translate(animationAsset->getTranslate()) *
-		scale(animationAsset->getScale())));
 
 	// Match joint rest orientations between the animation's rig and the skeleton.
 	// Orientations are matched in global space; the animation's rig might not have
@@ -303,25 +288,7 @@ bool AnimationPipeline::buildOutput(
 		restCorrections[i] = QanimRest.inverse() * restAligns[i] * QskeletonRest;
 	}
 
-	// Find animation take.
-	log::info << L"Available animations are:" << Endl;
-	for (const auto anim : modelAnimation->getAnimations())
-		log::info << L"\t\"" << anim->getName() << L"\", " << anim->getKeyFrameCount() << L" frame(s)" << Endl;
-
-	const std::wstring take = animationAsset->getTake();
-
-	Ref< const model::Animation > ma;
-	if (!take.empty())
-		ma = modelAnimation->findAnimation(take);
-	else if (modelAnimation->getAnimationCount() > 0)
-		ma = modelAnimation->getAnimation(0);
-
-	if (!ma)
-	{
-		log::error << L"Unable to build animation; no such animation \"" << take << L"\" in file \"" << animationAsset->getFileName().getPathName() << L"\"." << Endl;
-		return false;
-	}
-
+	Ref< const model::Animation > ma = modelAnimation->getAnimation(0);
 	Ref< Animation > anim = new Animation();
 
 	// Optionally cut the take short; key frames later than the maximum duration are

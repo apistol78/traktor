@@ -51,7 +51,6 @@
 #include "Mesh/MeshComponentData.h"
 #include "Mesh/MeshParameterComponentData.h"
 #include "Model/Model.h"
-#include "Model/ModelCache.h"
 #include "Model/ModelFormat.h"
 #include "Model/Operations/CalculateNormals.h"
 #include "Model/Operations/CleanDegenerate.h"

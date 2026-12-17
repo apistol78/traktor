@@ -48,7 +48,7 @@ class T_DLLCLASS CloneShapeLayerData : public SplineLayerComponentData
 public:
 	CloneShapeLayerData();
 
-	virtual Ref< SplineLayerComponent > createComponent(db::Database* database, IPersistentCache* persistentCache, const std::wstring& assetPath) const override final;
+	virtual Ref< SplineLayerComponent > createComponent(db::Database* database) const override final;
 
 	virtual void serialize(ISerializer& s) override final;
 

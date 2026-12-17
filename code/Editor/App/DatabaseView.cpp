@@ -36,6 +36,7 @@
 #include "Editor/App/InstanceClipboardData.h"
 #include "Editor/App/NewInstanceDialog.h"
 #include "Editor/Asset.h"
+#include "Editor/IAssetImporter.h"
 #include "Editor/IBrowsePreview.h"
 #include "Editor/IEditor.h"
 #include "Editor/IEditorPage.h"
@@ -1121,6 +1122,14 @@ bool DatabaseView::handleCommand(const ui::Command& command)
 				}
 
 				instanceCopy->setObject(pasteInstance.object);
+
+				// Clipboard only contain objects, thus need to import data of assets.
+				if (auto asset = dynamic_type_cast< Asset* >(pasteInstance.object))
+				{
+					const std::wstring assetPath = m_editor->getSettings()->getProperty< std::wstring >(L"Pipeline.AssetPath", L"");
+					if (!IAssetImporter::importAny(assetPath, instanceCopy, asset))
+						log::error << L"Unable to import \"" << asset->getFileName().getPathName() << L"\"." << Endl;
+				}
 
 				if (!instanceCopy->commit())
 				{

@@ -9,9 +9,16 @@
 #include "MCP/Editor/McpToolSupport.h"
 
 #include "Core/Guid.h"
+#include "Core/Io/Path.h"
+#include "Core/Serialization/ISerializable.h"
+#include "Core/Settings/PropertyGroup.h"
+#include "Core/Settings/PropertyString.h"
 #include "Core/Thread/Signal.h"
 #include "Database/Database.h"
 #include "Database/Instance.h"
+#include "Editor/Asset.h"
+#include "Editor/IAssetImporter.h"
+#include "Editor/IEditor.h"
 #include "MCP/Editor/Json.h"
 #include "Ui/Application.h"
 
@@ -75,6 +82,16 @@ Ref< db::Instance > resolveInstance(db::Database* database, const Json* argument
 
 	outError = L"Missing \"guid\" or \"path\".";
 	return nullptr;
+}
+
+bool importAsset(editor::IEditor* editor, db::Instance* instance, ISerializable* object)
+{
+	editor::Asset* asset = dynamic_type_cast< editor::Asset* >(object);
+	if (!asset)
+		return true;
+
+	const std::wstring assetPath = editor->getSettings()->getProperty< std::wstring >(L"Pipeline.AssetPath", L"");
+	return editor::IAssetImporter::importAny(assetPath, instance, asset);
 }
 
 Ref< Json > coerceStructuredArguments(const Json* arguments)

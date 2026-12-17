@@ -136,7 +136,7 @@ Ref< Json > boundingBoxToJson(const Aabb3& bbox)
 	result->set(L"max", vec3ToJson((float)mx.x(), (float)mx.y(), (float)mx.z()));
 	result->set(L"center", vec3ToJson((float)center.x(), (float)center.y(), (float)center.z()));
 	result->set(L"pivot", pivot);
-	result->setString(L"space", L"model units (source mesh space, before asset scale/offset)");
+	result->setString(L"space", L"model units (after asset scale, offset and centering)");
 	return result;
 }
 
