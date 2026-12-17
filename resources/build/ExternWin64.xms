@@ -6398,7 +6398,7 @@
 					<libraryPaths/>
 					<libraries/>
 					<warningLevel>WlCompilerDefault</warningLevel>
-					<additionalCompilerOptions>/std:c17 /experimental:c11atomics</additionalCompilerOptions>
+					<additionalCompilerOptions>/std:clatest /experimental:c11atomics</additionalCompilerOptions>
 					<additionalLinkerOptions/>
 					<debugExecutable/>
 					<debugArguments/>
@@ -6425,7 +6425,7 @@
 					<libraryPaths/>
 					<libraries/>
 					<warningLevel>WlCompilerDefault</warningLevel>
-					<additionalCompilerOptions>/std:c17 /experimental:c11atomics</additionalCompilerOptions>
+					<additionalCompilerOptions>/std:clatest /experimental:c11atomics</additionalCompilerOptions>
 					<additionalLinkerOptions/>
 					<debugExecutable/>
 					<debugArguments/>
@@ -6452,7 +6452,7 @@
 					<libraryPaths/>
 					<libraries/>
 					<warningLevel>WlCompilerDefault</warningLevel>
-					<additionalCompilerOptions>/std:c17 /experimental:c11atomics</additionalCompilerOptions>
+					<additionalCompilerOptions>/std:clatest /experimental:c11atomics</additionalCompilerOptions>
 					<additionalLinkerOptions/>
 					<debugExecutable/>
 					<debugArguments/>
@@ -6488,7 +6488,7 @@
 					<libraryPaths/>
 					<libraries/>
 					<warningLevel>WlCompilerDefault</warningLevel>
-					<additionalCompilerOptions>/std:c17 /experimental:c11atomics</additionalCompilerOptions>
+					<additionalCompilerOptions>/std:clatest /experimental:c11atomics</additionalCompilerOptions>
 					<additionalLinkerOptions/>
 					<debugExecutable/>
 					<debugArguments/>

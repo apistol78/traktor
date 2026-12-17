@@ -246,12 +246,18 @@ PACKAGES =
 		type = "GIT",
 		url = "https://github.com/syoyo/tinyexr.git",
 		patch = function()
-			-- MSVC has neither statement expressions nor scoped names in __has_c_attribute.
+			-- MSVC lacks statement expressions, __attribute__, __asm__ labels and scoped __has_c_attribute names.
 			run:execute(GIT .. " checkout -- src/safec.h")
 			generate_configuration(
 				"src/safec.h",
 				"src/safec.h",
 				{
+					["^#define __SAFEC_H%s*$"] =
+						"%0\n" ..
+						"#if defined(_MSC_VER) && !defined(__clang__)\n" ..
+						"#define __attribute__(x)\n" ..
+						"#define __asm__(x)\n" ..
+						"#endif",
 					["^#if defined%(__has_c_attribute%)"] =
 						"#if !(defined(_MSC_VER) && !defined(__clang__)) && defined(__has_c_attribute)",
 					["^#define _Take%(lv%) %({.*"] =
