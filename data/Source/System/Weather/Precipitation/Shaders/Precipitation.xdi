@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<object type="traktor.mesh.MeshAsset" version="23">
-	<fileName>$(TRAKTOR_HOME)/data/Assets/System/Weather/Precipitation.tmd</fileName>
+<object type="traktor.mesh.MeshAsset" version="29,traktor.editor.Asset:1">
+	<fileName>/home/apistol/private/traktor/data/Assets/System/Weather/Precipitation.fbx</fileName>
+	<sourceHash>3638841790</sourceHash>
 	<importFilter/>
 	<meshType>MtStatic</meshType>
 	<materialShaders>
@@ -15,14 +16,15 @@
 			<second>{F0EA9A0D-A635-7B42-8BB9-7B5F6BC3ED08}</second>
 		</item>
 	</materialTextures>
-	<scaleFactor>1</scaleFactor>
+	<scaleFactor>1, 1, 1, 1</scaleFactor>
 	<offset>0, 0, 0, 0</offset>
 	<renormalize>false</renormalize>
-	<center>false</center>
+	<center>None</center>
 	<grounded>false</grounded>
-	<decalResponse>true</decalResponse>
-	<lodSteps>8</lodSteps>
-	<lodMaxDistance>100</lodMaxDistance>
-	<lodCullDistance>200</lodCullDistance>
-	<previewAngle>0</previewAngle>
+	<decalResponse>false</decalResponse>
+	<enableRaytracing>false</enableRaytracing>
+	<enableDeform>false</enableDeform>
+	<reduce>1</reduce>
+	<raytracingReduce>1</raytracingReduce>
+	<previewAngle>0.062832</previewAngle>
 </object>
