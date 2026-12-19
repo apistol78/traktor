@@ -86,7 +86,7 @@ Ref< File > NativeVolume::get(const Path& path)
 
 	return new File(
 		path,
-		fa.nFileSizeLow,
+		(uint64_t(fa.nFileSizeHigh) << 32) | fa.nFileSizeLow,
 		flags,
 		createDateTime(fa.ftCreationTime),
 		createDateTime(fa.ftLastAccessTime),
@@ -124,7 +124,7 @@ RefArray< File > NativeVolume::find(const Path& mask)
 
 			files.push_back(new File(
 				Path(path + tstows(ffd.cFileName)),
-				ffd.nFileSizeLow,
+				(uint64_t(ffd.nFileSizeHigh) << 32) | ffd.nFileSizeLow,
 				flags,
 				createDateTime(ffd.ftCreationTime),
 				createDateTime(ffd.ftLastAccessTime),
@@ -258,7 +258,8 @@ Ref< IStream > NativeVolume::open(const Path& fileName, uint32_t mode)
 	// Try to map file if open for reading.
 	if ((mode & (File::FmRead | File::FmMapped)) == (File::FmRead | File::FmMapped))
 	{
-		const int64_t fileSize = GetFileSize(hFile, NULL);
+		LARGE_INTEGER fileSize = {};
+		GetFileSizeEx(hFile, &fileSize);
 		const HANDLE hFileMapping = CreateFileMapping(
 			hFile,
 			NULL,
@@ -271,7 +272,7 @@ Ref< IStream > NativeVolume::open(const Path& fileName, uint32_t mode)
 		{
 			void* ptr = MapViewOfFile(hFileMapping, FILE_MAP_READ, 0, 0, 0);
 			if (ptr)
-				return new NativeMappedStream(hFile, hFileMapping, ptr, fileSize);
+				return new NativeMappedStream(hFile, hFileMapping, ptr, fileSize.QuadPart);
 			CloseHandle(hFileMapping);
 		}
 	}
@@ -301,7 +302,9 @@ Ref< IMappedFile > NativeVolume::map(const Path& fileName)
 		return nullptr;
 	}
 
-	const int64_t fileSize = GetFileSize(hFile, NULL);
+	LARGE_INTEGER fileSize = {};
+	GetFileSizeEx(hFile, &fileSize);
+
 	const HANDLE hFileMapping = CreateFileMapping(
 		hFile,
 		NULL,
@@ -324,7 +327,7 @@ Ref< IMappedFile > NativeVolume::map(const Path& fileName)
 		return nullptr;
 	}
 
-	return new NativeMappedFile(hFile, hFileMapping, ptr, fileSize);
+	return new NativeMappedFile(hFile, hFileMapping, ptr, fileSize.QuadPart);
 }
 
 bool NativeVolume::exist(const Path& fileName)

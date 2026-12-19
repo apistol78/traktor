@@ -70,13 +70,24 @@ bool NativeStream::canSeek() const
 
 int64_t NativeStream::tell() const
 {
-	return m_hFile != 0 ? (int64_t)SetFilePointer(m_hFile, 0, NULL, FILE_CURRENT) : 0;
+	if (m_hFile == 0)
+		return 0;
+
+	LARGE_INTEGER position = {};
+	if (!SetFilePointerEx(m_hFile, LARGE_INTEGER{}, &position, FILE_CURRENT))
+		return -1;
+
+	return position.QuadPart;
 }
 
 int64_t NativeStream::available() const
 {
 	if ((m_mode & File::FmRead) == File::FmRead && m_fileSize == 0)
-		m_fileSize = GetFileSize(m_hFile, NULL);
+	{
+		LARGE_INTEGER fileSize = {};
+		GetFileSizeEx(m_hFile, &fileSize);
+		m_fileSize = (size_t)fileSize.QuadPart;
+	}
 
 	return m_hFile != 0 ? ((int64_t)m_fileSize - tell()) : 0;
 }
