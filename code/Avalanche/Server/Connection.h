@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -38,13 +38,14 @@ namespace traktor::avalanche
 {
 
 class Dictionary;
+class Server;
 
 class T_DLLCLASS Connection : public Object
 {
 	T_RTTI_CLASS;
 
 public:
-	explicit Connection(Dictionary* dictionary);
+	explicit Connection(Server* server, Dictionary* dictionary);
 
 	virtual ~Connection();
 
@@ -53,6 +54,7 @@ public:
 	bool update();
 
 private:
+	Server* m_server = nullptr;
 	Dictionary* m_dictionary = nullptr;
 	Ref< net::TcpSocket > m_clientSocket;
 	Ref< net::SocketStream > m_clientStream;

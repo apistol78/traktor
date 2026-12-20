@@ -39,7 +39,8 @@ class IApplication;
  *
  * Client events carry the values of all inputs; the document is rebuilt and
  * changed subtrees are sent back as JSON keyed by element id. The application's
- * location is sent along so browser back and forward can navigate to it.
+ * location is sent along so browser back and forward can navigate to it. Pages of
+ * the same session show the same view; a page which missed changes gets everything.
  */
 class T_DLLCLASS HttpRequestListener : public net::HttpServer::IRequestListener
 {
@@ -65,6 +66,7 @@ private:
 	struct Session
 	{
 		Ref< IApplication > app;
+		std::wstring revision;	//!< Identifies what is currently shown by client.
 		double lastAccess;
 	};
 
@@ -73,13 +75,13 @@ private:
 	Timer m_timer;
 	bool m_verbose;
 
-	/*! Application of an existing session, null if session is unknown. */
-	IApplication* findSession(const std::wstring& session);
+	/*! Find existing session, null if session is unknown. */
+	Session* findSession(const std::wstring& session);
 
 	/*! Create application in a new session; null when session limit is reached. */
-	IApplication* createSession(std::wstring& outSession);
+	Session* createSession(std::wstring& outSession);
 
-	Ref< html::Document > buildDocument(const IApplication* app) const;
+	Ref< html::Document > buildDocument(const Session* session) const;
 };
 
 }

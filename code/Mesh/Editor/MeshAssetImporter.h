@@ -54,9 +54,10 @@ public:
 	/*! Read imported raster model.
 	 *
 	 * \param instance Mesh asset instance.
+	 * \param includeImages Read embedded images of materials.
 	 * \return Prepared model, null if asset hasn't been imported.
 	 */
-	static Ref< model::Model > readModel(const db::Instance* instance);
+	static Ref< model::Model > readModel(const db::Instance* instance, bool includeImages = true);
 
 	/*! Read imported ray tracing model.
 	 *

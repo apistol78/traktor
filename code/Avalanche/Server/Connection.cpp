@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -9,7 +9,9 @@
 #include "Avalanche/Dictionary.h"
 #include "Avalanche/IBlob.h"
 #include "Avalanche/Protocol.h"
+#include "Avalanche/ServerStatus.h"
 #include "Avalanche/Server/Connection.h"
+#include "Avalanche/Server/Server.h"
 #include "Core/Io/StreamCopy.h"
 #include "Core/Log/Log.h"
 #include "Core/Thread/ThreadPool.h"
@@ -22,8 +24,9 @@ namespace traktor::avalanche
 
 T_IMPLEMENT_RTTI_CLASS(L"traktor.avalanche.Connection", Connection, Object)
 
-Connection::Connection(Dictionary* dictionary)
-:	m_dictionary(dictionary)
+Connection::Connection(Server* server, Dictionary* dictionary)
+:	m_server(server)
+,	m_dictionary(dictionary)
 ,	m_finished(false)
 {
 }
@@ -130,6 +133,8 @@ bool Connection::process()
 				return false;
 			}
 
+			m_server->countGet();
+
 			Ref< const IBlob > blob = m_dictionary->get(key, false);
 			if (blob)
 			{
@@ -153,6 +158,7 @@ bool Connection::process()
 				}
 				else
 				{
+					m_server->countGetMiss();
 					log::error <<  L"[GET " << key.format() << L"] Unable to acquire read stream from blob." << Endl;
 					if (m_clientStream->write(&c_replyFailure, sizeof(uint8_t)) != sizeof(uint8_t))
 						return false;
@@ -160,6 +166,7 @@ bool Connection::process()
 			}
 			else
 			{
+				m_server->countGetMiss();
 				log::info << L"[GET " << key.format() << L"] No such blob." << Endl;
 				if (m_clientStream->write(&c_replyFailure, sizeof(uint8_t)) != sizeof(uint8_t))
 					return false;
@@ -178,6 +185,7 @@ bool Connection::process()
 
 			if (m_dictionary->get(key, true) != nullptr)
 			{
+				m_server->countPutRefused();
 				log::error << L"[PUT " << key.format() << L"] Cannot replace existing blob." << Endl;
 				if (m_clientStream->write(&c_replyFailure, sizeof(uint8_t)) != sizeof(uint8_t))
 					return false;
@@ -219,6 +227,7 @@ bool Connection::process()
 					{
 						if (m_dictionary->put(key, blob, false))
 						{
+							m_server->countPut();
 							log::info << L"[PUT " << key.format() << L"] Committed " << blob->size() << L" byte(s)." << Endl;
 							if (m_clientStream->write(&c_replyOk, sizeof(uint8_t)) != sizeof(uint8_t))
 								return false;
@@ -359,6 +368,15 @@ bool Connection::process()
 
 			log::info << L"[EVICT] Removed " << nremoved << L" blobs." << Endl;
 			if (m_clientStream->write(&c_replyOk, sizeof(uint8_t)) != sizeof(uint8_t))
+				return false;
+		}
+		break;
+
+	case c_commandStatus:
+		{
+			ServerStatus status;
+			m_server->getStatus(status);
+			if (m_clientStream->write(&status, sizeof(ServerStatus)) != sizeof(ServerStatus))
 				return false;
 		}
 		break;

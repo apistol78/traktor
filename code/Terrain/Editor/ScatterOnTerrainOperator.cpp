@@ -330,8 +330,10 @@ bool ScatterOnTerrainOperator::transform(
 		}
 		else
 		{
+			// Some candidates are rejected, more are gathered if these are exhausted.
+			size_t candidateCount = (size_t)layer.count * 8;
 			AlignedVector< Candidate > candidates;
-			if (!getCandidates(storage, worldExtent, tileCount, heightfieldHash, seed, attribute, spacing, candidates))
+			if (!getCandidates(storage, worldExtent, tileCount, heightfieldHash, seed, attribute, spacing, candidateCount, candidates))
 				return false;
 
 			if (existing.find(group) == existing.end())
@@ -372,10 +374,18 @@ bool ScatterOnTerrainOperator::transform(
 			const float spacing2 = spacing * spacing;
 			AlignedVector< uint32_t > picked(((size_t)cellsX * cellsZ + 31) / 32, 0);
 
-			for (const auto& candidate : candidates)
+			for (size_t i = 0; (int32_t)(placements.size() - first) < layer.count; ++i)
 			{
-				if ((int32_t)(placements.size() - first) >= layer.count)
+				if (i >= candidates.size() && candidates.size() >= candidateCount)
+				{
+					candidateCount *= 8;
+					if (!getCandidates(storage, worldExtent, tileCount, heightfieldHash, seed, attribute, spacing, candidateCount, candidates))
+						return false;
+				}
+				if (i >= candidates.size())
 					break;
+
+				const Candidate& candidate = candidates[i];
 
 				float x, z;
 				cellPosition(seed, candidate.cellX, candidate.cellZ, originX, originZ, spacing, x, z);
@@ -483,6 +493,7 @@ bool ScatterOnTerrainOperator::getCandidates(
 	uint32_t seed,
 	uint8_t attribute,
 	float spacing,
+	size_t count,
 	AlignedVector< Candidate >& outCandidates) const
 {
 	Murmur3 hash;
@@ -495,7 +506,7 @@ bool ScatterOnTerrainOperator::getCandidates(
 	{
 		T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_candidatesLock);
 		const auto it = m_candidates.find(key);
-		if (it != m_candidates.end() && it->second.hash == heightfieldHash)
+		if (it != m_candidates.end() && it->second.hash == heightfieldHash && (it->second.complete || it->second.candidates.size() >= count))
 		{
 			outCandidates = it->second.candidates;
 			return true;
@@ -555,17 +566,25 @@ bool ScatterOnTerrainOperator::getCandidates(
 		}
 	}
 
-	std::sort(outCandidates.begin(), outCandidates.end(), [](const Candidate& lh, const Candidate& rh) {
+	const auto less = [](const Candidate& lh, const Candidate& rh) {
 		if (lh.key != rh.key)
 			return lh.key < rh.key;
 		if (lh.cellZ != rh.cellZ)
 			return lh.cellZ < rh.cellZ;
 		return lh.cellX < rh.cellX;
-	});
+	};
+	const bool complete = outCandidates.size() <= count;
+	if (!complete)
+	{
+		std::nth_element(outCandidates.ptr(), outCandidates.ptr() + count, outCandidates.ptr() + outCandidates.size(), less);
+		outCandidates.resize(count);
+	}
+	std::sort(outCandidates.begin(), outCandidates.end(), less);
 
 	T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_candidatesLock);
 	CachedCandidates& cached = m_candidates[key];
 	cached.hash = heightfieldHash;
+	cached.complete = complete;
 	cached.candidates = outCandidates;
 	return true;
 }

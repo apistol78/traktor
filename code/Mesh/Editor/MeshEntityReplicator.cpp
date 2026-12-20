@@ -76,13 +76,15 @@ Ref< const model::Model > MeshEntityReplicator::createModel(
 	if (!meshAsset)
 		return nullptr;
 
+	const bool materials = (flags & world::IEntityReplicator::Flags::SkipMaterials) == 0;
+
 	// Read imported model.
 	Ref< const db::Instance > meshAssetInstance = pipelineCommon->getSourceDatabase()->getInstance(meshComponentData->getMesh());
-	Ref< model::Model > model = meshAssetInstance ? MeshAssetImporter::readModel(meshAssetInstance) : nullptr;
+	Ref< model::Model > model = meshAssetInstance ? MeshAssetImporter::readModel(meshAssetInstance, materials) : nullptr;
 	if (!model)
 		return nullptr;
 
-	if ((flags & world::IEntityReplicator::Flags::SkipMaterials) == 0)
+	if (materials)
 	{
 		// Create a mesh asset; used by bake pipeline to set appropriate materials.
 		Ref< mesh::MeshAsset > outputMeshAsset = new mesh::MeshAsset();

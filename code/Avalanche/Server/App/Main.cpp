@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -104,7 +104,7 @@ void WINAPI serviceMain(DWORD argc, TCHAR* argv[])
 		settings->setProperty< PropertyInteger >(L"Avalanche.Port", port);
 		settings->setProperty< PropertyBoolean >(L"Avalanche.Master", cmdLine.hasOption('m', L"master"));
 		settings->setProperty< PropertyString >(L"Avalanche.Path", cmdLine.getOption('d', L"dictionary-path").getString());
-		settings->setProperty< PropertyInteger >(L"Avalanche.MemoryBudget", cmdLine.getOption('b', L"memory-budget").getInteger());
+		settings->setProperty< PropertyInteger >(L"Avalanche.MemoryBudget", cmdLine.hasOption('b', L"memory-budget") ? cmdLine.getOption('b', L"memory-budget").getInteger() : 8);
 
 		if (!net::Network::initialize())
 		{
@@ -367,7 +367,7 @@ int main(int argc, const char** argv)
 	settings->setProperty< PropertyInteger >(L"Avalanche.Port", port);
 	settings->setProperty< PropertyBoolean >(L"Avalanche.Master", cmdLine.hasOption('m', L"master"));
 	settings->setProperty< PropertyString >(L"Avalanche.Path", cmdLine.getOption('d', L"dictionary-path").getString());
-	settings->setProperty< PropertyInteger >(L"Avalanche.MemoryBudget", cmdLine.getOption('b', L"memory-budget").getInteger());
+	settings->setProperty< PropertyInteger >(L"Avalanche.MemoryBudget", cmdLine.hasOption('b', L"memory-budget") ? cmdLine.getOption('b', L"memory-budget").getInteger() : 8);
 	if (!net::Network::initialize())
 	{
 		log::error << L"Unable to initialize networking." << Endl;

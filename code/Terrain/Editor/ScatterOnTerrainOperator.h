@@ -84,10 +84,11 @@ private:
 		int32_t cellZ;
 	};
 
-	//! Sorted candidates of last scattering of a layer.
+	//! Sorted candidates of last scattering of a layer; only as many as have been needed.
 	struct CachedCandidates
 	{
 		uint32_t hash = 0;	//!< Hash of heightfield which candidates are gathered from.
+		bool complete = false;	//!< No more candidates exist.
 		AlignedVector< Candidate > candidates;
 	};
 
@@ -115,6 +116,7 @@ private:
 
 	/*! Sorted candidates of a layer, gathered from heightfield tiles unless kept from last scattering.
 	 * \param heightfieldHash Hash of heightfield and its stored tiles.
+	 * \param count Number of candidates needed; fewer are returned only if no more exist.
 	 */
 	bool getCandidates(
 		const hf::TileStorage& storage,
@@ -124,6 +126,7 @@ private:
 		uint32_t seed,
 		uint8_t attribute,
 		float spacing,
+		size_t count,
 		AlignedVector< Candidate >& outCandidates
 	) const;
 };

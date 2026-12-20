@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -42,7 +42,9 @@ bool Dictionary::create(const Path& blobsPath)
 			Ref< BlobFile > blob = new BlobFile(blobFile->getPath(), blobFile->getSize(), blobFile->getLastAccessTime());
 			m_blobs[blobKey] = blob;
 			m_stats.blobCount++;
+			m_stats.diskBlobCount++;
 			m_stats.memoryUsage += blob->size();
+			m_blobSizes.insert(blob->size());
 		}
 	}
 
@@ -93,9 +95,22 @@ bool Dictionary::put(const Key& key, IBlob* blob, bool raw)
 	// Store blob into dictionary.
 	{
 		T_ANONYMOUS_VAR(ReaderWriterLock::AcquireWriter)(m_lockBlobs);
+		auto it = m_blobs.find(key);
+		if (it != m_blobs.end())
+		{
+			m_stats.memoryUsage -= it->second->size();
+			m_blobSizes.erase(m_blobSizes.find(it->second->size()));
+			m_stats.replacedCount++;
+		}
+		else
+		{
+			m_stats.blobCount++;
+			if (!m_blobsPath.empty())
+				m_stats.diskBlobCount++;
+		}
 		m_blobs[key] = dictionaryBlob;
-		m_stats.blobCount++;
 		m_stats.memoryUsage += dictionaryBlob->size();
+		m_blobSizes.insert(dictionaryBlob->size());
 	}
 
 	// Invoke listeners.
@@ -123,7 +138,11 @@ bool Dictionary::remove(const Key& key)
 			return false;
 
 		m_stats.blobCount--;
+		if (!m_blobsPath.empty())
+			m_stats.diskBlobCount--;
 		m_stats.memoryUsage -= size;
+		m_blobSizes.erase(m_blobSizes.find(size));
+		m_stats.evictedCount++;
 
 		m_blobs.erase(it);
 	}
@@ -160,6 +179,11 @@ bool Dictionary::getStats(Stats& outStats) const
 {
 	T_ANONYMOUS_VAR(ReaderWriterLock::AcquireReader)(m_lockBlobs);
 	outStats = m_stats;
+	if (!m_blobSizes.empty())
+	{
+		outStats.minBlobSize = *m_blobSizes.begin();
+		outStats.maxBlobSize = *m_blobSizes.rbegin();
+	}
 	return true;
 }
 

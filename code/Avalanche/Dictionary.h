@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -8,6 +8,7 @@
  */
 #pragma once
 
+#include <set>
 #include "Core/Object.h"
 #include "Core/Ref.h"
 #include "Core/Containers/SmallMap.h"
@@ -37,7 +38,12 @@ public:
 	struct Stats
 	{
 		uint32_t blobCount = 0;
+		uint32_t diskBlobCount = 0;
 		uint64_t memoryUsage = 0;
+		uint64_t minBlobSize = 0;
+		uint64_t maxBlobSize = 0;
+		uint64_t evictedCount = 0;
+		uint64_t replacedCount = 0;
 	};
 
 	struct IListener
@@ -72,6 +78,7 @@ private:
 	mutable Semaphore m_lockListeners;
 	Path m_blobsPath;
 	SmallMap< Key, Ref< IBlob > > m_blobs;
+	std::multiset< uint64_t > m_blobSizes;
 	AlignedVector< IListener* > m_listeners;
 	Stats m_stats;
 };

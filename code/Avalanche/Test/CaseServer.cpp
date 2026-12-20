@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -8,6 +8,7 @@
  */
 #include <cstring>
 #include "Avalanche/Dictionary.h"
+#include "Avalanche/ServerStatus.h"
 #include "Avalanche/Client/Client.h"
 #include "Avalanche/Server/Server.h"
 #include "Avalanche/Test/CaseServer.h"
@@ -29,7 +30,7 @@ T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.avalanche.test.CaseServer", 0, CaseServ
 void CaseServer::run()
 {
 	Ref< PropertyGroup > settings = new PropertyGroup();
-	settings->setProperty< PropertyInteger >(L"Avalanche.ListenPort", 20001);
+	settings->setProperty< PropertyInteger >(L"Avalanche.Port", 20001);
 
 	Ref< Server > server = new Server();
 	server->create(settings);
@@ -82,6 +83,40 @@ void CaseServer::run()
 
 			s->close();
 		}
+	}
+
+	{
+		const Key key = { 1, 2, 3, 4 };
+		auto s = client->put(key);
+		CASE_ASSERT(s == nullptr);
+	}
+
+	{
+		ServerStatus status;
+		CASE_ASSERT(client->getStatus(status));
+		CASE_ASSERT(status.blobCount == 1);
+		CASE_ASSERT(status.diskBlobCount == 0);
+		CASE_ASSERT(status.memoryUsage == sizeof(c_blob));
+		CASE_ASSERT(status.minBlobSize == sizeof(c_blob));
+		CASE_ASSERT(status.maxBlobSize == sizeof(c_blob));
+		CASE_ASSERT(status.evictedCount == 0);
+		CASE_ASSERT(status.getCount == 2);
+		CASE_ASSERT(status.getMissCount == 1);
+		CASE_ASSERT(status.putCount == 1);
+		CASE_ASSERT(status.putReplaceCount == 1);
+	}
+
+	{
+		const Key key = { 1, 2, 3, 4 };
+		CASE_ASSERT(client->evict({ key }));
+
+		ServerStatus status;
+		CASE_ASSERT(client->getStatus(status));
+		CASE_ASSERT(status.blobCount == 0);
+		CASE_ASSERT(status.memoryUsage == 0);
+		CASE_ASSERT(status.minBlobSize == 0);
+		CASE_ASSERT(status.maxBlobSize == 0);
+		CASE_ASSERT(status.evictedCount == 1);
 	}
 
 	client->destroy();

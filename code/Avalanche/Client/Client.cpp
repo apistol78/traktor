@@ -9,6 +9,7 @@
 #include "Core/Log/Log.h"
 #include "Core/Thread/Acquire.h"
 #include "Avalanche/Protocol.h"
+#include "Avalanche/ServerStatus.h"
 #include "Avalanche/Client/Client.h"
 #include "Avalanche/Client/ClientGetStream.h"
 #include "Avalanche/Client/ClientPutStream.h"
@@ -272,6 +273,25 @@ bool Client::getKeys(AlignedVector< Key >& outKeys)
 		outKeys[i] = Key::read(stream);
 		if (!outKeys[i].valid())
 			return false;
+	}
+
+	{
+		T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_lock);
+		m_streams.push_back(stream);
+	}
+	return true;
+}
+
+bool Client::getStatus(ServerStatus& outStatus)
+{
+	Ref< net::SocketStream > stream = establish(c_commandStatus);
+	if (!stream)
+		return false;
+
+	if (stream->read(&outStatus, sizeof(ServerStatus)) != sizeof(ServerStatus))
+	{
+		log::error << L"Unable to read status from server." << Endl;
+		return false;
 	}
 
 	{

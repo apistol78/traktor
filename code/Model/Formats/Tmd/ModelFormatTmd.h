@@ -37,8 +37,10 @@ public:
 
 	virtual bool write(const Path& filePath, const Model* model) const override final;
 
-	/*! Read model from stream. */
-	Ref< Model > read(IStream* stream) const;
+	/*! Read model from stream.
+	 * \param includeImages Read embedded images of materials.
+	 */
+	Ref< Model > read(IStream* stream, bool includeImages = true) const;
 
 	/*! Write model to stream. */
 	bool write(IStream* stream, const Model* model) const;

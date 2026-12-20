@@ -414,6 +414,8 @@ TileStorage::TileStorage(db::Instance* instance, const HeightfieldAsset* asset, 
 		m_layers.push_back(layer);
 	}
 
+	m_uniqueLayer = (int32_t)m_layers.size();
+
 	const float base[] = { asset->getWorldExtent().x(), asset->getWorldExtent().y(), asset->getWorldExtent().z(), (float)m_tileCount };
 	m_baseStamp = hash64(base, sizeof(base));
 
@@ -598,9 +600,14 @@ Ref< Heightfield > TileStorage::readMergedTile(const Vector4& worldExtent, int32
 		return merged;
 	}
 
+	// Output which depend on a global layer with a stamp unique to storage is never read by another storage, thus not cached.
+	bool unique = false;
+	for (int32_t i = m_uniqueLayer; i <= layer && !unique; ++i)
+		unique = m_layers[i]->isGlobal();
+
 	// Output of layer is read from cache, or evaluated from output of layer below, or from an empty tile if base, which is also cached.
 	const std::wstring name = m_instance->getGuid().format() + L"_" + toString(m_layers[layer]->getId()) + L"_" + toString(tileX) + L"_" + toString(tileZ);
-	return HeightfieldCache::getInstance().get(m_cache, name, getStamp(layer, tileX, tileZ), getTileExtent(worldExtent, m_tileCount), getTileCenter(worldExtent, m_tileCount, tileX, tileZ), [&]() -> Ref< Heightfield > {
+	return HeightfieldCache::getInstance().get(unique ? nullptr : m_cache.ptr(), name, getStamp(layer, tileX, tileZ), getTileExtent(worldExtent, m_tileCount), getTileCenter(worldExtent, m_tileCount, tileX, tileZ), [&]() -> Ref< Heightfield > {
 		Ref< Heightfield > merged = (layer > 0) ? readMergedTile(worldExtent, tileX, tileZ, layer) : createTile(worldExtent, tileX, tileZ);
 		if (!merged || !m_layers[layer]->apply(this, layer, worldExtent, tileX, tileZ, merged))
 			return nullptr;
@@ -715,16 +722,16 @@ bool TileStorage::writeLayerTiles(int32_t layer, int32_t tileX0, int32_t tileZ0,
 		m_ownStamps[layer * m_tileCount * m_tileCount + tileX + tileZ * m_tileCount] = readOwnStamp(layer, tileX, tileZ, nullptr);
 	}
 
-	// Global layers aren't evaluated again for each write through storage, thus their outputs are unique to storage.
-	if (!m_written)
+	// Global layers above written layer aren't evaluated again for each write through storage, thus their outputs are unique to storage.
+	if (layer + 1 < m_uniqueLayer)
 	{
 		const uint64_t unique = createStamp();
-		for (uint64_t& globalStamp : m_globalStamps)
+		for (int32_t i = layer + 1; i < m_uniqueLayer; ++i)
 		{
-			const uint64_t values[] = { globalStamp, unique };
-			globalStamp = hash64(values, sizeof(values));
+			const uint64_t values[] = { m_globalStamps[i], unique };
+			m_globalStamps[i] = hash64(values, sizeof(values));
 		}
-		m_written = true;
+		m_uniqueLayer = layer + 1;
 	}
 
 	calculateStamps(false);

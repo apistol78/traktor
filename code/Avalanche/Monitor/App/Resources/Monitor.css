@@ -1,0 +1,387 @@
+/*
+ * TRAKTOR
+ * Copyright (c) 2026 Anders Pistol.
+ *
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ */
+
+/* Palette */
+
+:root
+{
+	color-scheme: light dark;
+	--page: #f3f6f9;
+	--surface: #ffffff;
+	--hover: #f3f7fb;
+	--ink: #17212b;
+	--ink-muted: #5b6875;
+	--line: #e1e7ed;
+	--accent: #257de0;
+	--accent-track: #d7e8fb;
+	--link: #1b64be;
+	--good: #0aac23;
+	--warning: #fbb315;
+	--critical: #dc3c3d;
+	--neutral: #8a97a4;
+	--shadow: 0 1px 2px rgba(23, 33, 43, 0.06), 0 4px 16px rgba(23, 33, 43, 0.05);
+	--radius: 12px;
+}
+
+@media (prefers-color-scheme: dark)
+{
+	:root
+	{
+		--page: #0d1218;
+		--surface: #161d25;
+		--hover: #1c252f;
+		--ink: #e8eef4;
+		--ink-muted: #94a3b2;
+		--line: #26313c;
+		--accent: #338ced;
+		--accent-track: #1c3a5c;
+		--link: #6aabf1;
+		--shadow: none;
+	}
+}
+
+/* Page */
+
+body
+{
+	font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+	font-size: 15px;
+	line-height: 1.5;
+	color: var(--ink);
+	background-color: var(--page);
+}
+
+body.wtk_offline::before
+{
+	content: "Connection to the monitor is lost, values are no longer updated.";
+	display: block;
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	padding: 8px 24px;
+	text-align: center;
+	font-weight: 600;
+	color: #17212b;
+	background-color: var(--warning);
+}
+
+.wtk_link
+{
+	color: var(--link);
+	text-decoration: none;
+}
+
+.wtk_link:hover
+{
+	text-decoration: underline;
+}
+
+.wtk_link:focus-visible
+{
+	outline: 2px solid var(--accent);
+	outline-offset: 3px;
+	border-radius: 2px;
+}
+
+.monitor_topbar
+{
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 14px max(24px, calc((100% - 1200px) / 2));
+	background-color: var(--surface);
+	border-bottom: 1px solid var(--line);
+}
+
+.monitor_topbar .wtk_link
+{
+	font-size: 17px;
+	font-weight: 650;
+	color: var(--ink);
+}
+
+.monitor_topbar .wtk_link:hover
+{
+	text-decoration: none;
+}
+
+.monitor_logo
+{
+	width: 28px;
+	height: 28px;
+}
+
+.monitor_content
+{
+	max-width: 1200px;
+	margin: 0 auto;
+	padding: 32px 24px 64px;
+}
+
+.monitor_heading
+{
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 16px;
+	margin-bottom: 20px;
+}
+
+.monitor_title
+{
+	margin-bottom: 20px;
+	font-size: 26px;
+	font-weight: 650;
+	line-height: 1.25;
+	overflow-wrap: anywhere;
+}
+
+.monitor_heading .monitor_title
+{
+	margin-bottom: 0;
+}
+
+.monitor_back
+{
+	display: inline-block;
+	margin-bottom: 12px;
+}
+
+/* Statistics */
+
+.monitor_tiles
+{
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+	gap: 16px;
+	margin-bottom: 16px;
+}
+
+.monitor_tile,
+.monitor_card
+{
+	box-sizing: border-box;
+	background-color: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	box-shadow: var(--shadow);
+}
+
+.monitor_tile
+{
+	padding: 16px 20px;
+}
+
+.monitor_tile_caption
+{
+	font-weight: 500;
+	color: var(--ink-muted);
+}
+
+.monitor_tile_value
+{
+	margin: 2px 0;
+	font-size: 28px;
+	font-weight: 650;
+	line-height: 1.25;
+}
+
+.monitor_tile_hint
+{
+	font-size: 13px;
+	color: var(--ink-muted);
+}
+
+.wtk_progress
+{
+	-webkit-appearance: none;
+	appearance: none;
+	display: block;
+	width: 100%;
+	height: 6px;
+	border: 0;
+	border-radius: 3px;
+	overflow: hidden;
+	background-color: var(--accent-track);
+}
+
+.wtk_progress::-webkit-progress-bar
+{
+	background-color: var(--accent-track);
+}
+
+.wtk_progress::-webkit-progress-value
+{
+	background-color: var(--accent);
+	border-radius: 3px;
+}
+
+.wtk_progress::-moz-progress-bar
+{
+	background-color: var(--accent);
+	border-radius: 3px;
+}
+
+.monitor_tile .wtk_progress
+{
+	margin-top: 10px;
+}
+
+/* Node state */
+
+.monitor_badge
+{
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	white-space: nowrap;
+}
+
+.monitor_badge::before
+{
+	content: "";
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	background-color: var(--neutral);
+}
+
+.monitor_online::before
+{
+	background-color: var(--good);
+}
+
+.monitor_not_responding::before
+{
+	background-color: var(--critical);
+}
+
+.monitor_unsupported::before
+{
+	background-color: var(--warning);
+}
+
+/* Cards and tables */
+
+.monitor_card
+{
+	padding: 8px 20px;
+	overflow-x: auto;
+}
+
+.monitor_card_title
+{
+	padding: 8px 0;
+	font-size: 16px;
+	font-weight: 650;
+}
+
+.monitor_empty
+{
+	padding: 40px 24px;
+	text-align: center;
+	color: var(--ink-muted);
+}
+
+.monitor_empty .monitor_card_title
+{
+	color: var(--ink);
+}
+
+.monitor_cards
+{
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+	align-items: start;
+	gap: 16px;
+}
+
+.wtk_layout_table
+{
+	width: 100%;
+	border-collapse: collapse;
+	font-size: inherit;
+	line-height: inherit;
+	color: inherit;
+}
+
+.wtk_layout_table th
+{
+	padding: 10px 12px;
+	font-size: 13px;
+	font-weight: 500;
+	text-align: left;
+	white-space: nowrap;
+	color: var(--ink-muted);
+}
+
+.wtk_layout_table td
+{
+	padding: 12px;
+	border-top: 1px solid var(--line);
+	vertical-align: middle;
+}
+
+.monitor_nodes td
+{
+	white-space: nowrap;
+}
+
+.monitor_nodes .wtk_link
+{
+	font-weight: 600;
+}
+
+.monitor_nodes tr:hover td
+{
+	background-color: var(--hover);
+}
+
+.monitor_nodes th:nth-child(n + 6),
+.monitor_nodes td:nth-child(n + 6)
+{
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+
+.monitor_storage
+{
+	min-width: 150px;
+}
+
+.monitor_storage .wtk_static
+{
+	margin-top: 4px;
+	font-size: 13px;
+	color: var(--ink-muted);
+}
+
+/* Title of the card explains the columns. */
+.monitor_properties tr:first-child
+{
+	display: none;
+}
+
+.monitor_properties td
+{
+	padding: 9px 0;
+}
+
+.monitor_properties td:first-child
+{
+	width: 40%;
+	padding-right: 16px;
+	white-space: nowrap;
+	color: var(--ink-muted);
+}
+
+.monitor_properties td:last-child
+{
+	overflow-wrap: anywhere;
+}

@@ -249,13 +249,13 @@ int32_t HttpRequestListener::httpClientRequest(
 	if (resource == L"/")
 	{
 		// Unknown session ids are never adopted; a new session id is issued instead.
-		IApplication* app = findSession(inoutSession);
-		if (!app)
-			app = createSession(inoutSession);
-		if (!app)
+		Session* session = findSession(inoutSession);
+		if (!session)
+			session = createSession(inoutSession);
+		if (!session)
 			return 503;
 
-		buildDocument(app)->toString(os);
+		buildDocument(session)->toString(os);
 		outHeaders[L"Content-Type"] = L"text/html; charset=utf-8";
 		outHeaders[L"Cache-Control"] = L"no-cache";
 	}
@@ -268,9 +268,11 @@ int32_t HttpRequestListener::httpClientRequest(
 		if (parseString< int32_t >(request->getValue(L"Content-Length")) > c_maxEventSize)
 			return 413;
 
-		IApplication* app = findSession(inoutSession);
-		if (!app)
+		Session* session = findSession(inoutSession);
+		if (!session)
 			return 404;
+
+		IApplication* app = session->app;
 
 		// Read form encoded body; values are percent-encoded so every byte is ASCII.
 		std::wstring body;
@@ -283,6 +285,7 @@ int32_t HttpRequestListener::httpClientRequest(
 		int32_t waction = -1;
 		bool navigate = false;
 		std::wstring location;
+		std::wstring revision;
 		std::map< int32_t, std::wstring > values;
 		for (const auto& kv : StringSplit< std::wstring >(body, L"&"))
 		{
@@ -302,23 +305,36 @@ int32_t HttpRequestListener::httpClientRequest(
 				navigate = true;
 				location = value;
 			}
+			else if (key == L"rev")
+				revision = value;
 			else if (startsWith(key, L"_"))
 				values[parseString< int32_t >(key.substr(1), -1)] = value;
 		}
 
 		// Baseline is what the client currently shows, including its input values.
 		app->getRootWidget()->consumeValues(values);
-		Ref< html::Document > baseline = buildDocument(app);
+		Ref< html::Document > baseline = buildDocument(session);
 
 		if (navigate)
 			app->navigate(location);
 		else if (wid >= 0 && waction >= 0)
 			app->getRootWidget()->consume(wid, waction);
 
-		Ref< html::Document > doc = buildDocument(app);
+		Ref< html::Document > doc = buildDocument(session);
 
 		AlignedVector< const html::Element* > changed;
 		compareHtmlNode(baseline->getDocumentElement(), doc->getDocumentElement(), changed);
+
+		const bool outdated = (revision != session->revision);
+		if (!changed.empty())
+			session->revision = Guid::create().format();
+
+		// Send entire root widget to a page which has missed changes.
+		if (outdated)
+		{
+			changed.resize(0);
+			addChangedElement(doc->getDocumentElement()->getLastChild()->getFirstChild(), changed);
+		}
 
 		os << L"{" << Endl;
 		os << IncreaseIndent;
@@ -337,6 +353,7 @@ int32_t HttpRequestListener::httpClientRequest(
 
 		// Client records location changes in the browser's history.
 		os << L"\"_location\": \"" << escapeJson(app->getLocation()) << L"\"," << Endl;
+		os << L"\"_revision\": \"" << session->revision << L"\"," << Endl;
 		os << L"\"_eod_\": 0" << Endl;
 
 		os << DecreaseIndent;
@@ -357,11 +374,11 @@ int32_t HttpRequestListener::httpClientRequest(
 	}
 	else
 	{
-		IApplication* app = findSession(inoutSession);
-		if (!app)
+		Session* session = findSession(inoutSession);
+		if (!session)
 			return 404;
 
-		outStream = app->resolve(resource);
+		outStream = session->app->resolve(resource);
 		if (!outStream)
 		{
 			if (m_verbose)
@@ -375,7 +392,7 @@ int32_t HttpRequestListener::httpClientRequest(
 	return 200;
 }
 
-IApplication* HttpRequestListener::findSession(const std::wstring& session)
+HttpRequestListener::Session* HttpRequestListener::findSession(const std::wstring& session)
 {
 	const Guid sid(session);
 	auto it = sid.isValid() ? m_sessions.find(sid) : m_sessions.end();
@@ -383,10 +400,10 @@ IApplication* HttpRequestListener::findSession(const std::wstring& session)
 		return nullptr;
 
 	it->second.lastAccess = m_timer.getElapsedTime();
-	return it->second.app;
+	return &it->second;
 }
 
-IApplication* HttpRequestListener::createSession(std::wstring& outSession)
+HttpRequestListener::Session* HttpRequestListener::createSession(std::wstring& outSession)
 {
 	const double now = m_timer.getElapsedTime();
 
@@ -413,13 +430,17 @@ IApplication* HttpRequestListener::createSession(std::wstring& outSession)
 		return nullptr;
 
 	const Guid sid = Guid::create();
-	m_sessions[sid] = { app, now };
 	outSession = sid.format();
-	return app;
+
+	Session& session = m_sessions[sid];
+	session = { app, Guid::create().format(), now };
+	return &session;
 }
 
-Ref< html::Document > HttpRequestListener::buildDocument(const IApplication* app) const
+Ref< html::Document > HttpRequestListener::buildDocument(const Session* session) const
 {
+	const IApplication* app = session->app;
+
 	Ref< html::Document > doc = new html::Document();
 
 	Ref< html::Element > ehtml = new html::Element(L"html");
@@ -437,6 +458,11 @@ Ref< html::Document > HttpRequestListener::buildDocument(const IApplication* app
 	emetaLocation->setAttribute(L"name", L"webber-location");
 	emetaLocation->setAttribute(L"content", app->getLocation());
 	ehead->addChild(emetaLocation);
+
+	Ref< html::Element > emetaRevision = new html::Element(L"meta");
+	emetaRevision->setAttribute(L"name", L"webber-revision");
+	emetaRevision->setAttribute(L"content", session->revision);
+	ehead->addChild(emetaRevision);
 
 	Ref< html::Element > escript = new html::Element(L"script");
 	escript->setAttribute(L"type", L"text/javascript");

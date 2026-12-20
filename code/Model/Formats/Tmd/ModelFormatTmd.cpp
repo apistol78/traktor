@@ -142,7 +142,7 @@ bool ModelFormatTmd::write(const Path& filePath, const Model* model) const
 	return stream != nullptr ? write(stream, model) : false;
 }
 
-Ref< Model > ModelFormatTmd::read(IStream* stream) const
+Ref< Model > ModelFormatTmd::read(IStream* stream, bool includeImages) const
 {
 	uint32_t magic = 0;
 	uint32_t version = 0;
@@ -165,7 +165,7 @@ Ref< Model > ModelFormatTmd::read(IStream* stream) const
 	BufferedStream bs(&is);
 
 	Ref< Model > model = BinarySerializer(&bs).readObject< Model >();
-	if (!model || version < 2)
+	if (!model || version < 2 || !includeImages)
 		return model;
 
 	uint32_t count = 0;

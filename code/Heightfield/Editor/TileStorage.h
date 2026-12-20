@@ -96,7 +96,7 @@ public:
 	//! Stamp of output of layer at tile; changes whenever layer, layers below or their tiles which output depend on change.
 	uint64_t getStamp(int32_t layer, int32_t tileX, int32_t tileZ) const;
 
-	//! Stamp of layer and entire output of layers below; taken when storage is created, once written through storage it's unique to storage.
+	//! Stamp of layer and entire output of layers below; taken when storage is created, once a layer below is written through storage it's unique to storage.
 	uint64_t getGlobalStamp(int32_t layer) const;
 
 	//! Number of samples along each side of the whole heightfield; 0 if no layer store any tile.
@@ -163,7 +163,7 @@ private:
 	mutable AlignedVector< uint64_t > m_ownStamps;	  //!< Stamp of each layer's stored tiles, layer major.
 	mutable AlignedVector< uint64_t > m_stamps;		  //!< Stamp of each layer's output.
 	mutable AlignedVector< uint64_t > m_globalStamps; //!< Stamp of each layer and entire output of layers below.
-	mutable bool m_written = false;					  //!< Written through, thus global stamps are unique to storage.
+	mutable int32_t m_uniqueLayer;					  //!< First layer which global stamp is unique to storage, above lowest layer written through storage.
 
 	//! Name of channel of layer, or of data stored before layers if layer is -1.
 	std::wstring getChannelName(int32_t layer, const std::wstring& channel, int32_t tileX, int32_t tileZ) const;

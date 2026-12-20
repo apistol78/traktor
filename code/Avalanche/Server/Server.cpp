@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -8,6 +8,7 @@
  */
 #include "Avalanche/Dictionary.h"
 #include "Avalanche/IBlob.h"
+#include "Avalanche/ServerStatus.h"
 #include "Avalanche/Server/Connection.h"
 #include "Avalanche/Server/Server.h"
 #include "Avalanche/Server/Peer.h"
@@ -110,7 +111,7 @@ bool Server::update()
 		Ref< net::TcpSocket > clientSocket = m_serverSocket->accept();
 		if (clientSocket)
 		{
-			Ref< Connection > connection = new Connection(m_dictionary);
+			Ref< Connection > connection = new Connection(this, m_dictionary);
 			if (connection->create(clientSocket))
 				m_connections.push_back(connection);
 		}
@@ -126,6 +127,7 @@ bool Server::update()
 			size_t n = std::distance(it, m_connections.end());
 			m_connections.erase(it, m_connections.end());
 		}
+		m_connectionCount = (uint32_t)m_connections.size();
 	}
 
 	// Search for master peers.
@@ -165,10 +167,7 @@ bool Server::update()
 			{
 				const int32_t majorVersion = settings->getProperty< int32_t >(L"Avalanche.Version.Major", 0);
 				const int32_t minorVersion = settings->getProperty< int32_t >(L"Avalanche.Version.Minor", 0);
-				if (
-					majorVersion == c_majorVersion &&
-					minorVersion >= c_minorVersion
-				)
+				if (majorVersion == c_majorVersion)
 				{
 					const std::wstring peerName = settings->getProperty< std::wstring >(L"Avalanche.OS.Name", L"");
 					const std::wstring peerIdentifier = settings->getProperty< std::wstring >(L"Avalanche.OS.Identifier", L"");
@@ -200,6 +199,7 @@ bool Server::update()
 		}
 	}
 	m_peers = peers;
+	m_peerCount = (uint32_t)m_peers.size();
 
 	// Execute eviction policy.
 	if (m_master)
@@ -250,6 +250,27 @@ bool Server::update()
 	}
 
 	return true;
+}
+
+void Server::getStatus(ServerStatus& outStatus) const
+{
+	Dictionary::Stats stats;
+	m_dictionary->getStats(stats);
+
+	outStatus.memoryUsage = stats.memoryUsage;
+	outStatus.memoryBudget = (uint64_t)m_memoryBudget * 1024UL * 1024UL * 1024UL;
+	outStatus.minBlobSize = stats.minBlobSize;
+	outStatus.maxBlobSize = stats.maxBlobSize;
+	outStatus.evictedCount = stats.evictedCount;
+	outStatus.getCount = m_getCount;
+	outStatus.getMissCount = m_getMissCount;
+	outStatus.putCount = m_putCount;
+	outStatus.putReplaceCount = stats.replacedCount + m_putRefusedCount;
+	outStatus.uptime = (uint64_t)m_timer.getElapsedTime();
+	outStatus.blobCount = stats.blobCount;
+	outStatus.diskBlobCount = stats.diskBlobCount;
+	outStatus.connectionCount = m_connectionCount;
+	outStatus.peerCount = m_peerCount;
 }
 
 }

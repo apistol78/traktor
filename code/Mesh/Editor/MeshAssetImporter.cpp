@@ -30,13 +30,13 @@ namespace
 const wchar_t* const c_modelDataName = L"Model";
 const wchar_t* const c_rayTracingModelDataName = L"RayTracingModel";
 
-Ref< model::Model > readModelData(const db::Instance* instance, const std::wstring& dataName)
+Ref< model::Model > readModelData(const db::Instance* instance, const std::wstring& dataName, bool includeImages)
 {
 	Ref< IStream > stream = instance->readData(dataName);
 	if (!stream)
 		return nullptr;
 
-	Ref< model::Model > model = model::ModelFormatTmd().read(stream);
+	Ref< model::Model > model = model::ModelFormatTmd().read(stream, includeImages);
 	stream->close();
 	return model;
 }
@@ -179,14 +179,14 @@ void MeshAssetImporter::prepare(const MeshAsset* asset, model::Model* model, Ref
 	}
 }
 
-Ref< model::Model > MeshAssetImporter::readModel(const db::Instance* instance)
+Ref< model::Model > MeshAssetImporter::readModel(const db::Instance* instance, bool includeImages)
 {
-	return readModelData(instance, c_modelDataName);
+	return readModelData(instance, c_modelDataName, includeImages);
 }
 
 Ref< model::Model > MeshAssetImporter::readRayTracingModel(const db::Instance* instance)
 {
-	return readModelData(instance, c_rayTracingModelDataName);
+	return readModelData(instance, c_rayTracingModelDataName, true);
 }
 
 }
