@@ -179,8 +179,8 @@ private:
 	//! Read size and optional channels of single tile of layer.
 	bool readHeader(int32_t layer, int32_t tileX, int32_t tileZ, int32_t& outSize, uint32_t& outChannels) const;
 
-	//! Read merged tile, or tile of layer, through cache shared by all storages; cached tiles are immutable.
-	Ref< const Heightfield > readCachedTile(int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ) const;
+	//! Read merged tile, or tile of layer, with given optional channels, through cache shared by all storages; cached tiles are immutable.
+	Ref< const Heightfield > readCachedTile(int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, uint32_t channels) const;
 
 	//! Read region of merged heightfield, or of layer, of width * width samples starting at x0, z0, box filtered by step; samples outside heightfield are clamped to edge.
 	Ref< Heightfield > readHeightfieldRegion(int32_t layer, const Vector4& worldExtent, int32_t tileSize, int32_t x0, int32_t z0, int32_t width, int32_t step, uint32_t channels) const;

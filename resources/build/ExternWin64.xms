@@ -6648,19 +6648,9 @@
 			</configurations>
 			<items>
 				<item type="traktor.sb.File" version="1">
-					<fileName>*.*</fileName>
-					<excludeFilter>arena-abandon.c;alloc-override.c;page-queue.c;static.c;free.c</excludeFilter>
+					<fileName>static.c</fileName>
+					<excludeFilter/>
 					<items/>
-				</item>
-				<item type="traktor.sb.Filter">
-					<name>prim</name>
-					<items>
-						<item type="traktor.sb.File" version="1">
-							<fileName>prim/*.c</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-					</items>
 				</item>
 			</items>
 			<dependencies/>

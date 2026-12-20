@@ -132,10 +132,6 @@ private:
 	};
 
 	Ref< world::EntityReplicatorCache > m_entityReplicatorCache;
-	mutable Semaphore m_tilesLock;
-	mutable Guid m_tilesHeightfieldId;						//!< Heightfield instance which tiles are read from.
-	mutable AlignedVector< uint32_t > m_tileStamps;			//!< Stamp of each tile, and its neighbours, when read.
-	mutable AlignedVector< Ref< const hf::Heightfield > > m_tiles;	//!< Tiles of last transform; null if not read.
 	mutable Semaphore m_memosLock;
 	mutable SmallMap< uint32_t, Memo > m_memos;						//!< Keyed by operation and heightfield.
 	mutable uint32_t m_memoCounter = 0;

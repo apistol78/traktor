@@ -16,6 +16,9 @@
 #include "Core/Memory/TrackAllocator.h"
 
 #include <cstdlib>
+#if defined(__LINUX__)
+#	include <malloc.h>
+#endif
 
 namespace traktor
 {
@@ -50,6 +53,9 @@ IAllocator* getAllocator()
 		s_allocator = s_stdAllocator;
 
 #elif defined(__LINUX__)
+		// Return large blocks to system when freed; by default they're kept in heap once any have been freed.
+		mallopt(M_MMAP_THRESHOLD, 1024 * 1024);
+
 #	if !defined(_DEBUG)
 		s_allocator = allocConstruct< DynamicFastAllocator >(s_stdAllocator);
 #	else

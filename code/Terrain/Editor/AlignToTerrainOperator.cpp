@@ -575,18 +575,11 @@ bool AlignToTerrainOperator::transform(
 	if (terrainTiles.size <= 0)
 		return true;
 
-	// Tiles read by earlier transforms are reused until tile, or neighbour within its border, change.
+	// Alignment depends on tile and its neighbours within border.
 	AlignedVector< uint32_t > tileStamps(terrainTiles.tiles.size());
 	for (int32_t tz = 0; tz < terrainTiles.tileCount; ++tz)
 		for (int32_t tx = 0; tx < terrainTiles.tileCount; ++tx)
 			tileStamps[tx + tz * terrainTiles.tileCount] = storage.readStamp(tx - 1, tz - 1, tx + 1, tz + 1);
-	{
-		T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_tilesLock);
-		if (m_tilesHeightfieldId == heightfieldInstance->getGuid() && m_tiles.size() == terrainTiles.tiles.size())
-			for (size_t i = 0; i < m_tiles.size(); ++i)
-				if (m_tileStamps[i] == tileStamps[i])
-					terrainTiles.tiles[i] = m_tiles[i];
-	}
 
 	// Loaded tiles of instantiated terrain are used if available, avoid reading them from database.
 	const TerrainComponent* terrainComponent = nullptr;
@@ -805,13 +798,6 @@ bool AlignToTerrainOperator::transform(
 				memo.push_back({ key, transform });
 			++aligned;
 		}
-	}
-
-	{
-		T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_tilesLock);
-		m_tilesHeightfieldId = heightfieldInstance->getGuid();
-		m_tileStamps = tileStamps;
-		m_tiles = terrainTiles.tiles;
 	}
 
 	std::sort(memo.begin(), memo.end(), [](const Aligned& lh, const Aligned& rh) {

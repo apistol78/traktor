@@ -501,7 +501,6 @@ PACKAGES =
 	{
 		type = "GIT",
 		name = "mimalloc",
-		hash = "095abc9e3d71ced049d7b6a400cb3866cc2d5999",
 		url = "https://github.com/microsoft/mimalloc.git",
 		license = "MIT"
 	},

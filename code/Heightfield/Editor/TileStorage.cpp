@@ -50,7 +50,7 @@ const float c_overviewSampleDistance = 2.0f;			 //!< Maximum distance between ov
 const int32_t c_overviewMinSize = 2048;					 //!< Overview isn't downsampled below this size.
 const int32_t c_overviewMaxSize = 4096;					 //!< Overview is downsampled until within this size, regardless of sample distance.
 const int32_t c_rowsPerTask = 64;						 //!< Output rows per task; multiple of 8 so packed cut bits of tasks never share a byte.
-const int64_t c_maxCachedBytes = 4096ll * 1024 * 1024;	 //!< Bytes of decoded tiles kept by region reads.
+const int64_t c_maxCachedBytes = 1024ll * 1024 * 1024;	 //!< Bytes of decoded tiles kept by region reads.
 const uint32_t c_channels[] = { Heightfield::LySplat, Heightfield::LyColor, Heightfield::LyIndex };
 
 //! Data streams of a tile; one stream for each attribute follow mask.
@@ -70,6 +70,7 @@ const wchar_t* c_streamNames[] = { L"Heights", L"Cuts", L"Splats", L"Colors", L"
 struct CachedTile
 {
 	Ref< const Heightfield > tile;
+	uint32_t channels;	//!< Optional channels which are kept, if stored.
 	uint64_t stamp;
 	uint64_t lastUsed;
 };
@@ -268,11 +269,32 @@ uint32_t tileAttributes(const Heightfield* tile)
 	return attributes;
 }
 
-//! Memory of heights and optional channels of tile.
+//! Memory of heights, attributes and optional channels of tile.
 int64_t tileBytes(const Heightfield* tile)
 {
 	const int64_t samples = (int64_t)tile->getSize() * tile->getSize();
-	return samples * (sizeof(height_t) + (tile->getSplats() ? 4 : 0) + (tile->getColors() ? 4 : 0) + (tile->getIndices() ? 4 : 0));
+	int64_t sampleBytes = sizeof(height_t);
+	for (const uint32_t channel : c_channels)
+		sampleBytes += getChannel(tile, channel) ? 4 : 0;
+	for (uint8_t a = 0; a < Heightfield::MaxAttributes; ++a)
+		sampleBytes += tile->getAttributes(a) ? 1 : 0;
+	return samples * sampleBytes;
+}
+
+//! Copy tile with only given optional channels.
+Ref< Heightfield > copyTile(const Heightfield* tile, uint32_t channels)
+{
+	const size_t samples = (size_t)tile->getSize() * tile->getSize();
+	Ref< Heightfield > copy = new Heightfield(tile->getSize(), tile->getWorldExtent(), tile->getWorldCenter());
+	std::memcpy(copy->getHeights(), tile->getHeights(), samples * sizeof(height_t));
+	std::memcpy(copy->getCuts(), tile->getCuts(), (samples + 7) / 8);
+	for (uint8_t a = 0; a < Heightfield::MaxAttributes; ++a)
+		if (tile->getAttributes(a))
+			std::memcpy(copy->createAttributes(a), tile->getAttributes(a), samples);
+	for (const uint32_t channel : c_channels)
+		if ((channels & channel) != 0 && getChannel(tile, channel))
+			std::memcpy(createChannel(copy, channel), getChannel(tile, channel), samples * 4);
+	return copy;
 }
 
 Vector4 getTileExtent(const Vector4& worldExtent, int32_t count)
@@ -1007,7 +1029,7 @@ bool TileStorage::readHeader(int32_t layer, int32_t tileX, int32_t tileZ, int32_
 	return result;
 }
 
-Ref< const Heightfield > TileStorage::readCachedTile(int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ) const
+Ref< const Heightfield > TileStorage::readCachedTile(int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, uint32_t channels) const
 {
 	const std::wstring key = getCacheKey(layer) + L"/" + toString(tileX) + L"_" + toString(tileZ);
 	const uint64_t stamp = getStamp((layer >= 0) ? layer : (int32_t)m_layers.size() - 1, tileX, tileZ);
@@ -1017,14 +1039,22 @@ Ref< const Heightfield > TileStorage::readCachedTile(int32_t layer, const Vector
 		auto it = s_cache.find(key);
 		if (it != s_cache.end() && it->second.stamp == stamp)
 		{
-			it->second.lastUsed = ++s_cacheUseCounter;
-			return it->second.tile;
+			if ((it->second.channels & channels) == channels)
+			{
+				it->second.lastUsed = ++s_cacheUseCounter;
+				return it->second.tile;
+			}
+			channels |= it->second.channels;
 		}
 	}
 
 	Ref< const Heightfield > tile = (layer >= 0) ? readLayerTile(layer, worldExtent, tileX, tileZ) : readMergedTile(worldExtent, tileX, tileZ);
 	if (!tile)
 		return nullptr;
+
+	// Most regions only need heights, other channels are several times larger.
+	if ((tileChannels(tile) & ~channels) != 0)
+		tile = copyTile(tile, channels);
 
 	T_ANONYMOUS_VAR(Acquire< Semaphore >)(s_cacheLock);
 
@@ -1047,7 +1077,7 @@ Ref< const Heightfield > TileStorage::readCachedTile(int32_t layer, const Vector
 		s_cache.erase(lru);
 	}
 
-	s_cache.insert(key, { tile, stamp, ++s_cacheUseCounter });
+	s_cache.insert(key, { tile, channels, stamp, ++s_cacheUseCounter });
 	s_cacheBytes += bytes;
 	return tile;
 }
@@ -1069,6 +1099,7 @@ Ref< Heightfield > TileStorage::readHeightfieldRegion(int32_t layer, const Vecto
 
 	// Indices accompany splats and are output once any tile has them, since layers may produce them.
 	const bool readSplats = (optionalChannels & Heightfield::LySplat) != 0;
+	const uint32_t cachedChannels = readSplats ? (optionalChannels | Heightfield::LyIndex) : (optionalChannels & ~Heightfield::LyIndex);
 	uint8_t* outputIndices = nullptr;
 
 	// Box filtered regions are accumulated before being normalized; splats are accumulated per material.
@@ -1109,7 +1140,7 @@ Ref< Heightfield > TileStorage::readHeightfieldRegion(int32_t layer, const Vecto
 		AlignedVector< Job::task_t > tasks;
 		for (int32_t tx = mnx; tx <= mxx; ++tx)
 			tasks.push_back([&, tx]() {
-				rowTiles[tx - mnx] = readCachedTile(layer, worldExtent, tx, tz);
+				rowTiles[tx - mnx] = readCachedTile(layer, worldExtent, tx, tz, cachedChannels);
 			});
 		JobManager::getInstance().fork(tasks.c_ptr(), tasks.size());
 
