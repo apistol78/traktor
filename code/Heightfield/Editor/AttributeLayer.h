@@ -30,6 +30,8 @@ namespace traktor::hf
  * an attribute is the largest weight of its rules, attributes without rules are kept.
  * Shapes of SVG file with "traktor:setAttributes" or "traktor:clearAttributes", arrays of attributes, are drawn last regardless
  * of mask, in document order; filled shapes as areas and stroked shapes as paths, fading out over falloff.
+ * Shapes with "traktor:maskAttribute" limit where attribute is written, by rules and shapes, to inside of shapes; fading
+ * out over "traktor:maskAttributeFalloff" metres, or falloff of layer.
  * Mask is stored in heightfield instance and cover entire heightfield unless stored.
  */
 class T_DLLCLASS AttributeLayer : public HeightfieldAssetLayer
@@ -60,6 +62,16 @@ public:
 		void serialize(ISerializer& s);
 	};
 
+	//! Shapes inside of which attribute is written, fading out over falloff.
+	struct Mask
+	{
+		int32_t attribute = 0;
+		float falloff = -1.0f; //!< Metres; negative use falloff of layer.
+		AlignedVector< ShapeLayer::Shape > shapes;
+
+		void serialize(ISerializer& s);
+	};
+
 	virtual bool apply(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, Heightfield* inoutTile) const override final;
 
 	virtual Ref< Heightfield > read(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, AlignedVector< uint16_t >* outMask) const override final;
@@ -81,6 +93,7 @@ private:
 	Path m_fileName;		 //!< SVG file of shapes, relative to asset path.
 	float m_falloff = 20.0f; //!< Distance, in metres, outside of shapes over which attributes fade out.
 	AlignedVector< Shapes > m_shapes;
+	AlignedVector< Mask > m_masks; //!< Attributes with masks are only written inside of their mask shapes.
 };
 
 }

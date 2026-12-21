@@ -30,7 +30,7 @@
 namespace traktor::hf
 {
 
-T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.hf.AttributeLayer", 1, AttributeLayer, HeightfieldAssetLayer)
+T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.hf.AttributeLayer", 3, AttributeLayer, HeightfieldAssetLayer)
 
 void AttributeLayer::Rule::serialize(ISerializer& s)
 {
@@ -46,6 +46,14 @@ void AttributeLayer::Rule::serialize(ISerializer& s)
 void AttributeLayer::Shapes::serialize(ISerializer& s)
 {
 	s >> Member< int32_t >(L"attribute", attribute, AttributeRange(0.0f, (float)(Heightfield::MaxAttributes - 1)));
+	s >> MemberAlignedVector< ShapeLayer::Shape, MemberComposite< ShapeLayer::Shape > >(L"shapes", shapes);
+}
+
+void AttributeLayer::Mask::serialize(ISerializer& s)
+{
+	s >> Member< int32_t >(L"attribute", attribute, AttributeRange(0.0f, (float)(Heightfield::MaxAttributes - 1)));
+	if (s.getVersion< AttributeLayer >() >= 3)
+		s >> Member< float >(L"falloff", falloff, AttributeUnit(UnitType::Metres));
 	s >> MemberAlignedVector< ShapeLayer::Shape, MemberComposite< ShapeLayer::Shape > >(L"shapes", shapes);
 }
 
@@ -81,6 +89,24 @@ bool AttributeLayer::apply(const TileStorage* storage, int32_t layer, const Vect
 		ShapeLayer::rasterize(shapes.shapes, m_falloff, worldExtent, inoutTile, shapeDensities[attribute], shapeCoverage[attribute]);
 	}
 
+	// Coverage of masks of written attributes, union of masks of each falloff.
+	AlignedVector< float > maskHeights;
+	AlignedVector< float > coverage;
+	AlignedVector< float > maskCoverage[Heightfield::MaxAttributes];
+	for (const Mask& mask : m_masks)
+	{
+		const uint8_t attribute = (uint8_t)clamp(mask.attribute, 0, Heightfield::MaxAttributes - 1);
+		if (!attributes[attribute])
+			continue;
+
+		ShapeLayer::rasterize(mask.shapes, (mask.falloff >= 0.0f) ? mask.falloff : m_falloff, worldExtent, inoutTile, maskHeights, coverage);
+
+		AlignedVector< float >& covered = maskCoverage[attribute];
+		covered.resize(coverage.size(), 0.0f);
+		for (size_t i = 0; i < coverage.size(); ++i)
+			covered[i] += coverage[i] * (1.0f - covered[i]);
+	}
+
 	float x0, z0, x1, z1;
 	inoutTile->gridToWorld(0, 0, x0, z0);
 	inoutTile->gridToWorld(1, 1, x1, z1);
@@ -93,6 +119,13 @@ bool AttributeLayer::apply(const TileStorage* storage, int32_t layer, const Vect
 		{
 			const size_t offset = x + (size_t)z * size;
 			const uint16_t m = mask[offset];
+
+			uint8_t below[Heightfield::MaxAttributes];
+			for (int32_t i = 0; i < Heightfield::MaxAttributes; ++i)
+			{
+				if (!maskCoverage[i].empty())
+					below[i] = attributes[i][offset];
+			}
 
 			// Rules set density of their attributes, partly masked samples are blended with their density.
 			if (m != 0 && !m_rules.empty())
@@ -121,6 +154,13 @@ bool AttributeLayer::apply(const TileStorage* storage, int32_t layer, const Vect
 			{
 				if (!shapeCoverage[i].empty() && shapeCoverage[i][offset] > 0.0f)
 					attributes[i][offset] = (uint8_t)((attributes[i][offset] / 255.0f * (1.0f - shapeCoverage[i][offset]) + shapeDensities[i][offset]) * 255.0f + 0.5f);
+			}
+
+			// Masked attributes keep their density from below outside of their mask.
+			for (int32_t i = 0; i < Heightfield::MaxAttributes; ++i)
+			{
+				if (!maskCoverage[i].empty())
+					attributes[i][offset] = (uint8_t)(lerp(below[i] / 255.0f, attributes[i][offset] / 255.0f, maskCoverage[i][offset]) * 255.0f + 0.5f);
 			}
 		}
 	}
@@ -161,46 +201,63 @@ void AttributeLayer::serialize(ISerializer& s)
 		s >> Member< float >(L"falloff", m_falloff, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
 		s >> MemberAlignedVector< Shapes, MemberComposite< Shapes > >(L"shapes", m_shapes, AttributePrivate());
 	}
+
+	if (s.getVersion< AttributeLayer >() >= 2)
+		s >> MemberAlignedVector< Mask, MemberComposite< Mask > >(L"masks", m_masks, AttributePrivate());
 }
 
 bool AttributeLayer::importShapes(const Path& assetPath)
 {
 	AlignedVector< ShapeLayer::Shape > attributeShapes[Heightfield::MaxAttributes];
+	AlignedVector< Mask > masks;
 	int32_t count = 0;
 
 	const bool result = ShapeLayer::readOutlines(assetPath, m_fileName, [&](const svg::Shape* svgShape, const ShapeLayer::Shape& outline) {
-		AlignedVector< int32_t > attributes[2];
+		AlignedVector< int32_t > attributes[3];
 		Split< std::wstring, int32_t >::any(svgShape->getAttribute(L"traktor:clearAttributes").getWideString(), L"[], ", attributes[0]);
 		Split< std::wstring, int32_t >::any(svgShape->getAttribute(L"traktor:setAttributes").getWideString(), L"[], ", attributes[1]);
-		if (attributes[0].empty() && attributes[1].empty())
+		Split< std::wstring, int32_t >::any(svgShape->getAttribute(L"traktor:maskAttribute").getWideString(), L"[], ", attributes[2]);
+		if (attributes[0].empty() && attributes[1].empty() && attributes[2].empty())
 			return;
 
 		// Shape is an area where filled and a path where stroked, as drawn in SVG.
 		const svg::Style* style = svgShape->getStyle();
 		const bool area = !style || style->getFillEnable();
 		const bool path = style && style->getStrokeEnable() && outline.width > 0.0f;
+		const float maskFalloff = svgShape->hasAttribute(L"traktor:maskAttributeFalloff") ? std::max(svgShape->getAttribute(L"traktor:maskAttributeFalloff").getFloat(), 0.0f) : -1.0f;
 
-		// Cleared attributes are drawn before set attributes; height is one where set.
-		for (int32_t i = 0; i < 2; ++i)
+		// Cleared attributes are drawn before set attributes, height is one where set; masks are grouped by falloff.
+		for (int32_t i = 0; i < 3; ++i)
 		{
 			for (const int32_t attribute : attributes[i])
 			{
 				if (attribute < 0 || attribute >= Heightfield::MaxAttributes)
 					continue;
 
+				AlignedVector< ShapeLayer::Shape >* shapes = &attributeShapes[attribute];
+				if (i == 2)
+				{
+					size_t m = 0;
+					while (m < masks.size() && !(masks[m].attribute == attribute && masks[m].falloff == maskFalloff))
+						++m;
+					if (m >= masks.size())
+						masks.push_back({ attribute, maskFalloff });
+					shapes = &masks[m].shapes;
+				}
+
 				ShapeLayer::Shape shape = outline;
-				shape.startHeight = shape.endHeight = (float)i;
+				shape.startHeight = shape.endHeight = (i == 1) ? 1.0f : 0.0f;
 				if (area)
 				{
 					shape.path = false;
 					shape.width = 0.0f;
-					attributeShapes[attribute].push_back(shape);
+					shapes->push_back(shape);
 				}
 				if (path)
 				{
 					shape.path = true;
 					shape.width = outline.width;
-					attributeShapes[attribute].push_back(shape);
+					shapes->push_back(shape);
 				}
 			}
 		}
@@ -215,6 +272,7 @@ bool AttributeLayer::importShapes(const Path& assetPath)
 		if (!attributeShapes[i].empty())
 			m_shapes.push_back({ i, attributeShapes[i] });
 	}
+	m_masks = masks;
 
 	if (!m_fileName.empty())
 		log::info << L"Imported " << count << L" attribute shape(s) from \"" << m_fileName.getPathName() << L"\"." << Endl;

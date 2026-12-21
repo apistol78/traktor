@@ -38,9 +38,11 @@ namespace traktor::terrain
 /*! Scene operator which scatter instances of entities over terrain, by density of heightfield attributes.
  * \ingroup Terrain
  *
- * Each cell of a grid, as large as spacing, has one candidate position; the requested number of candidates
- * are picked in order of random value divided by density, skipping those too close to picked ones,
- * to entities already in target layer or to entities scattered by earlier layers.
+ * Each cell of a grid, as large as spacing, has one candidate position; candidates are picked in random order, skipping
+ * those too close to picked ones, to entities already in target layer or to entities scattered into earlier target layers.
+ * Picked candidates scatter an entity by probability of density, until requested number of entities are scattered,
+ * thus density of one scatter entities as dense as spacing allow and lower density proportionally fewer.
+ * Layers of same target layer are picked together, in one random order, so their entities mix.
  */
 class T_DLLCLASS ScatterOnTerrainOperator : public scene::ISceneOperator
 {
@@ -82,6 +84,7 @@ private:
 		float y;
 		int32_t cellX;
 		int32_t cellZ;
+		bool scattered; //!< Entity is scattered by probability of density, otherwise candidate only keep its space.
 	};
 
 	//! Sorted candidates of last scattering of a layer; only as many as have been needed.

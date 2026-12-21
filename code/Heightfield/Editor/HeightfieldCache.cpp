@@ -8,8 +8,6 @@
  */
 #include "Heightfield/Editor/HeightfieldCache.h"
 
-#include "Compress/Zip/DeflateStreamZip.h"
-#include "Compress/Zip/InflateStreamZip.h"
 #include "Core/Containers/AlignedVector.h"
 #include "Core/Io/IStream.h"
 #include "Core/Io/Reader.h"
@@ -26,8 +24,7 @@ namespace traktor::hf
 namespace
 {
 
-const int32_t c_cacheVersion = 5; //!< Bump when evaluation of layers, or how tiles are cached, change.
-const uint32_t c_zipBufferSize = 65536;
+const int32_t c_cacheVersion = 6; //!< Bump when evaluation of layers, or how tiles are cached, change.
 
 //! Channels of cached tiles; one channel for each attribute follow.
 enum Channel : uint32_t
@@ -194,9 +191,7 @@ Ref< Heightfield > HeightfieldCache::read(IPersistentCache* cache, const Key& ke
 		if (channelStream)
 		{
 			const int64_t bytes = getChannelBytes(channel.first, size);
-			Ref< IStream > inflate = new compress::InflateStreamZip(channelStream, c_zipBufferSize);
-			result = (Reader(inflate).read(data, bytes) == bytes);
-			inflate->close();
+			result = (channelStream->read(data, bytes) == bytes);
 			channelStream->close();
 		}
 
@@ -258,9 +253,7 @@ bool HeightfieldCache::write(IPersistentCache* cache, const Key& key, const Heig
 		if (!stream)
 			continue;
 
-		Ref< IStream > deflate = new compress::DeflateStreamZip(stream, c_zipBufferSize);
-		const bool written = (deflate->write(data, bytes) == bytes);
-		deflate->close();
+		const bool written = (stream->write(data, bytes) == bytes);
 		if (!written)
 		{
 			T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_lock);

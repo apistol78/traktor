@@ -77,13 +77,14 @@ public:
 	virtual bool handleCommand(const ui::Command& command) override final;
 
 private:
-	//! Channels of previews, imports and clears; weight of each material is a channel.
+	//! Channels of previews, imports and clears; weight of each material, and density of each attribute, is a channel.
 	enum Channel
 	{
 		ChHeights,
 		ChCuts,
 		ChMaterials,
-		ChColors = ChMaterials + Heightfield::MaxMaterials,
+		ChAttributes = ChMaterials + Heightfield::MaxMaterials,
+		ChColors = ChAttributes + Heightfield::MaxAttributes,
 		ChMask,
 		ChCount
 	};
@@ -120,6 +121,7 @@ private:
 	Ref< ui::ToolBar > m_toolBar;
 	Ref< ui::ToolBarDropDown > m_toolTiles;
 	Ref< ui::ToolBarDropDown > m_toolChannel;
+	Ref< ui::ToolBarDropDown > m_toolNumber;
 	Ref< ui::GridView > m_gridLayers;
 	Ref< ui::Widget > m_previewControl;
 	Ref< ui::Widget > m_tilePreviewControl;
@@ -133,6 +135,9 @@ private:
 	int32_t m_selectedTileZ = 0;
 	int32_t m_layer = -1;
 	bool m_layerDelta = false; //!< Delta option of selected edit layer which its heights are stored as.
+
+	//! Selected channel; material and attribute by selected number.
+	int32_t getChannel() const;
 
 	//! Read, modify and write tiles, and masks, of selected layer in range, inclusive, row by row; modify return false to abort.
 	bool modifyTiles(int32_t tileX0, int32_t tileZ0, int32_t tileX1, int32_t tileZ1, const std::function< bool(Heightfield* tile, uint16_t* mask, int32_t tileX, int32_t tileZ) >& modify);

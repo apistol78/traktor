@@ -35,7 +35,8 @@ namespace traktor::terrain
 /*! Operation data for scattering instances of entities over terrain, by density of heightfield attributes.
  * \ingroup Terrain
  *
- * Layers are scattered in order; entities keep their space from entities scattered by earlier layers.
+ * Layers of same target layer are scattered together so their entities mix; target layers are scattered in order of
+ * their first layer and entities keep their space from entities scattered into earlier target layers.
  * Must be placed before operations which should include scattered entities, such as align to terrain.
  */
 class T_DLLCLASS ScatterOnTerrainOperationData : public scene::ISceneOperationData
@@ -47,8 +48,8 @@ public:
 	struct Layer
 	{
 		resource::Id< world::EntityData > entity; //!< Entity which is scattered.
-		int32_t count = 1000;					  //!< Number of entities scattered over entire terrain.
-		int32_t attribute = 0;					  //!< Heightfield attribute which density control where entities are scattered.
+		int32_t count = 1000;					  //!< Maximum number of entities scattered over entire terrain.
+		int32_t attribute = 0;					  //!< Heightfield attribute; density of one scatter entities as dense as spacing allow, lower density proportionally fewer.
 		std::wstring targetLayer = L"Trees";	  //!< Name of scene layer which entities are added to; created if not in scene.
 		float spacing = 4.0f;					  //!< Minimum distance between entities, and to entities already in target layer; entities of different layers keep average of their spacings.
 

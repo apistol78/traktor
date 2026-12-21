@@ -351,11 +351,15 @@ bool HeightfieldAssetEditor::create(ui::Container* parent)
 	m_toolChannel = new ui::ToolBarDropDown(ui::Command(L"HeightfieldAssetEditor.Channel"), 100_ut, L"Channel");
 	m_toolChannel->add(L"Heights");
 	m_toolChannel->add(L"Cuts");
-	for (int32_t i = 0; i < Heightfield::MaxMaterials; ++i)
-		m_toolChannel->add(L"Material " + toString(i));
+	m_toolChannel->add(L"Material");
+	m_toolChannel->add(L"Attribute");
 	m_toolChannel->add(L"Colors");
 	m_toolChannel->add(L"Mask");
-	m_toolChannel->select(ChHeights);
+	m_toolChannel->select(0);
+
+	// Numbers are listed when material or attribute is selected.
+	m_toolNumber = new ui::ToolBarDropDown(ui::Command(L"HeightfieldAssetEditor.Number"), 50_ut, L"Number");
+	m_toolNumber->setEnable(false);
 
 	m_toolBar = new ui::ToolBar();
 	m_toolBar->create(m_container);
@@ -365,6 +369,7 @@ bool HeightfieldAssetEditor::create(ui::Container* parent)
 	m_toolBar->addItem(new ui::ToolBarButton(L"Move layer down", ui::Command(L"HeightfieldAssetEditor.MoveLayerDown")));
 	m_toolBar->addItem(new ui::ToolBarSeparator());
 	m_toolBar->addItem(m_toolChannel);
+	m_toolBar->addItem(m_toolNumber);
 	m_toolBar->addItem(new ui::ToolBarSeparator());
 	m_toolBar->addItem(new ui::ToolBarButton(L"Import raw...", ui::Command(L"HeightfieldAssetEditor.ImportRaw")));
 	m_toolBar->addItem(new ui::ToolBarButton(L"Import raw into selected tile...", ui::Command(L"HeightfieldAssetEditor.ImportRawTile")));
@@ -463,7 +468,7 @@ bool HeightfieldAssetEditor::handleCommand(const ui::Command& command)
 		command == L"HeightfieldAssetEditor.ClearTile";
 	const bool modify = modifyMask || command == L"HeightfieldAssetEditor.RemapHeights";
 	const HeightfieldAssetLayer* selectedLayer = (m_layer >= 0) ? m_asset->getLayers()[m_layer].c_ptr() : nullptr;
-	if (modify && !(selectedLayer && (selectedLayer->haveData() || (modifyMask && selectedLayer->haveMask() && m_toolChannel->getSelected() == ChMask))))
+	if (modify && !(selectedLayer && (selectedLayer->haveData() || (modifyMask && selectedLayer->haveMask() && getChannel() == ChMask))))
 	{
 		log::error << L"Unable to modify heightfield; select a layer with data, or mask of a layer with mask." << Endl;
 		return true;
@@ -511,6 +516,20 @@ bool HeightfieldAssetEditor::handleCommand(const ui::Command& command)
 		updateFields();
 	}
 	else if (command == L"HeightfieldAssetEditor.Channel")
+	{
+		// Selected number is kept, within range, when changing between material and attribute.
+		const int32_t channel = getChannel();
+		const int32_t numbers = (channel >= ChMaterials && channel < ChAttributes) ? (int32_t)Heightfield::MaxMaterials : ((channel >= ChAttributes && channel < ChColors) ? (int32_t)Heightfield::MaxAttributes : 0);
+		const int32_t number = channel - ((channel < ChAttributes) ? ChMaterials : ChAttributes);
+		m_toolNumber->removeAll();
+		for (int32_t i = 0; i < numbers; ++i)
+			m_toolNumber->add(toString(i));
+		m_toolNumber->select((numbers > 0) ? number : -1);
+		m_toolNumber->setEnable(numbers > 0);
+		m_toolBar->update();
+		updatePreviewImage();
+	}
+	else if (command == L"HeightfieldAssetEditor.Number")
 		updatePreviewImage();
 	else if (command == L"HeightfieldAssetEditor.ImportRaw")
 		importRaw(0, 0, count - 1, count - 1);
@@ -539,6 +558,27 @@ bool HeightfieldAssetEditor::handleCommand(const ui::Command& command)
 		return false;
 
 	return true;
+}
+
+int32_t HeightfieldAssetEditor::getChannel() const
+{
+	// Entries of channel drop down, in order.
+	const int32_t number = std::max(m_toolNumber->getSelected(), 0);
+	switch (m_toolChannel->getSelected())
+	{
+	case 1:
+		return ChCuts;
+	case 2:
+		return ChMaterials + std::min(number, (int32_t)Heightfield::MaxMaterials - 1);
+	case 3:
+		return ChAttributes + std::min(number, (int32_t)Heightfield::MaxAttributes - 1);
+	case 4:
+		return ChColors;
+	case 5:
+		return ChMask;
+	default:
+		return ChHeights;
+	}
 }
 
 bool HeightfieldAssetEditor::modifyTiles(int32_t tileX0, int32_t tileZ0, int32_t tileX1, int32_t tileZ1, const std::function< bool(Heightfield* tile, uint16_t* mask, int32_t tileX, int32_t tileZ) >& modify)
@@ -599,7 +639,7 @@ bool HeightfieldAssetEditor::importRaw(int32_t tileX0, int32_t tileZ0, int32_t t
 	const int64_t fileSize = file->available();
 	file->close();
 
-	const int32_t channel = std::max(m_toolChannel->getSelected(), 0);
+	const int32_t channel = getChannel();
 	const float worldHeight = m_asset->getWorldExtent().y();
 	if (channel == ChMask && m_layer == 0)
 	{
@@ -748,13 +788,15 @@ bool HeightfieldAssetEditor::importRaw(int32_t tileX0, int32_t tileZ0, int32_t t
 
 				if (channel == ChHeights)
 					tile->setGridHeight(x, z, values[0] * heightScale + heightOffset);
-				else if (channel >= ChMaterials && channel < ChColors)
+				else if (channel >= ChMaterials && channel < ChAttributes)
 				{
 					float weights[Heightfield::MaxMaterials];
 					tile->getGridMaterials(x, z, weights);
 					weights[channel - ChMaterials] = values[0];
 					tile->setGridMaterials(x, z, weights);
 				}
+				else if (channel >= ChAttributes && channel < ChColors)
+					tile->setGridAttribute(x, z, (uint8_t)(channel - ChAttributes), (uint8_t)(clamp(values[0], 0.0f, 1.0f) * 255.0f + 0.5f));
 				else if (channel == ChColors)
 					tile->setGridColor(x, z, Color4f(values[0], values[1], values[2], values[3]));
 				else
@@ -769,7 +811,7 @@ bool HeightfieldAssetEditor::importRaw(int32_t tileX0, int32_t tileZ0, int32_t t
 
 bool HeightfieldAssetEditor::clear(int32_t tileX0, int32_t tileZ0, int32_t tileX1, int32_t tileZ1)
 {
-	const int32_t channel = std::max(m_toolChannel->getSelected(), 0);
+	const int32_t channel = getChannel();
 	if (channel == ChMask && m_layer == 0)
 	{
 		log::error << L"Unable to clear; base layer has no mask." << Endl;
@@ -779,7 +821,8 @@ bool HeightfieldAssetEditor::clear(int32_t tileX0, int32_t tileZ0, int32_t tileX
 	return modifyTiles(tileX0, tileZ0, tileX1, tileZ1, [&](Heightfield* tile, uint16_t* mask, int32_t tileX, int32_t tileZ) {
 		const bool haveChannel =
 			(channel == ChHeights || channel == ChCuts || channel == ChMask) ||
-			(channel >= ChMaterials && channel < ChColors && tile->getSplats() != nullptr) ||
+			(channel >= ChMaterials && channel < ChAttributes && tile->getSplats() != nullptr) ||
+			(channel >= ChAttributes && channel < ChColors && tile->getAttributes((uint8_t)(channel - ChAttributes)) != nullptr) ||
 			(channel == ChColors && tile->getColors() != nullptr);
 		if (!haveChannel)
 			return true;
@@ -798,13 +841,15 @@ bool HeightfieldAssetEditor::clear(int32_t tileX0, int32_t tileZ0, int32_t tileX
 					tile->setGridHeight(x, z, 0.5f);
 				else if (channel == ChCuts)
 					tile->setGridCut(x, z, true);
-				else if (channel >= ChMaterials && channel < ChColors)
+				else if (channel >= ChMaterials && channel < ChAttributes)
 				{
 					float weights[Heightfield::MaxMaterials];
 					tile->getGridMaterials(x, z, weights);
 					weights[channel - ChMaterials] = 0.0f;
 					tile->setGridMaterials(x, z, weights);
 				}
+				else if (channel >= ChAttributes && channel < ChColors)
+					tile->setGridAttribute(x, z, (uint8_t)(channel - ChAttributes), 0);
 				else if (channel == ChColors)
 					tile->setGridColor(x, z, c_clearColor);
 		}
@@ -1232,7 +1277,7 @@ bool HeightfieldAssetEditor::readPreview()
 	Preview& preview = m_previews[(m_layer >= 0) ? m_asset->getLayers()[m_layer]->getId() : -1];
 	if (preview.stamps.size() != (size_t)count * count || preview.images[0]->getWidth() != previewTileSize * count)
 	{
-		// Weight of each material is a single channel.
+		// Weight of each material, and density of each attribute, is a single channel.
 		for (int32_t i = 0; i < ChCount; ++i)
 			preview.images[i] = new drawing::Image((i >= ChMaterials && i < ChColors) ? drawing::PixelFormat::getR8() : drawing::PixelFormat::getR8G8B8(), previewTileSize * count, previewTileSize * count);
 		preview.heights.resize(0);
@@ -1287,7 +1332,7 @@ bool HeightfieldAssetEditor::readTilePreview()
 
 	m_tilePreviewStep = calculatePreviewStep(m_tileSize, 1);
 
-	// Weight of each material is a single channel.
+	// Weight of each material, and density of each attribute, is a single channel.
 	const int32_t size = m_tileSize / m_tilePreviewStep;
 	for (int32_t i = 0; i < ChCount; ++i)
 		m_tilePreviewImages[i] = new drawing::Image((i >= ChMaterials && i < ChColors) ? drawing::PixelFormat::getR8() : drawing::PixelFormat::getR8G8B8(), size, size);
@@ -1304,6 +1349,11 @@ void HeightfieldAssetEditor::updatePreview(const Heightfield* heightfield, const
 	const int32_t n = step * step;
 	const int32_t width = images[ChHeights]->getWidth();
 
+	// Attribute layers never written have no density.
+	const uint8_t* attributes[Heightfield::MaxAttributes];
+	for (uint8_t a = 0; a < Heightfield::MaxAttributes; ++a)
+		attributes[a] = heightfield->getAttributes(a);
+
 	// Previews are seen from above, top row is +Z.
 	for (int32_t z = 0; z < size; ++z)
 	{
@@ -1314,20 +1364,26 @@ void HeightfieldAssetEditor::updatePreview(const Heightfield* heightfield, const
 			int32_t cuts = 0;
 			int64_t weights = 0;
 			float materials[Heightfield::MaxMaterials] = { 0.0f };
+			int32_t densities[Heightfield::MaxAttributes] = { 0 };
 			Color4f color(0.0f, 0.0f, 0.0f, 0.0f);
 
 			for (int32_t iz = z * step; iz < (z + 1) * step; ++iz)
 			{
 				for (int32_t ix = x * step; ix < (x + 1) * step; ++ix)
 				{
+					const int32_t sampleIndex = ix + iz * heightfield->getSize();
 					height += heightfield->getGridHeightNearestUnsafe(ix, iz);
 					cuts += heightfield->getGridCut(ix, iz) ? 1 : 0;
-					weights += mask[ix + iz * heightfield->getSize()];
+					weights += mask[sampleIndex];
 
 					float sample[Heightfield::MaxMaterials];
 					heightfield->getGridMaterials(ix, iz, sample);
 					for (int32_t i = 0; i < Heightfield::MaxMaterials; ++i)
 						materials[i] += sample[i];
+
+					for (int32_t a = 0; a < Heightfield::MaxAttributes; ++a)
+						if (attributes[a])
+							densities[a] += attributes[a][sampleIndex];
 
 					color += heightfield->getGridColor(ix, iz);
 				}
@@ -1339,6 +1395,8 @@ void HeightfieldAssetEditor::updatePreview(const Heightfield* heightfield, const
 			images[ChCuts]->setPixel(x0 + x, row, Color4f(solid, solid, solid, 1.0f));
 			for (int32_t i = 0; i < Heightfield::MaxMaterials; ++i)
 				images[ChMaterials + i]->setPixel(x0 + x, row, Color4f(materials[i] / n, 0.0f, 0.0f, 1.0f));
+			for (int32_t a = 0; a < Heightfield::MaxAttributes; ++a)
+				images[ChAttributes + a]->setPixel(x0 + x, row, Color4f(densities[a] / (255.0f * n), 0.0f, 0.0f, 1.0f));
 			images[ChColors]->setPixel(x0 + x, row, (color / Scalar((float)n)).rgb1());
 
 			const float weight = weights / (65535.0f * n);
@@ -1368,10 +1426,10 @@ void HeightfieldAssetEditor::updateHeightImage(const AlignedVector< float >& hei
 
 void HeightfieldAssetEditor::updatePreviewImage()
 {
-	const int32_t channel = std::max(m_toolChannel->getSelected(), 0);
+	const int32_t channel = getChannel();
 	Ref< drawing::Image > images[] = { m_previewImages[channel], m_tilePreviewImages[channel] };
 
-	// Weight of material is shown as grey.
+	// Weight of material, and density of attribute, is shown as grey.
 	if (channel >= ChMaterials && channel < ChColors)
 	{
 		const drawing::SwizzleFilter grey(L"RRR1");
