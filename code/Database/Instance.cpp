@@ -162,6 +162,13 @@ Ref< IStream > Instance::readData(const std::wstring& dataName) const
 	return m_providerInstance->readData(dataName);
 }
 
+Ref< IMappedFile > Instance::mapData(const std::wstring& dataName) const
+{
+	T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_lock);
+	T_ASSERT(m_providerInstance);
+	return m_providerInstance->mapData(dataName);
+}
+
 bool Instance::checkout()
 {
 	T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_lock);

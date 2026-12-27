@@ -14,6 +14,7 @@
 #include "Core/Math/Transform.h"
 #include "Core/Ref.h"
 #include "Core/Serialization/ISerializable.h"
+#include "Model/Model.h"
 
 // import/export mechanism.
 #undef T_DLLCLASS
@@ -36,6 +37,15 @@ class T_DLLCLASS NavMeshChunkAsset : public ISerializable
 	T_RTTI_CLASS;
 
 public:
+	//! Triangulated model of an entity, or terrain.
+	struct Geometry
+	{
+		Ref< const model::Model > model;
+		Transform transform;
+		Guid entityId;
+		uint32_t hash = 0;	//!< Hash of model and transform.
+	};
+
 	struct Terrain
 	{
 		Guid terrain;
@@ -60,10 +70,10 @@ public:
 	Vector4 m_origin = Vector4::zero();		//!< Origin of first chunk in grid.
 	float m_oceanHeight = 0.0f;
 	bool m_oceanClip = false;
-	AlignedVector< Guid > m_entities;		//!< Entities with geometry overlapping chunk.
 	AlignedVector< Terrain > m_terrains;
 	AlignedVector< Modifier > m_modifiers;
-	uint32_t m_stamp = 0;					//!< Stamp of entities and terrain tiles read; output depend on stamp instead of source scene.
+	uint32_t m_stamp = 0;					//!< Stamp of geometry and terrain samples; output depend on stamp instead of source scene and terrains.
+	AlignedVector< Geometry > m_geometries; //!< Geometry of entities overlapping chunk; not serialized, represented by stamp.
 
 	virtual void serialize(ISerializer& s) override final;
 };

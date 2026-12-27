@@ -12,231 +12,142 @@
 #include "Core/Math/MathUtils.h"
 #include "Database/Instance.h"
 #include "Heightfield/Editor/EditLayer.h"
+#include "Heightfield/Editor/EditLayerData.h"
 #include "Heightfield/Editor/HeightfieldAsset.h"
-#include "Heightfield/Editor/TileStorage.h"
+#include "Heightfield/Editor/VirtualHeightfield.h"
 #include "Heightfield/Heightfield.h"
+
+#include <algorithm>
 
 namespace traktor::terrain
 {
 namespace
 {
 
-//! Copy every channel of sample from source into target.
-void copySample(const hf::Heightfield* source, hf::Heightfield* target, int32_t x, int32_t z)
-{
-	target->setGridHeight(x, z, source->getGridHeightNearestUnsafe(x, z));
-	target->setGridCut(x, z, source->getGridCut(x, z));
-
-	for (uint8_t a = 0; a < hf::Heightfield::MaxAttributes; ++a)
-		if (source->getAttributes(a) || target->getAttributes(a))
-			target->setGridAttribute(x, z, a, source->getGridAttributeDensity(x, z, a));
-
-	if (source->getSplats() || target->getSplats())
-	{
-		float weights[hf::Heightfield::MaxMaterials];
-		source->getGridMaterials(x, z, weights);
-		target->setGridMaterials(x, z, weights);
-	}
-
-	if (source->getColors() || target->getColors())
-		target->setGridColor(x, z, source->getGridColor(x, z));
-}
-
-//! Height stored in edit layer for height of sample; delta edit layer store height relative to layers below.
-float storedHeight(const hf::Heightfield* below, int32_t x, int32_t z, float unitY)
-{
-	return below ? unitY - below->getGridHeightNearestUnsafe(x, z) + hf::EditLayer::ZeroDelta / 65535.0f : unitY;
-}
+const int32_t c_blockSize = 256; //!< Samples along each side of blocks which level is evaluated in.
 
 }
 
 T_IMPLEMENT_RTTI_CLASS(L"traktor.terrain.TerrainEditData", TerrainEditData, Object)
 
-bool TerrainEditData::create(const db::Instance* heightfieldInstance, const hf::HeightfieldAsset* heightfieldAsset, int32_t editLayerId, IPersistentCache* cache)
+bool TerrainEditData::create(const db::Instance* heightfieldInstance, const hf::HeightfieldAsset* heightfieldAsset, int32_t editLayerId)
 {
-	m_heightfieldInstance = heightfieldInstance;
-	m_storage = new hf::TileStorage(m_heightfieldInstance, heightfieldAsset, cache);
+	m_asset = heightfieldAsset;
+	m_merged = new hf::VirtualHeightfield(heightfieldInstance, heightfieldAsset);
+	m_level = m_merged;
+	m_edit = nullptr;
 
 	m_worldExtent = heightfieldAsset->getWorldExtent();
 	m_tileCount = heightfieldAsset->getTileCount();
-
-	m_size = m_storage->readSize();
+	m_size = m_merged->getSize();
+	m_tileSize = m_size / m_tileCount;
 	if (m_size <= 0)
 	{
-		log::error << L"Unable to edit terrain; failed to read heightfield size." << Endl;
+		log::error << L"Unable to edit terrain; layers of heightfield must first be evaluated in heightfield editor." << Endl;
 		return false;
 	}
 
 	const auto& layers = heightfieldAsset->getLayers();
-	m_layerCount = (int32_t)layers.size();
-	m_editLayer = -1;
-	for (int32_t i = 0; i < m_layerCount; ++i)
+	for (int32_t i = 0; i < (int32_t)layers.size(); ++i)
 	{
 		const hf::EditLayer* editLayer = dynamic_type_cast< const hf::EditLayer* >(layers[i]);
-		if (layers[i]->getId() == editLayerId && editLayer)
+		if (layers[i]->getId() != editLayerId || !editLayer)
+			continue;
+
+		m_layer = i;
+		m_delta = editLayer->isDelta();
+		m_edit = new hf::EditLayerData(m_merged, editLayerId);
+		if (i < (int32_t)layers.size() - 1)
 		{
-			m_editLayer = i;
-			m_delta = editLayer->isDelta() && i > 0;
+			const int32_t blocks = (m_size + c_blockSize - 1) / c_blockSize;
+			m_level = new hf::VirtualHeightfield(heightfieldInstance, heightfieldAsset);
+			m_evaluated.resize(blocks * blocks, false);
 		}
 	}
-	if (m_editLayer < 0 && editLayerId >= 0)
+	if (!m_edit && editLayerId >= 0)
 	{
 		log::error << L"Unable to edit terrain; no edit layer " << editLayerId << L" in heightfield." << Endl;
 		return false;
 	}
 
-	m_tileSize = m_size / m_tileCount;
-	m_tiles.resize(m_tileCount * m_tileCount);
 	return true;
 }
 
 float TerrainEditData::getGridHeightNearest(int32_t gridX, int32_t gridZ, bool merged)
 {
-	gridX = clamp(gridX, 0, m_size - 1);
-	gridZ = clamp(gridZ, 0, m_size - 1);
-	const Tile* tile = getTile(gridX, gridZ);
-	return tile ? (merged ? tile->merged : tile->level)->getGridHeightNearestUnsafe(gridX, gridZ) : 0.0f;
+	return getHeightfield(gridX, gridZ, merged)->getGridHeightNearest(gridX, gridZ);
 }
 
 float TerrainEditData::getGridHeightBilinear(float gridX, float gridZ, bool merged)
 {
-	const int32_t igridX = clamp((int32_t)gridX, 0, m_size - 2);
-	const int32_t igridZ = clamp((int32_t)gridZ, 0, m_size - 2);
-
-	float hts[] = {
-		getGridHeightNearest(igridX, igridZ, merged),
-		getGridHeightNearest(igridX + 1, igridZ, merged),
-		getGridHeightNearest(igridX, igridZ + 1, merged),
-		getGridHeightNearest(igridX + 1, igridZ + 1, merged)
-	};
-
-	const float fgridX = gridX - igridX;
-	const float fgridZ = gridZ - igridZ;
-
-	// Same triangulation as heightfield.
-	if (fgridX - fgridZ < 0.0f)
-		hts[1] = hts[0] + (hts[3] - hts[2]);
-	else
-		hts[2] = hts[3] + (hts[0] - hts[1]);
-
-	const float hl = hts[0] + (hts[2] - hts[0]) * fgridZ;
-	const float hr = hts[1] + (hts[3] - hts[1]) * fgridZ;
-	return hl + (hr - hl) * fgridX;
+	return getHeightfield((int32_t)gridX, (int32_t)gridZ, merged)->getGridHeightBilinear(gridX, gridZ);
 }
 
 float TerrainEditData::getWorldHeight(float worldX, float worldZ, bool merged)
 {
 	float gridX, gridZ;
 	worldToGrid(worldX, worldZ, gridX, gridZ);
-	return m_worldExtent.y() * (getGridHeightBilinear(gridX, gridZ, merged) - 0.5f);
+	return getHeightfield((int32_t)gridX, (int32_t)gridZ, merged)->getWorldHeight(worldX, worldZ);
 }
 
 void TerrainEditData::setGridHeight(int32_t gridX, int32_t gridZ, float unitY)
 {
-	if (gridX < 0 || gridX >= m_size || gridZ < 0 || gridZ >= m_size)
+	if (!editSample(gridX, gridZ))
 		return;
 
-	Tile* tile = editTile(gridX, gridZ);
-	if (!tile)
-		return;
-
-	// Merged follow change of level until layers above edit layer are evaluated again.
-	if (tile->merged != tile->level)
-		tile->merged->setGridHeight(gridX, gridZ, tile->merged->getGridHeightNearestUnsafe(gridX, gridZ) + unitY - tile->level->getGridHeightNearestUnsafe(gridX, gridZ));
-
-	tile->level->setGridHeight(gridX, gridZ, unitY);
-	tile->edit->setGridHeight(gridX, gridZ, storedHeight(tile->below, gridX, gridZ, unitY));
+	// Merged follow change of level until layers are evaluated again.
+	const float change = unitY - m_level->getGridHeightNearest(gridX, gridZ);
+	m_edit->paint(gridX, gridZ)->setGridHeight(gridX, gridZ, paintedHeight(gridX, gridZ, unitY));
+	m_level->setGridHeight(gridX, gridZ, unitY);
+	if (m_merged != m_level)
+		m_merged->setGridHeight(gridX, gridZ, m_merged->getGridHeightNearest(gridX, gridZ) + change);
 }
 
 bool TerrainEditData::getGridCut(int32_t gridX, int32_t gridZ, bool merged)
 {
-	gridX = clamp(gridX, 0, m_size - 1);
-	gridZ = clamp(gridZ, 0, m_size - 1);
-	const Tile* tile = getTile(gridX, gridZ);
-	return tile ? (merged ? tile->merged : tile->level)->getGridCut(gridX, gridZ) : true;
+	return getHeightfield(gridX, gridZ, merged)->getGridCut(gridX, gridZ);
 }
 
 void TerrainEditData::setGridCut(int32_t gridX, int32_t gridZ, bool cut)
 {
-	if (gridX < 0 || gridX >= m_size || gridZ < 0 || gridZ >= m_size)
+	if (!editSample(gridX, gridZ))
 		return;
 
-	Tile* tile = editTile(gridX, gridZ);
-	if (!tile)
-		return;
-
-	tile->merged->setGridCut(gridX, gridZ, cut);
-	tile->level->setGridCut(gridX, gridZ, cut);
-	tile->edit->setGridCut(gridX, gridZ, cut);
+	m_edit->paint(gridX, gridZ)->setGridCut(gridX, gridZ, cut);
+	m_level->setGridCut(gridX, gridZ, cut);
+	if (m_merged != m_level)
+		m_merged->setGridCut(gridX, gridZ, cut);
 }
 
 uint8_t TerrainEditData::getGridAttributeDensity(int32_t gridX, int32_t gridZ, uint8_t attribute, bool merged)
 {
-	gridX = clamp(gridX, 0, m_size - 1);
-	gridZ = clamp(gridZ, 0, m_size - 1);
-	const Tile* tile = getTile(gridX, gridZ);
-	return tile ? (merged ? tile->merged : tile->level)->getGridAttributeDensity(gridX, gridZ, attribute) : 0;
+	return getHeightfield(gridX, gridZ, merged)->getGridAttributeDensity(gridX, gridZ, attribute);
 }
 
 void TerrainEditData::setGridAttribute(int32_t gridX, int32_t gridZ, uint8_t attribute, uint8_t density)
 {
-	if (gridX < 0 || gridX >= m_size || gridZ < 0 || gridZ >= m_size)
+	if (!editSample(gridX, gridZ))
 		return;
 
-	Tile* tile = editTile(gridX, gridZ);
-	if (!tile)
-		return;
-
-	tile->merged->setGridAttribute(gridX, gridZ, attribute, density);
-	tile->level->setGridAttribute(gridX, gridZ, attribute, density);
-	tile->edit->setGridAttribute(gridX, gridZ, attribute, density);
+	m_edit->paint(gridX, gridZ)->setGridAttribute(gridX, gridZ, attribute, density);
+	m_level->setGridAttribute(gridX, gridZ, attribute, density);
+	if (m_merged != m_level)
+		m_merged->setGridAttribute(gridX, gridZ, attribute, density);
 }
 
 Vector4 TerrainEditData::normalAt(float gridX, float gridZ, bool merged)
 {
-	const float c_distance = 0.5f;
-	const float directions[][2] = {
-		{ -c_distance, -c_distance },
-		{ 0.0f, -c_distance },
-		{ c_distance, -c_distance },
-		{ c_distance, 0.0f },
-		{ c_distance, c_distance },
-		{ 0.0f, 0.0f },
-		{ -c_distance, c_distance },
-		{ -c_distance, 0.0f }
-	};
-
-	const float h0 = getGridHeightBilinear(gridX, gridZ, merged);
-
-	float h[sizeof_array(directions)];
-	for (uint32_t i = 0; i < sizeof_array(directions); ++i)
-		h[i] = getGridHeightBilinear(gridX + directions[i][0], gridZ + directions[i][1], merged);
-
-	const float sx = m_worldExtent.x() / m_size;
-	const float sy = m_worldExtent.y();
-	const float sz = m_worldExtent.z() / m_size;
-
-	Vector4 N = Vector4::zero();
-	for (uint32_t i = 0; i < sizeof_array(directions); ++i)
-	{
-		const uint32_t j = (i + 1) % sizeof_array(directions);
-		const Vector4 d1(directions[i][0] * sx, (h[i] - h0) * sy, directions[i][1] * sz);
-		const Vector4 d2(directions[j][0] * sx, (h[j] - h0) * sy, directions[j][1] * sz);
-		N += cross(d2, d1);
-	}
-	return N.normalized();
+	return getHeightfield((int32_t)gridX, (int32_t)gridZ, merged)->normalAt(gridX, gridZ);
 }
 
 float TerrainEditData::worldToUnit(float worldY) const
 {
-	const float wexy = m_worldExtent.y();
-	return (worldY + wexy * 0.5f) / wexy;
+	return m_merged->worldToUnit(worldY);
 }
 
 void TerrainEditData::worldToGrid(float worldX, float worldZ, float& outGridX, float& outGridZ) const
 {
-	outGridX = m_size * (worldX + m_worldExtent.x() * 0.5f) / m_worldExtent.x() - 0.5f;
-	outGridZ = m_size * (worldZ + m_worldExtent.z() * 0.5f) / m_worldExtent.z() - 0.5f;
+	m_merged->worldToGrid(worldX, worldZ, outGridX, outGridZ);
 }
 
 bool TerrainEditData::getMaterials(int32_t x, int32_t z, float* outWeights, bool merged)
@@ -244,26 +155,19 @@ bool TerrainEditData::getMaterials(int32_t x, int32_t z, float* outWeights, bool
 	if (x < 0 || x >= m_size || z < 0 || z >= m_size)
 		return false;
 
-	const Tile* tile = getTile(x, z);
-	if (!tile)
-		return false;
-
-	(merged ? tile->merged : tile->level)->getGridMaterials(x, z, outWeights);
+	getHeightfield(x, z, merged)->getGridMaterials(x, z, outWeights);
 	return true;
 }
 
 bool TerrainEditData::setMaterials(int32_t x, int32_t z, const float* weights)
 {
-	if (x < 0 || x >= m_size || z < 0 || z >= m_size)
+	if (!editSample(x, z))
 		return false;
 
-	Tile* tile = editTile(x, z);
-	if (!tile)
-		return false;
-
-	tile->merged->setGridMaterials(x, z, weights);
-	tile->level->setGridMaterials(x, z, weights);
-	tile->edit->setGridMaterials(x, z, weights);
+	m_edit->paint(x, z)->setGridMaterials(x, z, weights);
+	m_level->setGridMaterials(x, z, weights);
+	if (m_merged != m_level)
+		m_merged->setGridMaterials(x, z, weights);
 	return true;
 }
 
@@ -272,113 +176,135 @@ bool TerrainEditData::getColor(int32_t x, int32_t z, Color4f& outColor, bool mer
 	if (x < 0 || x >= m_size || z < 0 || z >= m_size)
 		return false;
 
-	const Tile* tile = getTile(x, z);
-	if (!tile)
-		return false;
-
-	outColor = (merged ? tile->merged : tile->level)->getGridColor(x, z);
+	outColor = getHeightfield(x, z, merged)->getGridColor(x, z);
 	return true;
 }
 
 bool TerrainEditData::setColor(int32_t x, int32_t z, const Color4f& color)
 {
-	if (x < 0 || x >= m_size || z < 0 || z >= m_size)
+	if (!editSample(x, z))
 		return false;
 
-	Tile* tile = editTile(x, z);
-	if (!tile)
-		return false;
-
-	tile->merged->setGridColor(x, z, color);
-	tile->level->setGridColor(x, z, color);
-	tile->edit->setGridColor(x, z, color);
+	m_edit->paint(x, z)->setGridColor(x, z, color);
+	m_level->setGridColor(x, z, color);
+	if (m_merged != m_level)
+		m_merged->setGridColor(x, z, color);
 	return true;
 }
 
 bool TerrainEditData::writeHeightfield()
 {
-	for (int32_t i = 0; i < (int32_t)m_tiles.size(); ++i)
+	if (!m_edit || m_edited[0] >= m_edited[2])
+		return true;
+
+	if (!m_edit->save())
+		return false;
+
+	if (m_merged != m_level)
 	{
-		Tile& tile = m_tiles[i];
-		if (!tile.modified)
-			continue;
+		m_merged->setRegion({ m_edited[0] - Margin, m_edited[1] - Margin, m_edited[2] + Margin, m_edited[3] + Margin });
+		const hf::VirtualHeightfield::Region region = m_merged->getRegion();
+		const int32_t width = region.x1 - region.x0;
 
-		RefArray< const hf::Heightfield > tiles;
-		tiles.push_back(tile.edit);
+		AlignedVector< float > heights;
+		heights.reserve((size_t)width * (region.z1 - region.z0));
+		for (int32_t z = region.z0; z < region.z1; ++z)
+			for (int32_t x = region.x0; x < region.x1; ++x)
+				heights.push_back(m_merged->getGridHeightNearest(x, z));
 
-		const AlignedVector< AlignedVector< uint16_t > > masks(1, tile.mask);
-		if (!m_storage->writeLayerTiles(m_editLayer, i % m_tileCount, i / m_tileCount, i % m_tileCount, i / m_tileCount, tiles, &masks))
-			return false;
+		m_asset->evaluate(m_merged);
+		m_merged->setRegion({ 0, 0, m_size, m_size });
 
-		tile.modified = false;
-
-		if (tile.merged != tile.level)
+		// Heights fade into previous heights over margin, as some layers depend on heights outside of region.
+		for (int32_t z = region.z0; z < region.z1; ++z)
 		{
-			Ref< hf::Heightfield > merged = m_storage->readMergedTile(m_worldExtent, i % m_tileCount, i / m_tileCount);
-			if (!merged)
-				return false;
-			tile.merged = merged;
+			for (int32_t x = region.x0; x < region.x1; ++x)
+			{
+				const int32_t distance = std::max({ m_edited[0] - x, x - m_edited[2] + 1, m_edited[1] - z, z - m_edited[3] + 1, 0 });
+				if (distance > 0)
+					m_merged->setGridHeight(x, z, lerp(m_merged->getGridHeightNearest(x, z), heights[(x - region.x0) + (size_t)(z - region.z0) * width], (float)distance / Margin));
+			}
 		}
+	}
+
+	if (!m_merged->save())
+		return false;
+
+	m_edited[0] = m_edited[1] = m_edited[2] = m_edited[3] = 0;
+	return true;
+}
+
+const hf::VirtualHeightfield* TerrainEditData::getHeightfield(int32_t gridX, int32_t gridZ, bool merged)
+{
+	if (merged || m_level == m_merged)
+		return m_merged;
+
+	// Filtered samples also read samples next to them.
+	const int32_t blocks = (m_size + c_blockSize - 1) / c_blockSize;
+	for (int32_t bz = clamp(gridZ - 1, 0, m_size - 1) / c_blockSize; bz <= clamp(gridZ + 2, 0, m_size - 1) / c_blockSize; ++bz)
+	{
+		for (int32_t bx = clamp(gridX - 1, 0, m_size - 1) / c_blockSize; bx <= clamp(gridX + 2, 0, m_size - 1) / c_blockSize; ++bx)
+		{
+			if (m_evaluated[bx + bz * blocks])
+				continue;
+
+			m_level->setRegion({ bx * c_blockSize, bz * c_blockSize, (bx + 1) * c_blockSize, (bz + 1) * c_blockSize });
+			m_asset->evaluate(m_level, m_layer + 1);
+			m_evaluated[bx + bz * blocks] = true;
+		}
+	}
+	return m_level;
+}
+
+bool TerrainEditData::editSample(int32_t x, int32_t z)
+{
+	if (!m_edit || x < 0 || x >= m_size || z < 0 || z >= m_size)
+		return false;
+
+	const bool first = (m_edited[0] >= m_edited[2]);
+	m_edited[0] = first ? x : std::min(m_edited[0], x);
+	m_edited[1] = first ? z : std::min(m_edited[1], z);
+	m_edited[2] = first ? x + 1 : std::max(m_edited[2], x + 1);
+	m_edited[3] = first ? z + 1 : std::max(m_edited[3], z + 1);
+
+	// Edit layer take over sample entirely, thus it's first seeded with sample of its output.
+	const hf::VirtualHeightfield* level = getHeightfield(x, z, false);
+	if (m_edit->getMask(x, z) != 65535)
+	{
+		const float height = paintedHeight(x, z, level->getGridHeightNearest(x, z));
+		hf::VirtualHeightfield* samples = m_edit->paint(x, z);
+		samples->setGridHeight(x, z, height);
+		samples->setGridCut(x, z, level->getGridCut(x, z));
+
+		// Optional channels are only set if they differ, thus not added to layer unless needed.
+		for (uint8_t a = 0; a < hf::Heightfield::MaxAttributes; ++a)
+			if (level->getGridAttributeDensity(x, z, a) != samples->getGridAttributeDensity(x, z, a))
+				samples->setGridAttribute(x, z, a, level->getGridAttributeDensity(x, z, a));
+
+		float weights[hf::Heightfield::MaxMaterials];
+		float paintedWeights[hf::Heightfield::MaxMaterials];
+		level->getGridMaterials(x, z, weights);
+		samples->getGridMaterials(x, z, paintedWeights);
+		if (!std::equal(weights, weights + hf::Heightfield::MaxMaterials, paintedWeights))
+			samples->setGridMaterials(x, z, weights);
+
+		if (level->getGridColor(x, z) != samples->getGridColor(x, z))
+			samples->setGridColor(x, z, level->getGridColor(x, z));
+
+		m_edit->setMask(x, z, 65535);
 	}
 	return true;
 }
 
-TerrainEditData::Tile* TerrainEditData::getTile(int32_t& inoutX, int32_t& inoutZ)
+float TerrainEditData::paintedHeight(int32_t x, int32_t z, float unitY) const
 {
-	const int32_t tileX = inoutX / m_tileSize;
-	const int32_t tileZ = inoutZ / m_tileSize;
-	inoutX -= tileX * m_tileSize;
-	inoutZ -= tileZ * m_tileSize;
+	if (!m_delta)
+		return unitY;
 
-	Tile& tile = m_tiles[tileX + tileZ * m_tileCount];
-	if (!tile.merged && m_editLayer < 0)
-	{
-		// Without edit layer only all layers merged are read.
-		Ref< hf::Heightfield > merged = m_storage->readMergedTile(m_worldExtent, tileX, tileZ);
-		if (!merged || merged->getSize() != m_tileSize)
-		{
-			log::error << L"Unable to read terrain; tile " << tileX << L", " << tileZ << L" missing or size mismatch." << Endl;
-			return nullptr;
-		}
-		tile.merged = tile.level = merged;
-	}
-	else if (!tile.merged)
-	{
-		Ref< hf::Heightfield > edit = m_storage->readLayerTile(m_editLayer, m_worldExtent, tileX, tileZ, &tile.mask);
-		Ref< hf::Heightfield > level = (m_editLayer > 0) ? m_storage->readMergedTile(m_worldExtent, tileX, tileZ, m_editLayer + 1) : edit;
-		Ref< hf::Heightfield > merged = (m_editLayer < m_layerCount - 1) ? m_storage->readMergedTile(m_worldExtent, tileX, tileZ) : level;
-		Ref< hf::Heightfield > below = m_delta ? m_storage->readMergedTile(m_worldExtent, tileX, tileZ, m_editLayer) : nullptr;
-		if (!edit || !level || !merged || edit->getSize() != m_tileSize || level->getSize() != m_tileSize || merged->getSize() != m_tileSize || (m_delta && (!below || below->getSize() != m_tileSize)))
-		{
-			log::error << L"Unable to edit terrain; tile " << tileX << L", " << tileZ << L" missing or size mismatch." << Endl;
-			return nullptr;
-		}
-
-		tile.merged = merged;
-		tile.level = level;
-		tile.edit = edit;
-		tile.below = below;
-	}
-	return &tile;
-}
-
-TerrainEditData::Tile* TerrainEditData::editTile(int32_t& inoutX, int32_t& inoutZ)
-{
-	Tile* tile = getTile(inoutX, inoutZ);
-	if (!tile || !tile->edit)
-		return nullptr;
-
-	// Edit layer take over sample entirely, thus it's first seeded with level sample.
-	uint16_t& weight = tile->mask[inoutX + inoutZ * m_tileSize];
-	if (weight != 65535)
-	{
-		copySample(tile->level, tile->edit, inoutX, inoutZ);
-		tile->edit->setGridHeight(inoutX, inoutZ, storedHeight(tile->below, inoutX, inoutZ, tile->level->getGridHeightNearestUnsafe(inoutX, inoutZ)));
-		weight = 65535;
-	}
-
-	tile->modified = true;
-	return tile;
+	// Output of layer below is output of edit layer without its delta.
+	const float zero = hf::EditLayer::ZeroDelta / 65535.0f;
+	const float delta = (m_edit->getSamples()->getGridHeightNearest(x, z) - zero) * m_edit->getMask(x, z) / 65535.0f;
+	return unitY - (m_level->getGridHeightNearest(x, z) - delta) + zero;
 }
 
 }

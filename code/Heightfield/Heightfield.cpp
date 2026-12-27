@@ -221,7 +221,7 @@ float Heightfield::getGridHeightBilinear(float gridX, float gridZ) const
 
 	const int32_t offset = igridX + igridZ * m_size;
 
-	height_t hts[] = {
+	int32_t hts[] = {
 		m_heights[offset],
 		m_heights[offset + 1],
 		m_heights[offset + m_size],
@@ -447,8 +447,8 @@ void Heightfield::gridToWorld(int32_t gridX, int32_t gridZ, float& outWorldX, fl
 void Heightfield::gridToWorld(float gridX, float gridZ, float& outWorldX, float& outWorldZ) const
 {
 	// Samples are located at texel centers, same as the terrain height map is sampled by the GPU.
-	outWorldX = m_worldCenterFloats[0] + m_worldExtentFloats[0] * ((gridX + 0.5f) / m_size - 0.5f);
-	outWorldZ = m_worldCenterFloats[2] + m_worldExtentFloats[2] * ((gridZ + 0.5f) / m_size - 0.5f);
+	outWorldX = m_worldCenterFloats[0] + (gridX + 0.5f - m_size * 0.5f) * (m_worldExtentFloats[0] / m_size);
+	outWorldZ = m_worldCenterFloats[2] + (gridZ + 0.5f - m_size * 0.5f) * (m_worldExtentFloats[2] / m_size);
 }
 
 Vector4 Heightfield::gridToWorld(float gridX, float gridZ) const

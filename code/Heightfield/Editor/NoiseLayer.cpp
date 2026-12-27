@@ -13,7 +13,8 @@
 #include "Core/Serialization/ISerializer.h"
 #include "Core/Serialization/Member.h"
 #include "Heightfield/Editor/Noise.h"
-#include "Heightfield/Editor/TileStorage.h"
+#include "Heightfield/Editor/LayerMask.h"
+#include "Heightfield/Editor/VirtualHeightfield.h"
 #include "Heightfield/Heightfield.h"
 
 namespace traktor::hf
@@ -21,58 +22,28 @@ namespace traktor::hf
 
 T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.hf.NoiseLayer", 0, NoiseLayer, HeightfieldAssetLayer)
 
-bool NoiseLayer::apply(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, Heightfield* inoutTile) const
+void NoiseLayer::apply(VirtualHeightfield* inoutHeightfield) const
 {
 	if (m_scale <= 0.0f)
-		return true;
+		return;
 
-	const int32_t size = inoutTile->getSize();
-	AlignedVector< uint16_t > mask;
-	if (!storage->readStoredMask(layer, tileX, tileZ, size, mask))
+	const LayerMask mask(inoutHeightfield, getId());
+	const VirtualHeightfield::Region& region = inoutHeightfield->getRegion();
+	for (int32_t z = region.z0; z < region.z1; ++z)
 	{
-		mask.resize(0);
-		mask.resize((size_t)size * size, 65535);
-	}
-
-	for (int32_t z = 0; z < size; ++z)
-	{
-		for (int32_t x = 0; x < size; ++x)
+		for (int32_t x = region.x0; x < region.x1; ++x)
 		{
-			const uint16_t m = mask[x + (size_t)z * size];
+			const uint16_t m = mask.get(x, z);
 			if (m == 0)
 				continue;
 
 			float worldX, worldZ;
-			inoutTile->gridToWorld(x, z, worldX, worldZ);
+			inoutHeightfield->gridToWorld(x, z, worldX, worldZ);
 			const float noise = m_offset + m_amplitude * fbmNoise(worldX / m_scale, worldZ / m_scale, m_octaves, (uint32_t)m_seed);
-			const float height = inoutTile->unitToWorld(inoutTile->getGridHeightNearestUnsafe(x, z));
-			inoutTile->setGridHeight(x, z, inoutTile->worldToUnit(height + noise * m / 65535.0f));
+			const float height = inoutHeightfield->unitToWorld(inoutHeightfield->getGridHeightNearest(x, z));
+			inoutHeightfield->setGridHeight(x, z, inoutHeightfield->worldToUnit(height + noise * m / 65535.0f));
 		}
 	}
-
-	return true;
-}
-
-Ref< Heightfield > NoiseLayer::read(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, AlignedVector< uint16_t >* outMask) const
-{
-	// Noise is added onto layers below, thus layer alone is an empty tile.
-	Ref< Heightfield > tile = storage->createTile(worldExtent, tileX, tileZ);
-	if (!tile)
-		return nullptr;
-
-	const int32_t size = tile->getSize();
-	if (outMask && !storage->readStoredMask(layer, tileX, tileZ, size, *outMask))
-	{
-		outMask->resize(0);
-		outMask->resize((size_t)size * size, 65535);
-	}
-
-	return tile;
-}
-
-bool NoiseLayer::haveMask() const
-{
-	return true;
 }
 
 void NoiseLayer::serialize(ISerializer& s)

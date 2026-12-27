@@ -9,7 +9,7 @@
 #pragma once
 
 #include "Core/Math/Const.h"
-#include "Heightfield/Heightfield.h"
+#include "Heightfield/Editor/VirtualHeightfield.h"
 
 #include <algorithm>
 #include <cmath>
@@ -34,15 +34,15 @@ inline float rangeWeight(float value, float mn, float mx, float blend)
 /*! Height of grid sample in world.
  * \ingroup Heightfield
  */
-inline float gridWorldHeight(const Heightfield* heightfield, int32_t x, int32_t z)
+inline float gridWorldHeight(const VirtualHeightfield* heightfield, int32_t x, int32_t z)
 {
-	return heightfield->unitToWorld(heightfield->getGridHeightNearestUnsafe(x, z));
+	return heightfield->unitToWorld(heightfield->getGridHeightNearest(x, z));
 }
 
 /*! Slope, in degrees, of grid sample from central differences, one sided at edges of heightfield.
  * \ingroup Heightfield
  */
-inline float gridSlope(const Heightfield* heightfield, int32_t x, int32_t z, float spacingX, float spacingZ)
+inline float gridSlope(const VirtualHeightfield* heightfield, int32_t x, int32_t z, float spacingX, float spacingZ)
 {
 	const int32_t size = heightfield->getSize();
 	const int32_t xa = std::max(x - 1, 0);

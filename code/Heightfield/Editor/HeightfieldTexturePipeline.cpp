@@ -11,8 +11,6 @@
 #include "Core/Misc/EnterLeave.h"
 #include "Core/Settings/PropertyBoolean.h"
 #include "Core/Settings/PropertyString.h"
-#include "Core/Thread/Job.h"
-#include "Core/Thread/JobManager.h"
 #include "Database/Database.h"
 #include "Database/Instance.h"
 #include "Drawing/Image.h"
@@ -23,7 +21,7 @@
 #include "Heightfield/Editor/HeightfieldAsset.h"
 #include "Heightfield/Editor/HeightfieldTextureAsset.h"
 #include "Heightfield/Editor/HeightfieldTexturePipeline.h"
-#include "Heightfield/Editor/TileStorage.h"
+#include "Heightfield/Editor/VirtualHeightfield.h"
 #include "Render/Editor/Texture/TextureOutput.h"
 
 namespace traktor::hf
@@ -31,7 +29,6 @@ namespace traktor::hf
 	namespace
 	{
 
-const int32_t c_rowsPerTask = 64;
 
 float fract(float v)
 {
@@ -40,7 +37,7 @@ float fract(float v)
 
 	}
 
-T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.hf.HeightfieldTexturePipeline", 8, HeightfieldTexturePipeline, editor::DefaultPipeline)
+T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.hf.HeightfieldTexturePipeline", 9, HeightfieldTexturePipeline, editor::DefaultPipeline)
 
 bool HeightfieldTexturePipeline::create(const editor::IPipelineSettings* settings, db::Database* database)
 {
@@ -83,9 +80,7 @@ bool HeightfieldTexturePipeline::buildDependencies(
 {
 	const HeightfieldTextureAsset* asset = checked_type_cast< const HeightfieldTextureAsset* >(sourceAsset);
 
-	// Tiles and overviews depend on stamp of tiles read, not on every tile in heightfield instance.
-	if (asset->m_tileX < 0 && asset->m_overviewSize <= 0)
-		pipelineDepends->addDependency(asset->m_heightfield, editor::PdfUse);
+	pipelineDepends->addDependency(asset->m_heightfield, editor::PdfUse);
 
 	pipelineDepends->addDependency< render::TextureOutput >();
 	return true;
@@ -127,59 +122,43 @@ bool HeightfieldTexturePipeline::buildOutput(
 		return false;
 	}
 
-	// Normals of tiles need a border of samples from neighbour tiles.
-	const int32_t border = (asset->m_tileX >= 0 && asset->m_output == HeightfieldTextureAsset::OtNormals) ? 1 : 0;
-
-	Ref< const TileStorage > tileStorage = TileStorage::getShared(heightfieldAssetInstance, heightfieldAsset, pipelineBuilder->getPersistentCache());
-
-	Ref< Heightfield > heightfield;
-	if (asset->m_tileX >= 0)
-		heightfield = tileStorage->readHeightfieldTile(heightfieldAsset->getWorldExtent(), asset->m_tileX, asset->m_tileZ, border);
-	else if (asset->m_overviewSize > 0)
-		heightfield = tileStorage->readHeightfieldOverview(heightfieldAsset->getWorldExtent(), asset->m_overviewSize);
-	else
-		heightfield = tileStorage->readHeightfield(heightfieldAsset->getWorldExtent());
-
-	if (!heightfield)
+	// A tile share its last row and column with tiles next to it.
+	const VirtualHeightfield virtualHeightfield(heightfieldAssetInstance, heightfieldAsset);
+	const VirtualHeightfield* heightfield = (asset->m_tileX < 0 && asset->m_overviewSize > 0) ? virtualHeightfield.getOverview() : &virtualHeightfield;
+	const int32_t tileSize = virtualHeightfield.getSize() / heightfieldAsset->getTileCount();
+	const int32_t x0 = (asset->m_tileX >= 0) ? asset->m_tileX * tileSize : 0;
+	const int32_t z0 = (asset->m_tileX >= 0) ? asset->m_tileZ * tileSize : 0;
+	const int32_t size = (asset->m_tileX >= 0) ? tileSize + 1 : heightfield->getSize();
+	if (size <= 0)
 	{
-		log::error << L"Heightfield pipeline failed; unable to read heights." << Endl;
+		log::error << L"Heightfield pipeline failed; layers of heightfield must first be evaluated in heightfield editor." << Endl;
 		return false;
 	}
-
-	const int32_t size = heightfield->getSize() - 2 * border;
 
 	if (asset->m_output == HeightfieldTextureAsset::OtHeights)
 	{
 		Ref< drawing::Image > outputMap = new drawing::Image(drawing::PixelFormat::getR32F(), size, size);
 
-		// Rows are filled in parallel.
-		AlignedVector< Job::task_t > tasks;
-		for (int32_t v0 = 0; v0 < size; v0 += c_rowsPerTask)
+		for (int32_t v = 0; v < size; ++v)
 		{
-			tasks.push_back([&, v0]() {
-				for (int32_t v = v0; v < std::min(v0 + c_rowsPerTask, size); ++v)
+			for (int32_t u = 0; u < size; ++u)
+			{
+				const float height = heightfield->getGridHeightNearest(x0 + u, z0 + v) * asset->m_scale;
+				if (m_heightFormat == HfARGBEncoded)
 				{
-					for (int32_t u = 0; u < size; ++u)
-					{
-						const float height = heightfield->getGridHeightNearest(u, v) * asset->m_scale;
-						if (m_heightFormat == HfARGBEncoded)
-						{
-							Vector4 enc = Vector4(
-								fract(1.0f * height),
-								fract(255.0f * height),
-								fract(65025.0f * height),
-								fract(160581375.0f * height)
-							);
-							enc -= enc.shuffle< 1, 2, 3, 3 >() * Vector4(1.0 / 255.0f, 1.0f / 255.0f, 1.0f / 255.0f, 0.0f);
-							outputMap->setPixelUnsafe(u, v, Color4f(enc));
-						}
-						else
-							outputMap->setPixelUnsafe(u, v, Color4f(height, height, height, height));
-					}
+					Vector4 enc = Vector4(
+						fract(1.0f * height),
+						fract(255.0f * height),
+						fract(65025.0f * height),
+						fract(160581375.0f * height)
+					);
+					enc -= enc.shuffle< 1, 2, 3, 3 >() * Vector4(1.0 / 255.0f, 1.0f / 255.0f, 1.0f / 255.0f, 0.0f);
+					outputMap->setPixelUnsafe(u, v, Color4f(enc));
 				}
-			});
+				else
+					outputMap->setPixelUnsafe(u, v, Color4f(height, height, height, height));
+			}
 		}
-		JobManager::getInstance().fork(tasks.c_ptr(), tasks.size());
 
 		const render::TextureFormat c_heightTextureFormats[] = { render::TfR16F, render::TfR32F, render::TfR8G8B8A8 };
 
@@ -224,26 +203,18 @@ bool HeightfieldTexturePipeline::buildOutput(
 
 		Ref< drawing::Image > outputMap = new drawing::Image(drawing::PixelFormat::getR8G8B8(), normalSize, normalSize);
 
-		// Rows are filled in parallel.
-		AlignedVector< Job::task_t > tasks;
-		for (int32_t v0 = 0; v0 < normalSize; v0 += c_rowsPerTask)
+		for (int32_t v = 0; v < normalSize; ++v)
 		{
-			tasks.push_back([&, v0]() {
-				for (int32_t v = v0; v < std::min(v0 + c_rowsPerTask, normalSize); ++v)
-				{
-					for (int32_t u = 0; u < normalSize; ++u)
-					{
-						const Vector4 normal = heightfield->normalAt(border + u * normalScale, border + v * normalScale) * Vector4(0.5f, 0.5f, 0.5f, 0.0f) + Vector4(0.5f, 0.5f, 0.5f, 0.0f);
-						outputMap->setPixelUnsafe(u, v, Color4f(
-							normal.x(),
-							normal.z(),
-							normal.y()
-						));
-					}
-				}
-			});
+			for (int32_t u = 0; u < normalSize; ++u)
+			{
+				const Vector4 normal = heightfield->normalAt(x0 + u * normalScale, z0 + v * normalScale) * Vector4(0.5f, 0.5f, 0.5f, 0.0f) + Vector4(0.5f, 0.5f, 0.5f, 0.0f);
+				outputMap->setPixelUnsafe(u, v, Color4f(
+					normal.x(),
+					normal.z(),
+					normal.y()
+				));
+			}
 		}
-		JobManager::getInstance().fork(tasks.c_ptr(), tasks.size());
 
 		Ref< render::TextureOutput > output = new render::TextureOutput();
 		output->m_textureFormat = render::TfInvalid;
@@ -281,7 +252,7 @@ bool HeightfieldTexturePipeline::buildOutput(
 		for (int32_t v = 0; v < size && !holes; ++v)
 		{
 			for (int32_t u = 0; u < size && !holes; ++u)
-				holes = !heightfield->getGridCut(u, v);
+				holes = !heightfield->getGridCut(x0 + u, z0 + v);
 		}
 
 		// Tiles and overviews without holes get a single texel cut map.
@@ -292,7 +263,7 @@ bool HeightfieldTexturePipeline::buildOutput(
 		{
 			for (int32_t u = 0; u < cutSize; ++u)
 			{
-				const float cut = heightfield->getGridCut(u, v) ? 1.0f : 0.0f;
+				const float cut = heightfield->getGridCut(x0 + u, z0 + v) ? 1.0f : 0.0f;
 				outputMap->setPixelUnsafe(u, v, Color4f(cut, cut, cut, cut));
 			}
 		}

@@ -23,14 +23,14 @@
 namespace traktor::hf
 {
 
-/*! Layer which rewrite splats of layer below from its heights and slopes, where its mask cover.
+/*! Layer which rewrite splats of layer below from its heights and slopes.
  * \ingroup Heightfield
  *
  * Each rule weights a material by how well height and slope fit its ranges; weights of
  * all rules are normalized into splats, samples which no rule cover keep their splats.
- * Shapes of SVG file with "traktor:material", index of material, are painted last regardless of mask, in document order;
+ * Shapes of SVG file with "traktor:material", index of material, are painted last, in document order;
  * filled shapes as areas and stroked shapes as paths, fading out over falloff.
- * Mask is stored in heightfield instance and cover entire heightfield unless stored.
+ * Mask is a data channel of layer in instance, and cover entire heightfield unless stored.
  */
 class T_DLLCLASS SplatLayer : public HeightfieldAssetLayer
 {
@@ -60,13 +60,7 @@ public:
 		void serialize(ISerializer& s);
 	};
 
-	virtual bool apply(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, Heightfield* inoutTile) const override final;
-
-	virtual Ref< Heightfield > read(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, AlignedVector< uint16_t >* outMask) const override final;
-
-	virtual bool haveMask() const override final;
-
-	virtual uint32_t getChannels() const override final;
+	virtual void apply(VirtualHeightfield* inoutHeightfield) const override final;
 
 	virtual void serialize(ISerializer& s) override final;
 

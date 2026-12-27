@@ -8,8 +8,6 @@
  */
 #include "Heightfield/Editor/ShapeLayer.h"
 
-#include "Core/Containers/SmallMap.h"
-#include "Core/IRefCount.h"
 #include "Core/Io/FileSystem.h"
 #include "Core/Log/Log.h"
 #include "Core/Math/Aabb2.h"
@@ -23,10 +21,7 @@
 #include "Core/Serialization/Member.h"
 #include "Core/Serialization/MemberAlignedVector.h"
 #include "Core/Serialization/MemberComposite.h"
-#include "Core/Thread/Acquire.h"
-#include "Core/Thread/Semaphore.h"
-#include "Heightfield/Editor/TileStorage.h"
-#include "Heightfield/Heightfield.h"
+#include "Heightfield/Editor/VirtualHeightfield.h"
 #include "Svg/Document.h"
 #include "Svg/IShapeVisitor.h"
 #include "Svg/Parser.h"
@@ -48,17 +43,24 @@ const float c_border = 1.0f;   //!< Metres inside of heightfield border which ou
 const float c_spacing = 1.0f;  //!< Metres between samples of profiles along paths.
 const float c_blend = 1.0f;    //!< Metres along path, per metre from path, over which heights of path are averaged.
 
-//! Profiles of a layer, with its own lock so layers below can be read while it's read.
-struct Profiles : public RefCountImpl< IRefCount >
+//! Square of samples of heightfield; coordinates are relative to its first sample.
+struct Block
 {
-	Semaphore lock;
-	uint64_t stamp = 0;
-	bool valid = false;
-	AlignedVector< AlignedVector< float > > profiles;
-};
+	const VirtualHeightfield* heightfield;
+	int32_t x;
+	int32_t z;
 
-Semaphore s_profilesLock;
-SmallMap< std::wstring, Ref< Profiles > > s_profiles;
+	int32_t getSize() const { return ShapeLayer::BlockSize; }
+
+	void gridToWorld(float gridX, float gridZ, float& outWorldX, float& outWorldZ) const { heightfield->gridToWorld(x + gridX, z + gridZ, outWorldX, outWorldZ); }
+
+	void worldToGrid(float worldX, float worldZ, float& outGridX, float& outGridZ) const
+	{
+		heightfield->worldToGrid(worldX, worldZ, outGridX, outGridZ);
+		outGridX -= x;
+		outGridZ -= z;
+	}
+};
 
 //! Visit every shape of SVG, in document order.
 class ShapeVisitor : public svg::IShapeVisitor
@@ -190,7 +192,7 @@ bool clipSegment(const Aabb2& bounds, Vector2& inoutA, Vector2& inoutB)
 }
 
 //! Range of samples of tile within radius of points; empty if none.
-void reachRange(const Heightfield* tile, const Vector2* points, size_t count, float radius, int32_t& outX0, int32_t& outZ0, int32_t& outX1, int32_t& outZ1)
+void reachRange(const Block* tile, const Vector2* points, size_t count, float radius, int32_t& outX0, int32_t& outZ0, int32_t& outX1, int32_t& outZ1)
 {
 	Aabb2 bounds;
 	for (size_t i = 0; i < count; ++i)
@@ -254,80 +256,37 @@ void ShapeLayer::Shape::serialize(ISerializer& s)
 		s >> Member< bool >(L"relative", relative);
 }
 
-bool ShapeLayer::apply(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, Heightfield* inoutTile) const
+void ShapeLayer::apply(VirtualHeightfield* inoutHeightfield) const
 {
-	AlignedVector< AlignedVector< float > > profiles;
-	if (!readProfiles(storage, layer, worldExtent, profiles))
-		return false;
+	const VirtualHeightfield::Region& region = inoutHeightfield->getRegion();
 
-	AlignedVector< float > heights;
-	AlignedVector< float > coverage;
-	rasterize(m_shapes, m_falloff, worldExtent, inoutTile, heights, coverage, profiles.c_ptr());
+	// Profiles are read before any height is modified.
+	AlignedVector< AlignedVector< float > > profiles;
+	readProfiles(inoutHeightfield, profiles);
 
 	// Shapes are blended over heights of layer below by coverage.
-	const int32_t size = inoutTile->getSize();
-	for (int32_t z = 0; z < size; ++z)
-	{
-		for (int32_t x = 0; x < size; ++x)
-		{
-			const size_t i = x + (size_t)z * size;
-			if (coverage[i] <= 0.0f)
-				continue;
-
-			const float below = inoutTile->unitToWorld(inoutTile->getGridHeightNearestUnsafe(x, z));
-			inoutTile->setGridHeight(x, z, inoutTile->worldToUnit(below * (1.0f - coverage[i]) + heights[i]));
-		}
-	}
-
-	return true;
-}
-
-Ref< Heightfield > ShapeLayer::read(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, AlignedVector< uint16_t >* outMask) const
-{
-	// Shapes are set onto an empty tile; mask is coverage of shapes.
-	Ref< Heightfield > tile = storage->createTile(worldExtent, tileX, tileZ);
-	if (!tile)
-		return nullptr;
-
-	AlignedVector< AlignedVector< float > > profiles;
-	if (!readProfiles(storage, layer, worldExtent, profiles))
-		return nullptr;
-
 	AlignedVector< float > heights;
 	AlignedVector< float > coverage;
-	rasterize(m_shapes, m_falloff, worldExtent, tile, heights, coverage, profiles.c_ptr());
-
-	const int32_t size = tile->getSize();
-	for (int32_t z = 0; z < size; ++z)
+	for (int32_t bz = region.z0; bz < region.z1; bz += BlockSize)
 	{
-		for (int32_t x = 0; x < size; ++x)
+		for (int32_t bx = region.x0; bx < region.x1; bx += BlockSize)
 		{
-			const size_t i = x + (size_t)z * size;
-			if (coverage[i] > 0.0f)
-				tile->setGridHeight(x, z, tile->worldToUnit(heights[i] / coverage[i]));
+			rasterize(m_shapes, m_falloff, inoutHeightfield, bx, bz, heights, coverage, profiles.c_ptr());
+
+			for (int32_t z = bz; z < std::min(bz + BlockSize, region.z1); ++z)
+			{
+				for (int32_t x = bx; x < std::min(bx + BlockSize, region.x1); ++x)
+				{
+					const size_t i = (x - bx) + (size_t)(z - bz) * BlockSize;
+					if (coverage[i] <= 0.0f)
+						continue;
+
+					const float height = inoutHeightfield->unitToWorld(inoutHeightfield->getGridHeightNearest(x, z));
+					inoutHeightfield->setGridHeight(x, z, inoutHeightfield->worldToUnit(height * (1.0f - coverage[i]) + heights[i]));
+				}
+			}
 		}
 	}
-	tile->updateCellBounds();
-
-	if (outMask)
-	{
-		outMask->resize(coverage.size());
-		for (size_t i = 0; i < coverage.size(); ++i)
-			(*outMask)[i] = (uint16_t)(coverage[i] * 65535.0f + 0.5f);
-	}
-
-	return tile;
-}
-
-bool ShapeLayer::isGlobal() const
-{
-	// Relative paths depend on heights below entire path.
-	for (const auto& shape : m_shapes)
-	{
-		if (shape.relative)
-			return true;
-	}
-	return false;
 }
 
 void ShapeLayer::serialize(ISerializer& s)
@@ -493,9 +452,12 @@ bool ShapeLayer::readOutlines(const Path& assetPath, const Path& fileName, const
 	return true;
 }
 
-void ShapeLayer::rasterize(const AlignedVector< Shape >& shapes, float falloff, const Vector4& worldExtent, const Heightfield* tile, AlignedVector< float >& outHeights, AlignedVector< float >& outCoverage, const AlignedVector< float >* profiles)
+void ShapeLayer::rasterize(const AlignedVector< Shape >& shapes, float falloff, const VirtualHeightfield* heightfield, int32_t blockX, int32_t blockZ, AlignedVector< float >& outHeights, AlignedVector< float >& outCoverage, const AlignedVector< float >* profiles)
 {
-	const int32_t size = tile->getSize();
+	const Vector4& worldExtent = heightfield->getWorldExtent();
+	const Block block = { heightfield, blockX, blockZ };
+	const Block* tile = &block;
+	const int32_t size = BlockSize;
 	outHeights.resize(0);
 	outHeights.resize((size_t)size * size, 0.0f);
 	outCoverage.resize(0);
@@ -750,9 +712,12 @@ void ShapeLayer::rasterize(const AlignedVector< Shape >& shapes, float falloff, 
 	}
 }
 
-void ShapeLayer::signedDistance(const AlignedVector< Shape >& shapes, const Vector4& worldExtent, const Heightfield* tile, AlignedVector< float >& outDistances)
+void ShapeLayer::signedDistance(const AlignedVector< Shape >& shapes, const VirtualHeightfield* heightfield, int32_t blockX, int32_t blockZ, AlignedVector< float >& outDistances)
 {
-	const int32_t size = tile->getSize();
+	const Vector4& worldExtent = heightfield->getWorldExtent();
+	const Block block = { heightfield, blockX, blockZ };
+	const Block* tile = &block;
+	const int32_t size = BlockSize;
 	outDistances.resize(0);
 	outDistances.resize((size_t)size * size, -std::numeric_limits< float >::max());
 
@@ -862,42 +827,15 @@ void ShapeLayer::signedDistance(const AlignedVector< Shape >& shapes, const Vect
 	}
 }
 
-bool ShapeLayer::readProfiles(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, AlignedVector< AlignedVector< float > >& outProfiles) const
+void ShapeLayer::readProfiles(const VirtualHeightfield* input, AlignedVector< AlignedVector< float > >& outProfiles) const
 {
-	outProfiles.resize(0);
-	if (!isGlobal())
-		return true;
-
-	const std::wstring key = storage->getCacheKey(layer);
-	const uint64_t stamp = storage->getGlobalStamp(layer);
-
-	Ref< Profiles > entry;
-	{
-		T_ANONYMOUS_VAR(Acquire< Semaphore >)(s_profilesLock);
-		Ref< Profiles >& e = s_profiles[key];
-		if (!e)
-			e = new Profiles();
-		entry = e;
-	}
-
-	// Profiles are read once while other readers of layer wait.
-	T_ANONYMOUS_VAR(Acquire< Semaphore >)(entry->lock);
-
-	if (entry->valid && entry->stamp == stamp)
-	{
-		outProfiles = entry->profiles;
-		return true;
-	}
-
-	const int32_t count = storage->getTileCount();
-	const Vector2 worldSize(worldExtent.x(), worldExtent.z());
-	AlignedVector< AlignedVector< float > > profiles;
+	const Vector2 worldSize(input->getWorldExtent().x(), input->getWorldExtent().z());
+	AlignedVector< AlignedVector< float > >& profiles = outProfiles;
 	AlignedVector< Vector2 > points;
 	AlignedVector< int32_t > counts;
 	AlignedVector< double > sums;
-	Ref< const Heightfield > tile;
-	int32_t tileIndex = -1;
 
+	profiles.resize(0);
 	for (const Shape& shape : m_shapes)
 	{
 		const size_t first = profiles.size();
@@ -911,6 +849,22 @@ bool ShapeLayer::readProfiles(const TileStorage* storage, int32_t layer, const V
 		const Vector2* line = points.c_ptr();
 		for (size_t o = 0; o < counts.size(); ++o)
 		{
+			// Outlines out of reach of region don't affect it.
+			const float reach = shape.width * worldSize.x * 0.5f + m_falloff;
+			Aabb2 bounds;
+			for (int32_t i = 0; i < counts[o]; ++i)
+				bounds.contain(line[i]);
+
+			float x0, z0, x1, z1;
+			input->worldToGrid(bounds.mn.x - reach, bounds.mn.y - reach, x0, z0);
+			input->worldToGrid(bounds.mx.x + reach, bounds.mx.y + reach, x1, z1);
+			const VirtualHeightfield::Region& region = input->getRegion();
+			if (x0 > region.x1 || z0 > region.z1 || x1 < region.x0 || z1 < region.z0)
+			{
+				line += counts[o];
+				continue;
+			}
+
 			AlignedVector< float >& profile = profiles[first + o];
 			float along = 0.0f;
 			for (int32_t i = 0; i + 1 < counts[o]; ++i)
@@ -921,20 +875,7 @@ bool ShapeLayer::readProfiles(const TileStorage* storage, int32_t layer, const V
 				while (profile.size() * c_spacing < along + segmentLength)
 				{
 					const Vector2 p = a + (b - a) * ((profile.size() * c_spacing - along) / segmentLength);
-					const int32_t tx = clamp((int32_t)std::floor((p.x / worldSize.x + 0.5f) * count), 0, count - 1);
-					const int32_t tz = clamp((int32_t)std::floor((p.y / worldSize.y + 0.5f) * count), 0, count - 1);
-					if (tx + tz * count != tileIndex)
-					{
-						tile = (layer > 0) ? storage->readMergedTile(worldExtent, tx, tz, layer) : storage->createTile(worldExtent, tx, tz);
-						if (!tile)
-							return false;
-						tileIndex = tx + tz * count;
-					}
-
-					float gridX, gridZ;
-					tile->worldToGrid(p.x, p.y, gridX, gridZ);
-					const float size = (float)(tile->getSize() - 1);
-					profile.push_back(tile->unitToWorld(tile->getGridHeightBilinear(clamp(gridX, 0.0f, size), clamp(gridZ, 0.0f, size))));
+					profile.push_back(input->getWorldHeight(p.x, p.y));
 				}
 				along += segmentLength;
 			}
@@ -960,11 +901,6 @@ bool ShapeLayer::readProfiles(const TileStorage* storage, int32_t layer, const V
 		}
 	}
 
-	entry->stamp = stamp;
-	entry->valid = true;
-	entry->profiles = profiles;
-	outProfiles = profiles;
-	return true;
 }
 
 }

@@ -14,13 +14,13 @@
 #include "Database/Instance.h"
 #include "Heightfield/Editor/HeightfieldAsset.h"
 #include "Heightfield/Editor/HeightfieldAssetLayer.h"
-#include "Heightfield/Editor/TileStorage.h"
+#include "Heightfield/Editor/RearrangeHeightfield.h"
+#include "Heightfield/Editor/VirtualHeightfield.h"
 #include "Heightfield/Heightfield.h"
 #include "I18N/Text.h"
 #include "Ui/InputDialog.h"
 #include "Ui/NumericEditValidator.h"
 
-#include <cstring>
 
 namespace traktor::hf
 {
@@ -56,9 +56,9 @@ bool CropHeightfieldWizardTool::launch(ui::Widget* parent, editor::IEditor* edit
 		return false;
 	}
 
-	const TileStorage tileStorage(instance, heightfieldAsset);
+	const VirtualHeightfield source(instance, heightfieldAsset);
 
-	const int32_t originalSize = tileStorage.readSize();
+	const int32_t originalSize = source.getSize();
 	if (originalSize <= 0)
 		return false;
 
@@ -88,9 +88,10 @@ bool CropHeightfieldWizardTool::launch(ui::Widget* parent, editor::IEditor* edit
 
 	inputDialog.destroy();
 
-	if (size <= 0)
+	const int32_t tileCount = heightfieldAsset->getTileCount();
+	if (size <= 0 || (size % tileCount) != 0)
 	{
-		log::error << L"Invalid size; must be greater or equal to one." << Endl;
+		log::error << L"Invalid size; must be a multiple of " << tileCount << L", number of tiles along each side." << Endl;
 		return false;
 	}
 
@@ -100,60 +101,7 @@ bool CropHeightfieldWizardTool::launch(ui::Widget* parent, editor::IEditor* edit
 		return false;
 	}
 
-	// Each layer, with its mask, is cropped; layers without stored data are skipped.
-	bool result = true;
-	for (int32_t layer = 0; layer < (int32_t)heightfieldAsset->getLayers().size() && result; ++layer)
-	{
-		if (!heightfieldAsset->getLayers()[layer]->haveData() && !heightfieldAsset->getLayers()[layer]->haveMask())
-			continue;
-
-		AlignedVector< uint16_t > mask;
-		Ref< Heightfield > heightfield = tileStorage.readLayerHeightfield(layer, heightfieldAsset->getWorldExtent(), &mask);
-		if (!heightfield)
-		{
-			result = false;
-			break;
-		}
-
-		Ref< Heightfield > cropped = new Heightfield(size, heightfield->getWorldExtent(), heightfield->getWorldCenter());
-		AlignedVector< uint16_t > croppedMask((size_t)size * size);
-
-		const uint8_t* splats = heightfield->getSplats();
-		const uint8_t* colors = heightfield->getColors();
-		const uint8_t* indices = heightfield->getIndices();
-		uint8_t* croppedSplats = splats ? cropped->createSplats() : nullptr;
-		uint8_t* croppedColors = colors ? cropped->createColors() : nullptr;
-		uint8_t* croppedIndices = indices ? cropped->createIndices() : nullptr;
-
-		for (int32_t iy = 0; iy < size; ++iy)
-		{
-			for (int32_t ix = 0; ix < size; ++ix)
-			{
-				const int32_t sx = clamp(ix + x, 0, originalSize - 1);
-				const int32_t sy = clamp(iy + y, 0, originalSize - 1);
-
-				cropped->setGridHeight(ix, iy, heightfield->getGridHeightNearest(sx, sy));
-				cropped->setGridCut(ix, iy, heightfield->getGridCut(sx, sy));
-
-				for (uint8_t a = 0; a < Heightfield::MaxAttributes; ++a)
-					if (heightfield->getAttributes(a))
-						cropped->setGridAttribute(ix, iy, a, heightfield->getGridAttributeDensity(sx, sy, a));
-
-				const size_t dst = (size_t)ix + (size_t)iy * size;
-				const size_t src = (size_t)sx + (size_t)sy * originalSize;
-				if (croppedSplats)
-					std::memcpy(croppedSplats + dst * 4, splats + src * 4, 4);
-				if (croppedColors)
-					std::memcpy(croppedColors + dst * 4, colors + src * 4, 4);
-				if (croppedIndices)
-					std::memcpy(croppedIndices + dst * 4, indices + src * 4, 4);
-				croppedMask[dst] = mask[src];
-			}
-		}
-
-		result = tileStorage.writeLayerHeightfield(layer, cropped, &croppedMask);
-	}
-
+	const bool result = RearrangeHeightfield().rearrange(instance, heightfieldAsset, tileCount, size / tileCount, x, y);
 	if (!result || !instance->commit())
 	{
 		log::error << L"Unable to crop heightfield; failed to write heightfield." << Endl;

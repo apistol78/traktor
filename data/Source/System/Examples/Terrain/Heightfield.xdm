@@ -7,5 +7,9 @@
 		<item>L0_Attribute1_0_0</item>
 		<item>L0_Cuts_0_0</item>
 		<item>L0_Heights_0_0</item>
+		<item>Output_Attribute0_0_0</item>
+		<item>Output_Attribute1_0_0</item>
+		<item>Output_Cuts_0_0</item>
+		<item>Output_Heights_0_0</item>
 	</blobs>
 </object>

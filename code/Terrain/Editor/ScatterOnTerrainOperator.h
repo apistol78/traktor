@@ -9,10 +9,8 @@
 #pragma once
 
 #include "Core/Containers/AlignedVector.h"
-#include "Core/Containers/SmallMap.h"
 #include "Core/Math/Transform.h"
 #include "Core/Math/Vector4.h"
-#include "Core/Thread/Semaphore.h"
 #include "Scene/Editor/ISceneOperator.h"
 
 #include <string>
@@ -28,12 +26,14 @@
 namespace traktor::hf
 {
 
-class TileStorage;
+class VirtualHeightfield;
 
 }
 
 namespace traktor::terrain
 {
+
+class ScatterOnTerrainOperationData;
 
 /*! Scene operator which scatter instances of entities over terrain, by density of heightfield attributes.
  * \ingroup Terrain
@@ -87,14 +87,6 @@ private:
 		bool scattered; //!< Entity is scattered by probability of density, otherwise candidate only keep its space.
 	};
 
-	//! Sorted candidates of last scattering of a layer; only as many as have been needed.
-	struct CachedCandidates
-	{
-		uint32_t hash = 0;	//!< Hash of heightfield which candidates are gathered from.
-		bool complete = false;	//!< No more candidates exist.
-		AlignedVector< Candidate > candidates;
-	};
-
 	//! Entity scattered by a layer.
 	struct Placement
 	{
@@ -104,33 +96,11 @@ private:
 		int32_t cellZ;
 	};
 
-	//! Entities scattered by last transform of an operation, in order of layers.
-	struct Memo
-	{
-		AlignedVector< Placement > placements;
-		uint32_t lastUsed = 0;
-	};
-
-	mutable Semaphore m_candidatesLock;
-	mutable SmallMap< uint32_t, CachedCandidates > m_candidates;	//!< Keyed by seed and spacing, thus each layer keep its own.
-	mutable Semaphore m_memosLock;
-	mutable SmallMap< uint64_t, Memo > m_memos;	//!< Keyed by everything scattering depends on.
-	mutable uint32_t m_memoCounter = 0;
-
-	/*! Sorted candidates of a layer, gathered from heightfield tiles unless kept from last scattering.
-	 * \param heightfieldHash Hash of heightfield and its stored tiles.
-	 * \param count Number of candidates needed; fewer are returned only if no more exist.
-	 */
-	bool getCandidates(
-		const hf::TileStorage& storage,
-		const Vector4& worldExtent,
-		int32_t tileCount,
-		uint32_t heightfieldHash,
-		uint32_t seed,
-		uint8_t attribute,
-		float spacing,
-		size_t count,
-		AlignedVector< Candidate >& outCandidates
+	//! Every candidate of each layer, in order they are picked.
+	void getCandidates(
+		const hf::VirtualHeightfield& virtualHeightfield,
+		const ScatterOnTerrainOperationData* data,
+		AlignedVector< AlignedVector< Candidate > >& outCandidates
 	) const;
 };
 

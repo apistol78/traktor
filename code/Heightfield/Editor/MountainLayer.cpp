@@ -18,9 +18,11 @@
 #include "Core/Serialization/MemberAlignedVector.h"
 #include "Core/Serialization/MemberComposite.h"
 #include "Heightfield/Editor/Noise.h"
-#include "Heightfield/Editor/TileStorage.h"
+#include "Heightfield/Editor/LayerMask.h"
+#include "Heightfield/Editor/VirtualHeightfield.h"
 #include "Heightfield/Heightfield.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace traktor::hf
@@ -34,81 +36,58 @@ const int32_t c_coverageOctaves = 3;
 
 T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.hf.MountainLayer", 2, MountainLayer, HeightfieldAssetLayer)
 
-bool MountainLayer::apply(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, Heightfield* inoutTile) const
+void MountainLayer::apply(VirtualHeightfield* inoutHeightfield) const
 {
 	if (m_scale <= 0.0f || m_coverageScale <= 0.0f)
-		return true;
-
-	const int32_t size = inoutTile->getSize();
-	AlignedVector< uint16_t > mask;
-	if (!storage->readStoredMask(layer, tileX, tileZ, size, mask))
-	{
-		mask.resize(0);
-		mask.resize((size_t)size * size, 65535);
-	}
+		return;
 
 	// Coverage of footprint scale coverage of mountains, unless layer has no footprint file; flow mode need distance into footprint.
 	const bool flow = m_flow && !m_footprint.empty() && m_flowSpacing > 0.0f;
 	AlignedVector< float > footprintHeights;
 	AlignedVector< float > footprint;
 	AlignedVector< float > distances;
-	if (flow)
-		ShapeLayer::signedDistance(m_footprintShapes, worldExtent, inoutTile, distances);
-	else if (!m_footprint.empty())
-		ShapeLayer::rasterize(m_footprintShapes, m_footprintFalloff, worldExtent, inoutTile, footprintHeights, footprint);
 
-	for (int32_t z = 0; z < size; ++z)
+	const LayerMask mask(inoutHeightfield, getId());
+	const VirtualHeightfield::Region& region = inoutHeightfield->getRegion();
+	for (int32_t bz = region.z0; bz < region.z1; bz += ShapeLayer::BlockSize)
 	{
-		for (int32_t x = 0; x < size; ++x)
+		for (int32_t bx = region.x0; bx < region.x1; bx += ShapeLayer::BlockSize)
 		{
-			const size_t i = x + (size_t)z * size;
-			const uint16_t m = mask[i];
-			float f = !footprint.empty() ? footprint[i] : 1.0f;
 			if (flow)
+				ShapeLayer::signedDistance(m_footprintShapes, inoutHeightfield, bx, bz, distances);
+			else if (!m_footprint.empty())
+				ShapeLayer::rasterize(m_footprintShapes, m_footprintFalloff, inoutHeightfield, bx, bz, footprintHeights, footprint);
+
+			for (int32_t z = bz; z < std::min(bz + ShapeLayer::BlockSize, region.z1); ++z)
 			{
-				const float t = (m_footprintFalloff > 0.0f) ? clamp(distances[i] / m_footprintFalloff, 0.0f, 1.0f) : (distances[i] > 0.0f ? 1.0f : 0.0f);
-				f = t * t * (3.0f - 2.0f * t);
+				for (int32_t x = bx; x < std::min(bx + ShapeLayer::BlockSize, region.x1); ++x)
+				{
+					const size_t i = (x - bx) + (size_t)(z - bz) * ShapeLayer::BlockSize;
+					const uint16_t m = mask.get(x, z);
+					float f = !footprint.empty() ? footprint[i] : 1.0f;
+					if (flow)
+					{
+						const float t = (m_footprintFalloff > 0.0f) ? clamp(distances[i] / m_footprintFalloff, 0.0f, 1.0f) : (distances[i] > 0.0f ? 1.0f : 0.0f);
+						f = t * t * (3.0f - 2.0f * t);
+					}
+					if (m == 0 || f <= 0.0f)
+						continue;
+
+					float worldX, worldZ;
+					inoutHeightfield->gridToWorld(x, z, worldX, worldZ);
+					const float coverage = clamp(m_coverage + m_coverageVariation * fbmNoise(worldX / m_coverageScale, worldZ / m_coverageScale, c_coverageOctaves, (uint32_t)m_coverageSeed), 0.0f, 1.0f) * f;
+					const float ridge = flow ? ridgedNoise(worldX / m_scale, distances[i] / m_flowSpacing, worldZ / m_scale, m_octaves, (uint32_t)m_seed) : ridgedNoise(worldX / m_scale, worldZ / m_scale, m_octaves, (uint32_t)m_seed);
+					const float below = inoutHeightfield->unitToWorld(inoutHeightfield->getGridHeightNearest(x, z));
+
+					float height = below + m_height * coverage * ridge * ridge;
+					if (height > m_capHeight)
+						height = (m_capSoftness > 0.0f) ? m_capHeight + m_capSoftness * std::tanh((height - m_capHeight) / m_capSoftness) : m_capHeight;
+
+					inoutHeightfield->setGridHeight(x, z, inoutHeightfield->worldToUnit(lerp(below, height, m / 65535.0f)));
+				}
 			}
-			if (m == 0 || f <= 0.0f)
-				continue;
-
-			float worldX, worldZ;
-			inoutTile->gridToWorld(x, z, worldX, worldZ);
-			const float coverage = clamp(m_coverage + m_coverageVariation * fbmNoise(worldX / m_coverageScale, worldZ / m_coverageScale, c_coverageOctaves, (uint32_t)m_coverageSeed), 0.0f, 1.0f) * f;
-			const float ridge = flow ? ridgedNoise(worldX / m_scale, distances[i] / m_flowSpacing, worldZ / m_scale, m_octaves, (uint32_t)m_seed) : ridgedNoise(worldX / m_scale, worldZ / m_scale, m_octaves, (uint32_t)m_seed);
-			const float below = inoutTile->unitToWorld(inoutTile->getGridHeightNearestUnsafe(x, z));
-
-			float height = below + m_height * coverage * ridge * ridge;
-			if (height > m_capHeight)
-				height = (m_capSoftness > 0.0f) ? m_capHeight + m_capSoftness * std::tanh((height - m_capHeight) / m_capSoftness) : m_capHeight;
-
-			inoutTile->setGridHeight(x, z, inoutTile->worldToUnit(lerp(below, height, m / 65535.0f)));
 		}
 	}
-
-	return true;
-}
-
-Ref< Heightfield > MountainLayer::read(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, AlignedVector< uint16_t >* outMask) const
-{
-	// Mountains are added onto layers below, thus layer alone is an empty tile.
-	Ref< Heightfield > tile = storage->createTile(worldExtent, tileX, tileZ);
-	if (!tile)
-		return nullptr;
-
-	const int32_t size = tile->getSize();
-	if (outMask && !storage->readStoredMask(layer, tileX, tileZ, size, *outMask))
-	{
-		outMask->resize(0);
-		outMask->resize((size_t)size * size, 65535);
-	}
-
-	return tile;
-}
-
-bool MountainLayer::haveMask() const
-{
-	return true;
 }
 
 void MountainLayer::serialize(ISerializer& s)

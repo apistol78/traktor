@@ -20,7 +20,8 @@
 #include "Core/Serialization/MemberAlignedVector.h"
 #include "Core/Serialization/MemberComposite.h"
 #include "Heightfield/Editor/LayerRules.h"
-#include "Heightfield/Editor/TileStorage.h"
+#include "Heightfield/Editor/LayerMask.h"
+#include "Heightfield/Editor/VirtualHeightfield.h"
 #include "Heightfield/Heightfield.h"
 #include "Svg/Shape.h"
 #include "Svg/Style.h"
@@ -57,137 +58,99 @@ void AttributeLayer::Mask::serialize(ISerializer& s)
 	s >> MemberAlignedVector< ShapeLayer::Shape, MemberComposite< ShapeLayer::Shape > >(L"shapes", shapes);
 }
 
-bool AttributeLayer::apply(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, Heightfield* inoutTile) const
+void AttributeLayer::apply(VirtualHeightfield* inoutHeightfield) const
 {
 	if (m_rules.empty() && m_shapes.empty())
-		return true;
+		return;
 
-	const int32_t size = inoutTile->getSize();
-	AlignedVector< uint16_t > mask;
-	if (!storage->readStoredMask(layer, tileX, tileZ, size, mask))
-	{
-		mask.resize(0);
-		mask.resize((size_t)size * size, 65535);
-	}
-
-	uint8_t* attributes[Heightfield::MaxAttributes] = { nullptr };
 	bool ruled[Heightfield::MaxAttributes] = { false };
+	bool written[Heightfield::MaxAttributes] = { false };
 	for (const Rule& rule : m_rules)
-	{
-		const uint8_t attribute = (uint8_t)clamp(rule.attribute, 0, Heightfield::MaxAttributes - 1);
-		attributes[attribute] = inoutTile->createAttributes(attribute);
-		ruled[attribute] = true;
-	}
-
-	// Density, premultiplied by coverage, and coverage of shapes of each attribute.
-	AlignedVector< float > shapeDensities[Heightfield::MaxAttributes];
-	AlignedVector< float > shapeCoverage[Heightfield::MaxAttributes];
+		ruled[clamp(rule.attribute, 0, Heightfield::MaxAttributes - 1)] = written[clamp(rule.attribute, 0, Heightfield::MaxAttributes - 1)] = true;
 	for (const Shapes& shapes : m_shapes)
+		written[clamp(shapes.attribute, 0, Heightfield::MaxAttributes - 1)] = true;
+
+	const float spacingX = inoutHeightfield->getWorldExtent().x() / inoutHeightfield->getSize();
+	const float spacingZ = inoutHeightfield->getWorldExtent().z() / inoutHeightfield->getSize();
+	const LayerMask mask(inoutHeightfield, getId());
+	const VirtualHeightfield::Region& region = inoutHeightfield->getRegion();
+	for (int32_t bz = region.z0; bz < region.z1; bz += ShapeLayer::BlockSize)
 	{
-		const uint8_t attribute = (uint8_t)clamp(shapes.attribute, 0, Heightfield::MaxAttributes - 1);
-		attributes[attribute] = inoutTile->createAttributes(attribute);
-		ShapeLayer::rasterize(shapes.shapes, m_falloff, worldExtent, inoutTile, shapeDensities[attribute], shapeCoverage[attribute]);
-	}
-
-	// Coverage of masks of written attributes, union of masks of each falloff.
-	AlignedVector< float > maskHeights;
-	AlignedVector< float > coverage;
-	AlignedVector< float > maskCoverage[Heightfield::MaxAttributes];
-	for (const Mask& mask : m_masks)
-	{
-		const uint8_t attribute = (uint8_t)clamp(mask.attribute, 0, Heightfield::MaxAttributes - 1);
-		if (!attributes[attribute])
-			continue;
-
-		ShapeLayer::rasterize(mask.shapes, (mask.falloff >= 0.0f) ? mask.falloff : m_falloff, worldExtent, inoutTile, maskHeights, coverage);
-
-		AlignedVector< float >& covered = maskCoverage[attribute];
-		covered.resize(coverage.size(), 0.0f);
-		for (size_t i = 0; i < coverage.size(); ++i)
-			covered[i] += coverage[i] * (1.0f - covered[i]);
-	}
-
-	float x0, z0, x1, z1;
-	inoutTile->gridToWorld(0, 0, x0, z0);
-	inoutTile->gridToWorld(1, 1, x1, z1);
-	const float spacingX = x1 - x0;
-	const float spacingZ = z1 - z0;
-
-	for (int32_t z = 0; z < size; ++z)
-	{
-		for (int32_t x = 0; x < size; ++x)
+		for (int32_t bx = region.x0; bx < region.x1; bx += ShapeLayer::BlockSize)
 		{
-			const size_t offset = x + (size_t)z * size;
-			const uint16_t m = mask[offset];
-
-			uint8_t below[Heightfield::MaxAttributes];
-			for (int32_t i = 0; i < Heightfield::MaxAttributes; ++i)
+			// Density, premultiplied by coverage, and coverage of shapes of each attribute.
+			AlignedVector< float > shapeDensities[Heightfield::MaxAttributes];
+			AlignedVector< float > shapeCoverage[Heightfield::MaxAttributes];
+			for (const Shapes& shapes : m_shapes)
 			{
-				if (!maskCoverage[i].empty())
-					below[i] = attributes[i][offset];
+				const int32_t attribute = clamp(shapes.attribute, 0, Heightfield::MaxAttributes - 1);
+				ShapeLayer::rasterize(shapes.shapes, m_falloff, inoutHeightfield, bx, bz, shapeDensities[attribute], shapeCoverage[attribute]);
 			}
 
-			// Rules set density of their attributes, partly masked samples are blended with their density.
-			if (m != 0 && !m_rules.empty())
+			// Coverage of masks of written attributes, union of masks of each falloff.
+			AlignedVector< float > maskHeights;
+			AlignedVector< float > coverage;
+			AlignedVector< float > maskCoverage[Heightfield::MaxAttributes];
+			for (const Mask& attributeMask : m_masks)
 			{
-				const float slope = gridSlope(inoutTile, x, z, spacingX, spacingZ);
-				const float height = gridWorldHeight(inoutTile, x, z);
+				const int32_t attribute = clamp(attributeMask.attribute, 0, Heightfield::MaxAttributes - 1);
+				if (!written[attribute])
+					continue;
 
-				float densities[Heightfield::MaxAttributes] = { 0.0f };
-				for (const Rule& rule : m_rules)
+				ShapeLayer::rasterize(attributeMask.shapes, (attributeMask.falloff >= 0.0f) ? attributeMask.falloff : m_falloff, inoutHeightfield, bx, bz, maskHeights, coverage);
+
+				AlignedVector< float >& covered = maskCoverage[attribute];
+				covered.resize(coverage.size(), 0.0f);
+				for (size_t i = 0; i < coverage.size(); ++i)
+					covered[i] += coverage[i] * (1.0f - covered[i]);
+			}
+
+			for (int32_t z = bz; z < std::min(bz + ShapeLayer::BlockSize, region.z1); ++z)
+			{
+				for (int32_t x = bx; x < std::min(bx + ShapeLayer::BlockSize, region.x1); ++x)
 				{
-					const float w = rangeWeight(height, rule.minHeight, rule.maxHeight, rule.heightBlend) * rangeWeight(slope, rule.minSlope, rule.maxSlope, rule.slopeBlend);
-					float& density = densities[clamp(rule.attribute, 0, Heightfield::MaxAttributes - 1)];
-					density = std::max(density, w);
+					const size_t i = (x - bx) + (size_t)(z - bz) * ShapeLayer::BlockSize;
+					// Rules set density of their attributes, partly masked samples are blended with their density.
+					const uint16_t m = mask.get(x, z);
+					float ruleDensities[Heightfield::MaxAttributes] = { 0.0f };
+					if (m != 0 && !m_rules.empty())
+					{
+						const float slope = gridSlope(inoutHeightfield, x, z, spacingX, spacingZ);
+						const float height = gridWorldHeight(inoutHeightfield, x, z);
+						for (const Rule& rule : m_rules)
+						{
+							const float w = rangeWeight(height, rule.minHeight, rule.maxHeight, rule.heightBlend) * rangeWeight(slope, rule.minSlope, rule.maxSlope, rule.slopeBlend);
+							float& density = ruleDensities[clamp(rule.attribute, 0, Heightfield::MaxAttributes - 1)];
+							density = std::max(density, w);
+						}
+					}
+
+					for (int32_t a = 0; a < Heightfield::MaxAttributes; ++a)
+					{
+						if (!written[a])
+							continue;
+
+						const uint8_t below = inoutHeightfield->getGridAttributeDensity(x, z, (uint8_t)a);
+						uint8_t density = below;
+
+						if (ruled[a] && m != 0)
+							density = (uint8_t)(lerp(density / 255.0f, ruleDensities[a], m / 65535.0f) * 255.0f + 0.5f);
+
+						// Shapes are drawn last, over rules and regardless of mask.
+						if (!shapeCoverage[a].empty() && shapeCoverage[a][i] > 0.0f)
+							density = (uint8_t)((density / 255.0f * (1.0f - shapeCoverage[a][i]) + shapeDensities[a][i]) * 255.0f + 0.5f);
+
+						// Masked attributes keep their density from below outside of their mask.
+						if (!maskCoverage[a].empty())
+							density = (uint8_t)(lerp(below / 255.0f, density / 255.0f, maskCoverage[a][i]) * 255.0f + 0.5f);
+
+						if (density != below)
+							inoutHeightfield->setGridAttribute(x, z, (uint8_t)a, density);
+					}
 				}
-
-				const float blend = m / 65535.0f;
-				for (int32_t i = 0; i < Heightfield::MaxAttributes; ++i)
-				{
-					if (ruled[i])
-						attributes[i][offset] = (uint8_t)(lerp(attributes[i][offset] / 255.0f, densities[i], blend) * 255.0f + 0.5f);
-				}
-			}
-
-			// Shapes are drawn last, over rules and regardless of mask.
-			for (int32_t i = 0; i < Heightfield::MaxAttributes; ++i)
-			{
-				if (!shapeCoverage[i].empty() && shapeCoverage[i][offset] > 0.0f)
-					attributes[i][offset] = (uint8_t)((attributes[i][offset] / 255.0f * (1.0f - shapeCoverage[i][offset]) + shapeDensities[i][offset]) * 255.0f + 0.5f);
-			}
-
-			// Masked attributes keep their density from below outside of their mask.
-			for (int32_t i = 0; i < Heightfield::MaxAttributes; ++i)
-			{
-				if (!maskCoverage[i].empty())
-					attributes[i][offset] = (uint8_t)(lerp(below[i] / 255.0f, attributes[i][offset] / 255.0f, maskCoverage[i][offset]) * 255.0f + 0.5f);
 			}
 		}
 	}
-
-	return true;
-}
-
-Ref< Heightfield > AttributeLayer::read(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, AlignedVector< uint16_t >* outMask) const
-{
-	// Attributes depend on layers below, thus layer alone is an empty tile.
-	Ref< Heightfield > tile = storage->createTile(worldExtent, tileX, tileZ);
-	if (!tile)
-		return nullptr;
-
-	const int32_t size = tile->getSize();
-	if (outMask && !storage->readStoredMask(layer, tileX, tileZ, size, *outMask))
-	{
-		outMask->resize(0);
-		outMask->resize((size_t)size * size, 65535);
-	}
-
-	return tile;
-}
-
-bool AttributeLayer::haveMask() const
-{
-	return true;
 }
 
 void AttributeLayer::serialize(ISerializer& s)

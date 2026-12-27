@@ -16,32 +16,25 @@
 #include "Core/Math/Random.h"
 #include "Core/Math/Transform.h"
 #include "Core/Math/Vector4.h"
-#include "Core/Misc/Murmur3.h"
 #include "Core/Misc/SafeDestroy.h"
-#include "Core/Serialization/DeepHash.h"
 #include "Core/Settings/PropertyString.h"
-#include "Core/Thread/Acquire.h"
 #include "Database/Database.h"
 #include "Database/Instance.h"
 #include "Editor/IPipelineCommon.h"
 #include "Editor/IPipelineSettings.h"
 #include "Heightfield/Editor/HeightfieldAsset.h"
 #include "Heightfield/Editor/HeightfieldAssetLayer.h"
-#include "Heightfield/Editor/TileStorage.h"
-#include "Heightfield/Heightfield.h"
+#include "Heightfield/Editor/VirtualHeightfield.h"
 #include "Model/Model.h"
 #include "Scene/Editor/SceneAsset.h"
 #include "Terrain/Editor/AlignToTerrainOperationData.h"
 #include "Terrain/Editor/TerrainAsset.h"
-#include "Terrain/TerrainComponent.h"
 #include "Terrain/TerrainComponentData.h"
 #include "World/Editor/EntityReplicatorCache.h"
 #include "World/Editor/Traverser.h"
-#include "World/Entity.h"
 #include "World/Entity/ExternalEntityData.h"
 #include "World/Entity/GroupComponentData.h"
 #include "World/EntityData.h"
-#include "World/World.h"
 
 #include <algorithm>
 #include <cmath>
@@ -62,9 +55,6 @@ constexpr float c_minUpY = 0.001f;
 
 /*! Maximum entity nesting depth traversed when measuring bounding boxes. */
 constexpr int32_t c_maxEntityDepth = 8;
-
-/*! Number of operations which aligned entities are kept for. */
-constexpr uint32_t c_maxMemos = 16;
 
 /*! Pipeline common interface backed by a scene operator transform context.
  * Lets entity replicators generate models both at pipeline time and from editor preview.
@@ -96,6 +86,14 @@ private:
 	const scene::ISceneOperator::TransformContext& m_context;
 };
 
+/*! Entity to align, and tile of heightfield it's placed in. */
+struct Visit
+{
+	Quaternion randomRotation;
+	world::EntityData* entityData;
+	int32_t tile;
+};
+
 /*! Project rotated bounding box onto XZ plane; out min and max are relative to entity origin. */
 void projectFootprint(const Aabb3& boundingBox, const Quaternion& rotation, Vector4& outMin, Vector4& outMax)
 {
@@ -119,61 +117,11 @@ int32_t footprintSampleCount(float extent, float cellSize)
 	return clamp((int32_t)(extent / cellSize) + 2, 2, c_maxFootprintSamples);
 }
 
-/*! Merged tiles of source heightfield, each read when first sampled. */
-struct TerrainTiles
-{
-	const hf::TileStorage* storage = nullptr;
-	Vector4 worldExtent = Vector4::zero();
-	int32_t size = 0;
-	int32_t tileCount = 1;
-	AlignedVector< Ref< const hf::Heightfield > > tiles;
-};
-
-//! Tile of terrain at world coordinate, clamped onto terrain.
-int32_t terrainTile(float world, float worldExtent, int32_t tileCount)
-{
-	return clamp((int32_t)((world / worldExtent + 0.5f) * tileCount), 0, tileCount - 1);
-}
-
-//! Terrain height, and optionally normal, from loaded tile of instantiated terrain or else from source tile.
-float sampleTerrain(const TerrainComponent* terrainComponent, TerrainTiles& terrainTiles, float worldX, float worldZ, Vector4* outNormal)
-{
-	const Vector4& worldExtent = terrainTiles.worldExtent;
-	const int32_t tileCount = terrainTiles.tileCount;
-	const int32_t tileX = terrainTile(worldX, worldExtent.x(), tileCount);
-	const int32_t tileZ = terrainTile(worldZ, worldExtent.z(), tileCount);
-
-	const hf::Heightfield* heightfield = nullptr;
-	if (terrainComponent && terrainComponent->getTileCount() == tileCount * tileCount)
-		heightfield = terrainComponent->getTileHeightfield(tileX + tileZ * tileCount);
-
-	// Source tiles include a border so samples at tile edges are complete.
-	if (!heightfield)
-	{
-		Ref< const hf::Heightfield >& tile = terrainTiles.tiles[tileX + tileZ * tileCount];
-		if (!tile)
-			tile = terrainTiles.storage->readHeightfieldTile(worldExtent, tileX, tileZ, 1);
-		heightfield = tile;
-	}
-
-	if (!heightfield)
-		return 0.0f;
-
-	if (outNormal)
-	{
-		float gridX, gridZ;
-		heightfield->worldToGrid(worldX, worldZ, gridX, gridZ);
-		*outNormal = heightfield->normalAt(gridX, gridZ);
-	}
-	return heightfield->getWorldHeight(worldX, worldZ);
-}
-
 /*! Sample terrain below entity's projected footprint, relative to entity origin, at no coarser resolution than terrain.
  * Footprint smaller than a cell collapse into a single sample at entity origin; out normals are optional, return number of samples.
  */
 int32_t sampleFootprint(
-	const TerrainComponent* terrainComponent,
-	TerrainTiles& terrainTiles,
+	const hf::VirtualHeightfield& heightfield,
 	float worldX,
 	float worldZ,
 	const Vector4& footprintMin,
@@ -181,7 +129,7 @@ int32_t sampleFootprint(
 	Vector4* outPositions,
 	Vector4* outNormals)
 {
-	const float cellSize = terrainTiles.worldExtent.x() / (float)terrainTiles.size;
+	const float cellSize = heightfield.getWorldExtent().x() / (float)heightfield.getSize();
 	const float extentX = footprintMax.x() - footprintMin.x();
 	const float extentZ = footprintMax.z() - footprintMin.z();
 
@@ -199,11 +147,13 @@ int32_t sampleFootprint(
 			const float fx = (countX > 1) ? (float)ix / (float)(countX - 1) : 0.5f;
 			const float worldSampleX = worldX + footprintMin.x() + extentX * fx;
 
-			outPositions[count] = Vector4(
-				worldSampleX,
-				sampleTerrain(terrainComponent, terrainTiles, worldSampleX, worldSampleZ, outNormals ? &outNormals[count] : nullptr),
-				worldSampleZ,
-				1.0f);
+			outPositions[count] = Vector4(worldSampleX, heightfield.getWorldHeight(worldSampleX, worldSampleZ), worldSampleZ, 1.0f);
+			if (outNormals)
+			{
+				float gridX, gridZ;
+				heightfield.worldToGrid(worldSampleX, worldSampleZ, gridX, gridZ);
+				outNormals[count] = heightfield.normalAt(gridX, gridZ);
+			}
 
 			++count;
 		}
@@ -264,58 +214,6 @@ float resolveHeight(
 	default:
 		return lowest;
 	}
-}
-
-/*! Key of everything alignment of entity depends on, terrain by stamps of tiles under its footprint.
- * Tiles of instantiated terrain aren't stamped, thus no key if any of them is sampled.
- */
-bool alignmentKey(
-	const TerrainComponent* terrainComponent,
-	const TerrainTiles& terrainTiles,
-	const AlignedVector< uint32_t >& tileStamps,
-	const Transform& transform,
-	const Aabb3& boundingBox,
-	const Quaternion& randomRotation,
-	uint64_t& outKey)
-{
-	const Vector4& worldExtent = terrainTiles.worldExtent;
-	const int32_t tileCount = terrainTiles.tileCount;
-	const bool instantiated = terrainComponent && terrainComponent->getTileCount() == tileCount * tileCount;
-
-	// Footprint in any orientation is within bounding box radius from entity origin.
-	const Vector4 position = transform.translation();
-	const float radius = boundingBox.empty() ? 0.0f : (float)max(boundingBox.mn.absolute(), boundingBox.mx.absolute()).xyz0().length();
-	const int32_t tileX0 = terrainTile(position.x() - radius, worldExtent.x(), tileCount);
-	const int32_t tileX1 = terrainTile(position.x() + radius, worldExtent.x(), tileCount);
-	const int32_t tileZ0 = terrainTile(position.z() - radius, worldExtent.z(), tileCount);
-	const int32_t tileZ1 = terrainTile(position.z() + radius, worldExtent.z(), tileCount);
-
-	Murmur3 hashes[] = { 0u, 1u };
-	for (auto& hash : hashes)
-	{
-		hash.begin();
-		hash.feedBuffer(&transform, sizeof(transform));
-		hash.feedBuffer(&boundingBox, sizeof(boundingBox));
-		hash.feedBuffer(&randomRotation, sizeof(randomRotation));
-	}
-
-	for (int32_t tz = tileZ0; tz <= tileZ1; ++tz)
-	{
-		for (int32_t tx = tileX0; tx <= tileX1; ++tx)
-		{
-			const int32_t tile = tx + tz * tileCount;
-			if (instantiated && terrainComponent->getTileHeightfield(tile) != nullptr)
-				return false;
-			for (auto& hash : hashes)
-				hash.feedBuffer(&tileStamps[tile], sizeof(uint32_t));
-		}
-	}
-
-	for (auto& hash : hashes)
-		hash.end();
-
-	outKey = ((uint64_t)hashes[1].get() << 32) | hashes[0].get();
-	return true;
 }
 
 const world::EntityData* findTerrainInScene(scene::SceneAsset* sceneAsset)
@@ -564,54 +462,15 @@ bool AlignToTerrainOperator::transform(
 	if (!heightfieldAsset)
 		return true;
 
-	// Tiles are read through cache of decoded tiles which is shared by all storages.
-	const hf::TileStorage storage(heightfieldInstance, heightfieldAsset, context.getPersistentCache());
-	TerrainTiles terrainTiles;
-	terrainTiles.storage = &storage;
-	terrainTiles.worldExtent = heightfieldAsset->getWorldExtent();
-	terrainTiles.size = storage.readSize();
-	terrainTiles.tileCount = heightfieldAsset->getTileCount();
-	terrainTiles.tiles.resize(terrainTiles.tileCount * terrainTiles.tileCount);
-	if (terrainTiles.size <= 0)
+	const hf::VirtualHeightfield virtualHeightfield(heightfieldInstance, heightfieldAsset);
+	if (virtualHeightfield.getSize() <= 0)
 		return true;
-
-	// Alignment depends on tile and its neighbours within border.
-	AlignedVector< uint32_t > tileStamps(terrainTiles.tiles.size());
-	for (int32_t tz = 0; tz < terrainTiles.tileCount; ++tz)
-		for (int32_t tx = 0; tx < terrainTiles.tileCount; ++tx)
-			tileStamps[tx + tz * terrainTiles.tileCount] = storage.readStamp(tx - 1, tz - 1, tx + 1, tz + 1);
-
-	// Loaded tiles of instantiated terrain are used if available, avoid reading them from database.
-	const TerrainComponent* terrainComponent = nullptr;
-	if (world::World* world = context.getWorld())
-	{
-		world::Entity* terrainEntity = world->getEntity(terrainEntityData->getId());
-		terrainComponent = terrainEntity ? terrainEntity->getComponent< TerrainComponent >() : nullptr;
-	}
-
-	// Entities aligned by last transform of same operation are reused as long as everything they're aligned from is the same.
-	const uint32_t dataHash = DeepHash(data).get();
-	const Guid heightfieldId = heightfieldInstance->getGuid();
-	Murmur3 memoHash;
-	memoHash.begin();
-	memoHash.feedBuffer(&dataHash, sizeof(dataHash));
-	memoHash.feedBuffer((const uint8_t*)heightfieldId, 16);
-	memoHash.end();
-	const uint32_t memoKey = memoHash.get();
-
-	AlignedVector< Aligned > lastMemo;
-	{
-		T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_memosLock);
-		const auto it = m_memos.find(memoKey);
-		if (it != m_memos.end())
-			lastMemo.swap(it->second.aligned);
-	}
-	AlignedVector< Aligned > memo;
 
 	const AlignedVector< std::wstring >& layerFilters = data->getLayers();
 	const AlignToTerrainOperationData::Orientation orientation = data->getOrientation();
 	const AlignToTerrainOperationData::GroundFit groundFit = data->getGroundFit();
 	const Vector4 up(0.0f, 1.0f, 0.0f, 0.0f);
+	const int32_t tileSize = virtualHeightfield.getSize() / virtualHeightfield.getTileCount();
 
 	TransformContextPipelineCommon pipelineCommon(context);
 	boundingBoxCache_t boundingBoxCache;
@@ -623,7 +482,6 @@ bool AlignToTerrainOperator::transform(
 	Vector4 sampleNormals[c_maxFootprintSamplesTotal];
 
 	uint32_t aligned = 0;
-	uint32_t reused = 0;
 	for (auto layer : inoutSceneAsset->getLayers())
 	{
 		if (!layer)
@@ -636,8 +494,9 @@ bool AlignToTerrainOperator::transform(
 		if (!group)
 			continue;
 
+		// Random rotations are drawn in order of entities in layer.
 		Random rndm;
-
+		AlignedVector< Visit > visits;
 		for (auto entityData : group->getEntityData())
 		{
 			if (!entityData)
@@ -646,6 +505,39 @@ bool AlignToTerrainOperator::transform(
 			if (entityData->getComponent< TerrainComponentData >() != nullptr)
 				continue;
 
+			Quaternion randomRotation = Quaternion::identity();
+			if (orientation == AlignToTerrainOperationData::Orientation::AlignRandomHeading || orientation == AlignToTerrainOperationData::Orientation::RandomHeading)
+				randomRotation = Quaternion::fromEulerAngles(rndm.nextFloat() * TWO_PI, 0.0f, 0.0f);
+			else if (orientation == AlignToTerrainOperationData::Orientation::Random)
+			{
+				// Uniformly distributed rotation (Shoemake).
+				const float u = rndm.nextFloat();
+				const float a = rndm.nextFloat() * TWO_PI;
+				const float b = rndm.nextFloat() * TWO_PI;
+				randomRotation = Quaternion(
+					std::sqrt(1.0f - u) * std::sin(a),
+					std::sqrt(1.0f - u) * std::cos(a),
+					std::sqrt(u) * std::sin(b),
+					std::sqrt(u) * std::cos(b));
+			}
+
+			float gridX, gridZ;
+			const Vector4 position = entityData->getTransform().translation();
+			virtualHeightfield.worldToGrid(position.x(), position.z(), gridX, gridZ);
+			const int32_t tileX = clamp((int32_t)gridX, 0, virtualHeightfield.getSize() - 1) / tileSize;
+			const int32_t tileZ = clamp((int32_t)gridZ, 0, virtualHeightfield.getSize() - 1) / tileSize;
+			visits.push_back({ randomRotation, entityData, tileX + tileZ * virtualHeightfield.getTileCount() });
+		}
+
+		// Entities of same tile are aligned together, so each tile is only loaded once.
+		std::sort(visits.begin(), visits.end(), [](const Visit& lh, const Visit& rh) {
+			return lh.tile < rh.tile;
+		});
+
+		for (const auto& visit : visits)
+		{
+			world::EntityData* entityData = visit.entityData;
+			const Quaternion& randomRotation = visit.randomRotation;
 			const Transform current = entityData->getTransform();
 			const Vector4 position = current.translation();
 			const float worldX = position.x();
@@ -677,40 +569,6 @@ bool AlignToTerrainOperator::transform(
 			else if (groundFit != AlignToTerrainOperationData::GroundFit::Center)
 				boundingBox = calculateContactBoundingBox(&pipelineCommon, entityData, data->getContactRatio(), boundingBoxCache, 0);
 
-			// Random rotation is drawn in order of entities in layer, thus part of key.
-			Quaternion randomRotation = Quaternion::identity();
-			if (orientation == AlignToTerrainOperationData::Orientation::AlignRandomHeading || orientation == AlignToTerrainOperationData::Orientation::RandomHeading)
-				randomRotation = Quaternion::fromEulerAngles(rndm.nextFloat() * TWO_PI, 0.0f, 0.0f);
-			else if (orientation == AlignToTerrainOperationData::Orientation::Random)
-			{
-				// Uniformly distributed rotation (Shoemake).
-				const float u = rndm.nextFloat();
-				const float a = rndm.nextFloat() * TWO_PI;
-				const float b = rndm.nextFloat() * TWO_PI;
-				randomRotation = Quaternion(
-					std::sqrt(1.0f - u) * std::sin(a),
-					std::sqrt(1.0f - u) * std::cos(a),
-					std::sqrt(u) * std::sin(b),
-					std::sqrt(u) * std::cos(b));
-			}
-
-			uint64_t key = 0;
-			const bool keyed = alignmentKey(terrainComponent, terrainTiles, tileStamps, current, boundingBox, randomRotation, key);
-			if (keyed)
-			{
-				const auto it = std::lower_bound(lastMemo.begin(), lastMemo.end(), key, [](const Aligned& lh, uint64_t rh) {
-					return lh.key < rh;
-				});
-				if (it != lastMemo.end() && it->key == key)
-				{
-					entityData->setTransform(it->transform);
-					memo.push_back(*it);
-					++aligned;
-					++reused;
-					continue;
-				}
-			}
-
 			Vector4 footprintMin = Vector4::zero();
 			Vector4 footprintMax = Vector4::zero();
 
@@ -723,8 +581,7 @@ bool AlignToTerrainOperator::transform(
 					projectFootprint(boundingBox, rotation, footprintMin, footprintMax);
 
 				const int32_t count = sampleFootprint(
-					terrainComponent,
-					terrainTiles,
+					virtualHeightfield,
 					worldX,
 					worldZ,
 					footprintMin,
@@ -773,8 +630,7 @@ bool AlignToTerrainOperator::transform(
 			}
 
 			const int32_t count = sampleFootprint(
-				terrainComponent,
-				terrainTiles,
+				virtualHeightfield,
 				worldX,
 				worldZ,
 				footprintMin,
@@ -794,33 +650,11 @@ bool AlignToTerrainOperator::transform(
 
 			const Transform transform(Vector4(worldX, worldY, worldZ, 1.0f), rotation);
 			entityData->setTransform(transform);
-			if (keyed)
-				memo.push_back({ key, transform });
 			++aligned;
 		}
 	}
 
-	std::sort(memo.begin(), memo.end(), [](const Aligned& lh, const Aligned& rh) {
-		return lh.key < rh.key;
-	});
-	{
-		T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_memosLock);
-		Memo& stored = m_memos[memoKey];
-		stored.aligned.swap(memo);
-		stored.lastUsed = ++m_memoCounter;
-
-		// Least recently used memo is dropped, since operations which are edited leave theirs behind.
-		if (m_memos.size() > c_maxMemos)
-		{
-			auto oldest = m_memos.begin();
-			for (auto it = m_memos.begin(); it != m_memos.end(); ++it)
-				if (it->second.lastUsed < oldest->second.lastUsed)
-					oldest = it;
-			m_memos.erase(oldest);
-		}
-	}
-
-	log::debug << L"AlignToTerrain; aligned " << aligned << L" entities to terrain, " << reused << L" unchanged." << Endl;
+	log::debug << L"AlignToTerrain; aligned " << aligned << L" entities to terrain." << Endl;
 	return true;
 }
 

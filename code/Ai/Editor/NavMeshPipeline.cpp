@@ -12,6 +12,7 @@
 #include "Ai/Editor/NavMeshChunkAsset.h"
 #include "Ai/NavMeshModifierEntityComponentData.h"
 #include "Ai/NavMeshResource.h"
+#include "Core/Containers/SmallMap.h"
 #include "Core/Containers/SmallSet.h"
 #include "Core/Io/IStream.h"
 #include "Core/Io/Writer.h"
@@ -27,6 +28,7 @@
 #include "Core/Settings/PropertyString.h"
 #include "Core/Thread/Acquire.h"
 #include "Core/Thread/JobManager.h"
+#include "Core/Thread/Semaphore.h"
 #include "Database/Database.h"
 #include "Database/Instance.h"
 #include "Editor/IPipelineBuilder.h"
@@ -34,7 +36,7 @@
 #include "Editor/IPipelineSettings.h"
 #include "Heightfield/Editor/ConvertHeightfield.h"
 #include "Heightfield/Editor/HeightfieldAsset.h"
-#include "Heightfield/Editor/TileStorage.h"
+#include "Heightfield/Editor/VirtualHeightfield.h"
 #include "Heightfield/Heightfield.h"
 #include "Model/Model.h"
 #include "Model/ModelFormat.h"
@@ -50,6 +52,7 @@
 #include "World/Entity/VolumeComponentData.h"
 #include "World/EntityData.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstring>
 #include <DetourCommon.h>
@@ -68,6 +71,7 @@ const float c_oceanThreshold = 0.25f;
 const float c_heightfieldMaxError = 0.05f;
 const int32_t c_chunkMaxTilePolys = 256;	//!< Leaves 14 bits of a poly reference for tiles, room for 10 chunks of 40x40 tiles.
 const int32_t c_entitiesPerTask = 256;		//!< Entities replicated per forked task, keeps job count low in heavily scattered scenes.
+const int32_t c_geometriesPerTask = 16;		//!< Geometries merged per forked task.
 const Guid c_guidChunkSeed(L"{E3CE3750-CF25-4140-AD12-69220FA956C7}");
 
 class BuildContext : public rcContext
@@ -76,22 +80,6 @@ protected:
 	virtual void doLog(const rcLogCategory /*category*/, const char* msg, const int /*len*/)
 	{
 		T_DEBUG(mbstows(msg));
-	}
-};
-
-struct NavMeshSourceModel
-{
-	Ref< const model::Model > model;
-	Transform transform;
-	Guid entityId;
-
-	NavMeshSourceModel() = default;
-
-	NavMeshSourceModel(const model::Model* model_, const Transform& transform_, const Guid& entityId_)
-		: model(model_)
-		, transform(transform_)
-		, entityId(entityId_)
-	{
 	}
 };
 
@@ -111,9 +99,8 @@ struct NavMeshTerrain
 //! Geometry and settings gathered from source scene.
 struct NavMeshSource
 {
-	AlignedVector< NavMeshSourceModel > models;
+	AlignedVector< NavMeshChunkAsset::Geometry > geometries;
 	AlignedVector< NavMeshTerrain > terrains;
-	SmallMap< Guid, uint32_t > entityHashes;	//!< Hash of each entity with geometry, if requested.
 	Aabb3 maximumBounds;
 	float oceanHeight = -std::numeric_limits< float >::max();
 	bool oceanClip = false;
@@ -191,89 +178,91 @@ void getTerrainTileRange(const hf::HeightfieldAsset* heightfieldAsset, const Aab
 	outRange[3] = clamp((int32_t)std::floor((localBounds.mx.z() + worldExtent.z() * 0.5f - c_epsilon) / tileDepth), 0, tileCount - 1);
 }
 
-//! Stamp of terrain tiles overlapping bounds.
-uint32_t readTerrainStamp(editor::IPipelineBuilder* pipelineBuilder, const NavMeshTerrain& terrain, const Aabb3& bounds)
+//! Number of samples which cover border.
+int32_t getTerrainBorderSamples(const hf::VirtualHeightfield* heightfield, float border)
 {
-	Ref< db::Instance > heightfieldInstance;
-	Ref< const hf::HeightfieldAsset > heightfieldAsset;
-	if (!readTerrainHeightfield(pipelineBuilder, terrain.terrain, heightfieldInstance, heightfieldAsset))
-		return 0;
-
-	int32_t range[4];
-	getTerrainTileRange(heightfieldAsset, bounds.transform(terrain.transform.inverse()), range);
-
-	Ref< const hf::TileStorage > tileStorage = hf::TileStorage::getShared(heightfieldInstance, heightfieldAsset, pipelineBuilder->getPersistentCache());
-	return DeepHash(heightfieldAsset).get() + tileStorage->readStamp(range[0], range[1], range[2], range[3]);
+	return (border > 0.0f) ? (int32_t)std::ceil(border * heightfield->getSize() / heightfield->getWorldExtent().x()) + 1 : 0;
 }
 
 /*! Convert heightfield tiles of terrain overlapping bounds, or every tile if bounds are empty, at full resolution.
- * Tiles include enough samples of their neighbours to cover border around bounds.
+ * Tiles include enough samples around them to cover border around bounds.
  */
-bool createTerrainModels(editor::IPipelineBuilder* pipelineBuilder, const NavMeshTerrain& terrain, const Aabb3& bounds, float border, AlignedVector< NavMeshSourceModel >& outNavModels)
+bool createTerrainModels(editor::IPipelineBuilder* pipelineBuilder, const NavMeshTerrain& terrain, const Aabb3& bounds, float border, AlignedVector< NavMeshChunkAsset::Geometry >& outGeometries)
 {
 	Ref< db::Instance > heightfieldInstance;
 	Ref< const hf::HeightfieldAsset > heightfieldAsset;
 	if (!readTerrainHeightfield(pipelineBuilder, terrain.terrain, heightfieldInstance, heightfieldAsset))
 		return false;
 
-	const Vector4& worldExtent = heightfieldAsset->getWorldExtent();
-	Ref< const hf::TileStorage > tileStorage = hf::TileStorage::getShared(heightfieldInstance, heightfieldAsset, pipelineBuilder->getPersistentCache());
+	const hf::VirtualHeightfield virtualHeightfield(heightfieldInstance, heightfieldAsset);
 	const int32_t tileCount = heightfieldAsset->getTileCount();
+	const int32_t size = virtualHeightfield.getSize();
+	if (size <= 0)
+		return false;
 
 	int32_t range[4];
 	getTerrainTileRange(heightfieldAsset, bounds.empty() ? bounds : bounds.transform(terrain.transform.inverse()), range);
 
-	int32_t borderSamples = 0;
-	if (border > 0.0f)
+	const int32_t borderSamples = getTerrainBorderSamples(&virtualHeightfield, border);
+	const int32_t tileSize = size / tileCount;
+	for (int32_t tz = range[1]; tz <= range[3]; ++tz)
 	{
-		const int32_t size = tileStorage->readSize();
-		if (size <= 0)
-			return false;
-		borderSamples = (int32_t)std::ceil(border * size / worldExtent.x()) + 1;
-	}
-
-	AlignedVector< Ref< model::Model > > models(tileCount * tileCount);
-	AlignedVector< bool > selected(tileCount * tileCount, false);
-	RefArray< Job > jobs;
-	bool failed = false;
-
-	for (int32_t tz = range[1]; tz <= range[3] && !failed; ++tz)
-	{
-		for (int32_t tx = range[0]; tx <= range[2] && !failed; ++tx)
+		for (int32_t tx = range[0]; tx <= range[2]; ++tx)
 		{
-			const int32_t tile = tx + tz * tileCount;
-			selected[tile] = true;
+			Ref< model::Model > model = hf::ConvertHeightfield().convert(&virtualHeightfield, tx * tileSize - borderSamples, tz * tileSize - borderSamples, tileSize + 1 + 2 * borderSamples, 1, c_heightfieldMaxError);
+			if (!model)
+				return false;
 
-			Ref< Job > job = JobManager::getInstance().add([&, tx, tz, tile]() {
-				Ref< hf::Heightfield > heightfield = tileStorage->readHeightfieldTile(worldExtent, tx, tz, borderSamples);
-				if (heightfield)
-					models[tile] = hf::ConvertHeightfield().convert(heightfield, 1, c_heightfieldMaxError);
-			});
-			if (job)
-				jobs.push_back(job);
-			else
-				failed = true;
+			model->apply(model::Triangulate());
+			outGeometries.push_back({ model, terrain.transform });
 		}
 	}
 
-	while (!jobs.empty())
-	{
-		jobs.back()->wait();
-		jobs.pop_back();
-	}
+	return true;
+}
 
-	if (failed)
+//! Hash of all samples, and their placement, converted by createTerrainModels.
+bool hashTerrain(editor::IPipelineBuilder* pipelineBuilder, const NavMeshTerrain& terrain, const Aabb3& bounds, float border, Murmur3& inoutHash)
+{
+	Ref< db::Instance > heightfieldInstance;
+	Ref< const hf::HeightfieldAsset > heightfieldAsset;
+	if (!readTerrainHeightfield(pipelineBuilder, terrain.terrain, heightfieldInstance, heightfieldAsset))
 		return false;
 
-	for (int32_t i = 0; i < tileCount * tileCount; ++i)
-	{
-		if (!selected[i])
-			continue;
-		if (!models[i])
-			return false;
+	const hf::VirtualHeightfield virtualHeightfield(heightfieldInstance, heightfieldAsset);
+	const int32_t tileCount = heightfieldAsset->getTileCount();
+	const int32_t size = virtualHeightfield.getSize();
+	if (size <= 0)
+		return false;
 
-		models[i]->apply(model::Triangulate());
-		outNavModels.push_back(NavMeshSourceModel(models[i], terrain.transform, Guid()));
+	int32_t range[4];
+	getTerrainTileRange(heightfieldAsset, bounds.transform(terrain.transform.inverse()), range);
+
+	float worldExtent[3];
+	copyUnaligned3(worldExtent, heightfieldAsset->getWorldExtent());
+	inoutHash.feedBuffer(worldExtent, sizeof(worldExtent));
+	inoutHash.feedBuffer(&size, sizeof(size));
+	inoutHash.feedBuffer(range, sizeof(range));
+
+	// Tiles are converted with one sample past their last.
+	const int32_t borderSamples = getTerrainBorderSamples(&virtualHeightfield, border);
+	const int32_t tileSize = size / tileCount;
+	const int32_t x0 = range[0] * tileSize - borderSamples;
+	const int32_t z0 = range[1] * tileSize - borderSamples;
+	const int32_t x1 = (range[2] + 1) * tileSize + borderSamples + 1;
+	const int32_t z1 = (range[3] + 1) * tileSize + borderSamples + 1;
+
+	AlignedVector< float > heights(x1 - x0 + 1);
+	AlignedVector< uint8_t > cuts(x1 - x0 + 1);
+	for (int32_t z = z0; z <= z1; ++z)
+	{
+		for (int32_t x = x0; x <= x1; ++x)
+		{
+			heights[x - x0] = virtualHeightfield.getGridHeightNearest(x, z);
+			cuts[x - x0] = virtualHeightfield.getGridCut(x, z) ? 1 : 0;
+		}
+		inoutHash.feedBuffer(heights.c_ptr(), heights.size() * sizeof(float));
+		inoutHash.feedBuffer(cuts.c_ptr(), cuts.size());
 	}
 
 	return true;
@@ -517,13 +506,11 @@ bool overlapXZ(const Aabb3& a, const Aabb3& b)
 	return a.mn.x() < b.mx.x() && a.mx.x() > b.mn.x() && a.mn.z() < b.mx.z() && a.mx.z() > b.mn.z();
 }
 
-//! Gather geometry and settings from source scene; only entities in filter are replicated if filter is given, none without replicator cache.
+//! Gather geometry and settings from source scene; no geometry is gathered without replicator cache.
 bool gatherSource(
 	editor::IPipelineBuilder* pipelineBuilder,
 	world::EntityReplicatorCache* entityReplicatorCache,
 	const ISerializable* sourceData,
-	const SmallSet< Guid >* entityFilter,
-	bool hashEntities,
 	NavMeshSource& outSource)
 {
 	struct Triangulated
@@ -561,7 +548,7 @@ bool gatherSource(
 			return world::Traverser::Result::Continue;
 		}
 
-		if (!entityReplicatorCache || (entityFilter && entityFilter->find(entityData->getId()) == entityFilter->end()))
+		if (!entityReplicatorCache)
 			return world::Traverser::Result::Continue;
 
 		entities.push_back(entityData);
@@ -581,7 +568,7 @@ bool gatherSource(
 		});
 	JobManager::getInstance().fork(tasks.c_ptr(), tasks.size());
 
-	// Each shared model is triangulated, and hashed, once.
+	// Each shared model is triangulated and hashed once.
 	SmallMap< const model::Model*, int32_t > triangulatedIndices;
 	AlignedVector< Triangulated > triangulated;
 	for (const auto& entityModel : entityModels)
@@ -594,7 +581,7 @@ bool gatherSource(
 			Triangulated& t = triangulated[i];
 			t.model = DeepClone(t.source).create< model::Model >();
 			t.model->apply(model::Triangulate());
-			t.hash = hashEntities ? hashModel(t.model) : 0;
+			t.hash = hashModel(t.model);
 		});
 	JobManager::getInstance().fork(tasks.c_ptr(), tasks.size());
 
@@ -604,9 +591,7 @@ bool gatherSource(
 			continue;
 
 		const Triangulated& t = triangulated[triangulatedIndices[entityModels[i]]];
-		outSource.models.push_back(NavMeshSourceModel(t.model, entities[i]->getTransform(), entities[i]->getId()));
-		if (hashEntities)
-			outSource.entityHashes[entities[i]->getId()] += hashEntityModel(entities[i], t.hash);
+		outSource.geometries.push_back({ t.model, entities[i]->getTransform(), entities[i]->getId(), hashEntityModel(entities[i], t.hash) });
 	}
 
 	return true;
@@ -679,7 +664,7 @@ bool buildTiles(
 	float agentHeight,
 	float agentRadius,
 	float agentClimb,
-	AlignedVector< NavMeshSourceModel >& models,
+	AlignedVector< NavMeshChunkAsset::Geometry >& geometries,
 	float oceanHeight,
 	bool oceanClip,
 	const AlignedVector< NavMeshModifier >& modifiers,
@@ -688,51 +673,48 @@ bool buildTiles(
 	AlignedVector< int32_t >& outTilePolyCounts)
 {
 	// Merge all models into a single world space triangle soup.
-	AlignedVector< float > vertices;
-	AlignedVector< int32_t > indices;
-	AlignedVector< bool > walkables;
-
-	for (auto& navModel : models)
+	AlignedVector< std::pair< int32_t, int32_t > > offsets;
+	int32_t vertexCount = 0;
+	int32_t triangleCount = 0;
+	for (const auto& geometry : geometries)
 	{
-		const int32_t vertexBase = (int32_t)(vertices.size() / 3);
-		const uint32_t vertexCount = navModel.model->getVertexCount();
-		const uint32_t triangleCount = navModel.model->getPolygonCount();
-		const bool walkable = navModel.model->getProperty< bool >(L"Navigation.Walkable", true);
-
-		for (uint32_t j = 0; j < vertexCount; ++j)
-		{
-			const Vector4 position = navModel.transform * navModel.model->getVertexPosition(j).xyz1();
-			vertices.push_back(position.x());
-			vertices.push_back(position.y());
-			vertices.push_back(position.z());
-		}
-
-		for (uint32_t j = 0; j < triangleCount; ++j)
-		{
-			const model::Polygon& triangle = navModel.model->getPolygon(j);
-			T_ASSERT(triangle.getVertexCount() == 3);
-
-			if (oceanClip)
-			{
-				if (vertices[(vertexBase + triangle.getVertex(0)) * 3 + 1] < oceanHeight - c_oceanThreshold)
-					continue;
-				if (vertices[(vertexBase + triangle.getVertex(1)) * 3 + 1] < oceanHeight - c_oceanThreshold)
-					continue;
-				if (vertices[(vertexBase + triangle.getVertex(2)) * 3 + 1] < oceanHeight - c_oceanThreshold)
-					continue;
-			}
-
-			indices.push_back(vertexBase + triangle.getVertex(2));
-			indices.push_back(vertexBase + triangle.getVertex(1));
-			indices.push_back(vertexBase + triangle.getVertex(0));
-			walkables.push_back(walkable);
-		}
-
-		navModel.model = nullptr;
+		offsets.push_back({ vertexCount, triangleCount });
+		vertexCount += (int32_t)geometry.model->getVertexCount();
+		triangleCount += (int32_t)geometry.model->getPolygonCount();
 	}
 
-	const int32_t vertexCount = (int32_t)(vertices.size() / 3);
-	const int32_t triangleCount = (int32_t)(indices.size() / 3);
+	AlignedVector< float > vertices((size_t)vertexCount * 3);
+	AlignedVector< int32_t > indices((size_t)triangleCount * 3);
+	AlignedVector< bool > walkables((size_t)triangleCount);
+
+	AlignedVector< Job::task_t > tasks;
+	for (int32_t i = 0; i < (int32_t)geometries.size(); i += c_geometriesPerTask)
+		tasks.push_back([&, i]() {
+			for (int32_t j = i; j < std::min(i + c_geometriesPerTask, (int32_t)geometries.size()); ++j)
+			{
+				const model::Model* model = geometries[j].model;
+				const bool walkable = model->getProperty< bool >(L"Navigation.Walkable", true);
+				const int32_t vertexBase = offsets[j].first;
+				const int32_t triangleBase = offsets[j].second;
+
+				for (uint32_t k = 0; k < model->getVertexCount(); ++k)
+					copyUnaligned3(&vertices[(vertexBase + k) * 3], geometries[j].transform * model->getVertexPosition(k).xyz1());
+
+				for (uint32_t k = 0; k < model->getPolygonCount(); ++k)
+				{
+					const model::Polygon& triangle = model->getPolygon(k);
+					T_ASSERT(triangle.getVertexCount() == 3);
+
+					int32_t* index = &indices[(triangleBase + k) * 3];
+					index[0] = vertexBase + triangle.getVertex(2);
+					index[1] = vertexBase + triangle.getVertex(1);
+					index[2] = vertexBase + triangle.getVertex(0);
+					walkables[triangleBase + k] = walkable;
+				}
+			}
+		});
+	JobManager::getInstance().fork(tasks.c_ptr(), tasks.size());
+	geometries.clear();
 
 	// Mark walkable triangles.
 	AlignedVector< uint8_t > areas((size_t)triangleCount, 0);
@@ -749,21 +731,26 @@ bool buildTiles(
 		}
 	}
 
-	// Bin triangles into each tile they overlap, including border.
+	// Bin triangles into each tile they overlap, including border; triangles which reach below ocean are discarded.
 	const float border = cfg.borderSize * cfg.cs;
 	AlignedVector< AlignedVector< int32_t > > tileTriangles(grid.tilesX * grid.tilesZ);
 	for (int32_t i = 0; i < triangleCount; ++i)
 	{
 		float mnx = std::numeric_limits< float >::max(), mxx = -std::numeric_limits< float >::max();
+		float mny = std::numeric_limits< float >::max();
 		float mnz = std::numeric_limits< float >::max(), mxz = -std::numeric_limits< float >::max();
 		for (int32_t j = 0; j < 3; ++j)
 		{
 			const float* v = &vertices[indices[i * 3 + j] * 3];
 			mnx = std::min(mnx, v[0]);
 			mxx = std::max(mxx, v[0]);
+			mny = std::min(mny, v[1]);
 			mnz = std::min(mnz, v[2]);
 			mxz = std::max(mxz, v[2]);
 		}
+
+		if (oceanClip && mny < oceanHeight - c_oceanThreshold)
+			continue;
 
 		const int32_t tx0 = std::max((int32_t)std::floor((mnx - border - grid.originX) / grid.tileWidth) - grid.firstX, 0);
 		const int32_t tx1 = std::min((int32_t)std::floor((mxx + border - grid.originX) / grid.tileWidth) - grid.firstX, grid.tilesX - 1);
@@ -857,7 +844,7 @@ bool buildTiles(
 
 }
 
-T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.ai.NavMeshPipeline", 23, NavMeshPipeline, editor::DefaultPipeline)
+T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.ai.NavMeshPipeline", 24, NavMeshPipeline, editor::DefaultPipeline)
 
 bool NavMeshPipeline::create(const editor::IPipelineSettings* settings, db::Database* database)
 {
@@ -887,7 +874,7 @@ bool NavMeshPipeline::buildDependencies(
 	const std::wstring& outputPath,
 	const Guid& outputGuid) const
 {
-	// Chunk output depend on stamp of what it read rather than on source scene.
+	// Chunk output only depend on its stamp.
 	if (is_a< NavMeshChunkAsset >(sourceAsset))
 		return true;
 
@@ -1001,7 +988,7 @@ bool NavMeshPipeline::calculateChunkGrid(editor::IPipelineBuilder* pipelineBuild
 
 	// Only terrains and navigation volume decide grid, no entity is replicated.
 	NavMeshSource source;
-	if (!gatherSource(pipelineBuilder, nullptr, sourceData, nullptr, false, source))
+	if (!gatherSource(pipelineBuilder, nullptr, sourceData, source))
 		return false;
 
 	// Terrains in stable order since first terrain decides origin.
@@ -1066,7 +1053,7 @@ bool NavMeshPipeline::buildSingle(editor::IPipelineBuilder* pipelineBuilder, con
 		return false;
 
 	NavMeshSource source;
-	if (!gatherSource(pipelineBuilder, m_entityReplicatorCache, sourceData, nullptr, false, source))
+	if (!gatherSource(pipelineBuilder, m_entityReplicatorCache, sourceData, source))
 		return false;
 
 	AlignedVector< NavMeshModifier > modifiers;
@@ -1074,7 +1061,7 @@ bool NavMeshPipeline::buildSingle(editor::IPipelineBuilder* pipelineBuilder, con
 
 	for (const auto& terrain : source.terrains)
 	{
-		if (!createTerrainModels(pipelineBuilder, terrain, source.maximumBounds, 0.0f, source.models))
+		if (!createTerrainModels(pipelineBuilder, terrain, source.maximumBounds, 0.0f, source.geometries))
 		{
 			log::error << L"NavMesh pipeline failed; unable to convert terrain." << Endl;
 			return false;
@@ -1084,9 +1071,9 @@ bool NavMeshPipeline::buildSingle(editor::IPipelineBuilder* pipelineBuilder, con
 #if 0
 	// Create a merged debug mesh.
 	Ref< model::Model > debugModel = new model::Model();
-	for (const auto& nm : source.models)
+	for (const auto& geometry : source.geometries)
 	{
-		const model::MergeModel mrg(*nm.model, nm.transform, 0.0001f);
+		const model::MergeModel mrg(*geometry.model, geometry.transform, 0.0001f);
 		debugModel->apply(mrg);
 	}
 	model::ModelFormat::writeAny(Path(L"data/Temp/NavMesh_source.obj"), debugModel);
@@ -1096,10 +1083,10 @@ bool NavMeshPipeline::buildSingle(editor::IPipelineBuilder* pipelineBuilder, con
 	Aabb3 navModelsAabb;
 	uint32_t navModelsTriangleCount = 0;
 
-	for (const auto& navModel : source.models)
+	for (const auto& geometry : source.geometries)
 	{
-		navModelsAabb.contain(navModel.model->getBoundingBox().transform(navModel.transform));
-		navModelsTriangleCount += navModel.model->getPolygonCount();
+		navModelsAabb.contain(geometry.model->getBoundingBox().transform(geometry.transform));
+		navModelsTriangleCount += geometry.model->getPolygonCount();
 	}
 
 	// Override bounds if explicitly given.
@@ -1148,7 +1135,7 @@ bool NavMeshPipeline::buildSingle(editor::IPipelineBuilder* pipelineBuilder, con
 
 	AlignedVector< AlignedVector< uint8_t > > tileData;
 	AlignedVector< int32_t > tilePolyCounts;
-	if (!buildTiles(cfg, asset->m_agentHeight, asset->m_agentRadius, asset->m_agentClimb, source.models, source.oceanHeight, source.oceanClip, modifiers, grid, tileData, tilePolyCounts))
+	if (!buildTiles(cfg, asset->m_agentHeight, asset->m_agentRadius, asset->m_agentClimb, source.geometries, source.oceanHeight, source.oceanClip, modifiers, grid, tileData, tilePolyCounts))
 		return false;
 
 	int32_t tileCount = 0;
@@ -1246,7 +1233,7 @@ bool NavMeshPipeline::buildChunked(editor::IPipelineBuilder* pipelineBuilder, co
 		return false;
 
 	NavMeshSource source;
-	if (!gatherSource(pipelineBuilder, m_entityReplicatorCache, sourceData, nullptr, true, source))
+	if (!gatherSource(pipelineBuilder, m_entityReplicatorCache, sourceData, source))
 		return false;
 
 	AlignedVector< NavMeshModifier > modifiers;
@@ -1289,10 +1276,10 @@ bool NavMeshPipeline::buildChunked(editor::IPipelineBuilder* pipelineBuilder, co
 
 	log::info << L"NavMesh " << (cx1 - cx0 + 1) << L" * " << (cz1 - cz0 + 1) << L" chunk(s) of " << chunkTiles << L" * " << chunkTiles << L" tile(s)." << Endl;
 
-	AlignedVector< Aabb3 > modelBounds;
-	modelBounds.reserve(source.models.size());
-	for (const auto& navModel : source.models)
-		modelBounds.push_back(navModel.model->getBoundingBox().transform(navModel.transform));
+	AlignedVector< Aabb3 > geometryBounds;
+	geometryBounds.reserve(source.geometries.size());
+	for (const auto& geometry : source.geometries)
+		geometryBounds.push_back(geometry.model->getBoundingBox().transform(geometry.transform));
 
 	Ref< NavMeshAsset > navMesh = DeepClone(asset).create< NavMeshAsset >();
 	RefArray< NavMeshChunkAsset > chunks;
@@ -1303,6 +1290,9 @@ bool NavMeshPipeline::buildChunked(editor::IPipelineBuilder* pipelineBuilder, co
 		{
 			const float x0 = origin.x() + cx * chunkWidth;
 			const float z0 = origin.z() + cz * chunkWidth;
+			const Aabb3 tileBounds(
+				Vector4(x0, -1.0f, z0, 1.0f),
+				Vector4(x0 + chunkWidth, 1.0f, z0 + chunkWidth, 1.0f));
 			const Aabb3 chunkBounds(
 				Vector4(x0 - border, extent.mn.y(), z0 - border, 1.0f),
 				Vector4(x0 + chunkWidth + border, extent.mx.y(), z0 + chunkWidth + border, 1.0f));
@@ -1316,19 +1306,25 @@ bool NavMeshPipeline::buildChunked(editor::IPipelineBuilder* pipelineBuilder, co
 			chunk->m_oceanHeight = source.oceanHeight;
 			chunk->m_oceanClip = source.oceanClip;
 
-			for (size_t i = 0; i < source.models.size(); ++i)
-			{
-				if (overlapXZ(modelBounds[i], chunkBounds))
-					chunk->m_entities.push_back(source.models[i].entityId);
-			}
-
 			// Entities in stable order since chunk stamps must not depend on gather order.
-			std::sort(chunk->m_entities.begin(), chunk->m_entities.end());
-			chunk->m_entities.erase(std::unique(chunk->m_entities.begin(), chunk->m_entities.end()), chunk->m_entities.end());
+			AlignedVector< std::pair< Guid, uint32_t > > entityHashes;
+			for (size_t i = 0; i < source.geometries.size(); ++i)
+			{
+				if (!overlapXZ(geometryBounds[i], chunkBounds))
+					continue;
 
-			uint32_t stamp = 0;
-			for (const auto& entityId : chunk->m_entities)
-				stamp = stamp * 31 + source.entityHashes[entityId];
+				chunk->m_geometries.push_back(source.geometries[i]);
+				entityHashes.push_back({ source.geometries[i].entityId, source.geometries[i].hash });
+			}
+			std::sort(entityHashes.begin(), entityHashes.end());
+
+			Murmur3 stamp;
+			stamp.begin();
+			for (const auto& entityHash : entityHashes)
+			{
+				stamp.feedBuffer((const uint8_t*)entityHash.first, 16);
+				stamp.feedBuffer(&entityHash.second, sizeof(entityHash.second));
+			}
 
 			for (size_t i = 0; i < source.terrains.size(); ++i)
 			{
@@ -1336,7 +1332,11 @@ bool NavMeshPipeline::buildChunked(editor::IPipelineBuilder* pipelineBuilder, co
 					continue;
 
 				chunk->m_terrains.push_back({ source.terrains[i].terrain, source.terrains[i].transform });
-				stamp = stamp * 31 + readTerrainStamp(pipelineBuilder, source.terrains[i], chunkBounds);
+				if (!hashTerrain(pipelineBuilder, source.terrains[i], tileBounds, border, stamp))
+				{
+					log::error << L"NavMesh pipeline failed; unable to read terrain." << Endl;
+					return false;
+				}
 			}
 
 			for (const auto& modifier : modifiers)
@@ -1345,7 +1345,8 @@ bool NavMeshPipeline::buildChunked(editor::IPipelineBuilder* pipelineBuilder, co
 					chunk->m_modifiers.push_back({ modifier.id, modifier.bounds, (int32_t)modifier.area });
 			}
 
-			chunk->m_stamp = stamp;
+			stamp.end();
+			chunk->m_stamp = stamp.get();
 			chunks.push_back(chunk);
 		}
 	}
@@ -1353,11 +1354,6 @@ bool NavMeshPipeline::buildChunked(editor::IPipelineBuilder* pipelineBuilder, co
 	AlignedVector< editor::IPipelineBuilder::AdHocOutput > chunkOutputs;
 	for (const auto chunk : chunks)
 		chunkOutputs.push_back({ chunk, outputPath + L"/Chunks/" + toString(chunk->m_chunkX) + L"_" + toString(chunk->m_chunkZ), getChunkId(outputGuid, chunk->m_chunkX, chunk->m_chunkZ) });
-
-	{
-		T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_sourceScenesLock);
-		m_sourceScenes.insert(navMesh, sourceData);
-	}
 
 	// Chunks are memory heavy, building them one at a time keeps peak memory down.
 	bool chunksBuilt = true;
@@ -1373,11 +1369,6 @@ bool NavMeshPipeline::buildChunked(editor::IPipelineBuilder* pipelineBuilder, co
 				break;
 			}
 		}
-	}
-
-	{
-		T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_sourceScenesLock);
-		m_sourceScenes.remove(navMesh);
 	}
 
 	if (!chunksBuilt)
@@ -1446,27 +1437,6 @@ bool NavMeshPipeline::buildChunk(editor::IPipelineBuilder* pipelineBuilder, cons
 	if (!asset)
 		return false;
 
-	// Source scene resolved once by navigation mesh build, shared by its chunks.
-	Ref< const ISerializable > sourceData;
-	{
-		T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_sourceScenesLock);
-		const auto it = m_sourceScenes.find(asset);
-		if (it != m_sourceScenes.end())
-			sourceData = it->second;
-	}
-	if (!sourceData)
-		sourceData = buildSourceScene(pipelineBuilder, asset);
-	if (!sourceData)
-		return false;
-
-	SmallSet< Guid > entityFilter;
-	for (const auto& entityId : chunkAsset->m_entities)
-		entityFilter.insert(entityId);
-
-	NavMeshSource source;
-	if (!gatherSource(pipelineBuilder, m_entityReplicatorCache, sourceData, &entityFilter, false, source))
-		return false;
-
 	rcConfig cfg;
 	setupConfig(asset, cfg);
 
@@ -1489,9 +1459,10 @@ bool NavMeshPipeline::buildChunk(editor::IPipelineBuilder* pipelineBuilder, cons
 		Vector4(x0 + grid.tilesX * grid.tileWidth, 1.0f, z0 + grid.tilesZ * grid.tileDepth, 1.0f));
 	const float border = (cfg.borderSize + 1) * cfg.cs;
 
+	AlignedVector< NavMeshChunkAsset::Geometry > geometries = chunkAsset->m_geometries;
 	for (const auto& terrain : chunkAsset->m_terrains)
 	{
-		if (!createTerrainModels(pipelineBuilder, { terrain.terrain, terrain.transform }, chunkBounds, border, source.models))
+		if (!createTerrainModels(pipelineBuilder, { terrain.terrain, terrain.transform }, chunkBounds, border, geometries))
 		{
 			log::error << L"NavMesh pipeline failed; unable to convert terrain." << Endl;
 			return false;
@@ -1504,7 +1475,7 @@ bool NavMeshPipeline::buildChunk(editor::IPipelineBuilder* pipelineBuilder, cons
 
 	AlignedVector< AlignedVector< uint8_t > > tileData;
 	AlignedVector< int32_t > tilePolyCounts;
-	if (!buildTiles(cfg, asset->m_agentHeight, asset->m_agentRadius, asset->m_agentClimb, source.models, chunkAsset->m_oceanHeight, chunkAsset->m_oceanClip, modifiers, grid, tileData, tilePolyCounts))
+	if (!buildTiles(cfg, asset->m_agentHeight, asset->m_agentRadius, asset->m_agentClimb, geometries, chunkAsset->m_oceanHeight, chunkAsset->m_oceanClip, modifiers, grid, tileData, tilePolyCounts))
 		return false;
 
 	int32_t tileCount = 0;

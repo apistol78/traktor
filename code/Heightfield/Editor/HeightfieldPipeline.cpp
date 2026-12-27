@@ -22,12 +22,12 @@
 #include "Heightfield/Editor/HeightfieldAsset.h"
 #include "Heightfield/Editor/HeightfieldPipeline.h"
 #include "Heightfield/Editor/HeightfieldTileAsset.h"
-#include "Heightfield/Editor/TileStorage.h"
+#include "Heightfield/Editor/VirtualHeightfield.h"
 
 namespace traktor::hf
 {
 
-T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.hf.HeightfieldPipeline", 5, HeightfieldPipeline, editor::IPipeline)
+T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.hf.HeightfieldPipeline", 6, HeightfieldPipeline, editor::IPipeline)
 
 bool HeightfieldPipeline::create(const editor::IPipelineSettings* settings, db::Database* database)
 {
@@ -37,7 +37,6 @@ bool HeightfieldPipeline::create(const editor::IPipelineSettings* settings, db::
 
 void HeightfieldPipeline::destroy()
 {
-	TileStorage::flushCache();
 }
 
 TypeInfoSet HeightfieldPipeline::getAssetTypes() const
@@ -63,6 +62,8 @@ bool HeightfieldPipeline::buildDependencies(
 	const Guid& outputGuid
 ) const
 {
+	if (auto tileAsset = dynamic_type_cast< const HeightfieldTileAsset* >(sourceAsset))
+		pipelineDepends->addDependency(tileAsset->m_heightfield, editor::PdfUse);
 	return true;
 }
 
@@ -79,38 +80,53 @@ bool HeightfieldPipeline::buildOutput(
 ) const
 {
 	Ref< const db::Instance > heightfieldInstance = sourceInstance;
-	Ref< const HeightfieldAsset > heightfieldAsset;
-	Ref< Heightfield > heightfield;
+	Ref< const HeightfieldAsset > heightfieldAsset = dynamic_type_cast< const HeightfieldAsset* >(sourceAsset);
+	const HeightfieldTileAsset* tileAsset = dynamic_type_cast< const HeightfieldTileAsset* >(sourceAsset);
 
-	if (auto tileAsset = dynamic_type_cast< const HeightfieldTileAsset* >(sourceAsset))
+	if (tileAsset)
 	{
 		heightfieldInstance = pipelineBuilder->getSourceDatabase()->getInstance(tileAsset->m_heightfield);
 		heightfieldAsset = heightfieldInstance ? heightfieldInstance->getObject< HeightfieldAsset >() : nullptr;
-		if (!heightfieldAsset)
-		{
-			log::error << L"Heightfield pipeline failed; unable to get heightfield asset of tile." << Endl;
-			return false;
-		}
-
-		Ref< const TileStorage > tileStorage = TileStorage::getShared(heightfieldInstance, heightfieldAsset, pipelineBuilder->getPersistentCache());
-		if (tileAsset->m_tileX >= 0)
-			heightfield = tileStorage->readHeightfieldTile(heightfieldAsset->getWorldExtent(), tileAsset->m_tileX, tileAsset->m_tileZ, 0);
-		else
-			heightfield = tileStorage->readHeightfieldOverview(heightfieldAsset->getWorldExtent(), tileAsset->m_overviewSize);
 	}
-	else
+	if (!heightfieldAsset)
 	{
-		heightfieldAsset = checked_type_cast< const HeightfieldAsset* >(sourceAsset);
-
-		// Product of asset itself is a low resolution overview.
-		heightfield = TileStorage::getShared(sourceInstance, heightfieldAsset, pipelineBuilder->getPersistentCache())->readHeightfieldOverview(heightfieldAsset->getWorldExtent());
-	}
-
-	if (!heightfield)
-	{
-		log::error << L"Heightfield pipeline failed; unable to read heights." << Endl;
+		log::error << L"Heightfield pipeline failed; unable to get heightfield asset." << Endl;
 		return false;
 	}
+
+	// A tile share its last row and column with tiles next to it; product of asset itself is overview.
+	const VirtualHeightfield virtualHeightfield(heightfieldInstance, heightfieldAsset);
+	const bool tile = (tileAsset && tileAsset->m_tileX >= 0);
+	const VirtualHeightfield* source = tile ? &virtualHeightfield : virtualHeightfield.getOverview();
+	const int32_t tileSize = virtualHeightfield.getSize() / heightfieldAsset->getTileCount();
+	const int32_t x0 = tile ? tileAsset->m_tileX * tileSize : 0;
+	const int32_t z0 = tile ? tileAsset->m_tileZ * tileSize : 0;
+	const int32_t size = tile ? tileSize + 1 : source->getSize();
+	if (size <= 0)
+	{
+		log::error << L"Heightfield pipeline failed; layers of heightfield must first be evaluated in heightfield editor." << Endl;
+		return false;
+	}
+
+	// Runtime heightfield of samples, positioned in world.
+	const float spacingX = source->getWorldExtent().x() / source->getSize();
+	const float spacingZ = source->getWorldExtent().z() / source->getSize();
+	Ref< Heightfield > heightfield = new Heightfield(
+		size,
+		Vector4(spacingX * size, source->getWorldExtent().y(), spacingZ * size, 0.0f),
+		Vector4(spacingX * (x0 + (size - source->getSize()) * 0.5f), 0.0f, spacingZ * (z0 + (size - source->getSize()) * 0.5f), 0.0f)
+	);
+	for (int32_t z = 0; z < size; ++z)
+	{
+		for (int32_t x = 0; x < size; ++x)
+		{
+			heightfield->setGridHeight(x, z, source->getGridHeightNearest(x0 + x, z0 + z));
+			heightfield->setGridCut(x, z, source->getGridCut(x0 + x, z0 + z));
+			for (uint8_t a = 0; a < Heightfield::MaxAttributes; ++a)
+				heightfield->setGridAttribute(x, z, a, source->getGridAttributeDensity(x0 + x, z0 + z, a));
+		}
+	}
+	heightfield->updateCellBounds();
 
 	// Create height field resource.
 	Ref< HeightfieldResource > resource = new HeightfieldResource();

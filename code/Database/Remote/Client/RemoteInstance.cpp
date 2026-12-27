@@ -1,12 +1,13 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 #include "Core/Io/BufferedStream.h"
+#include "Core/Io/IMappedFile.h"
 #include "Database/Types.h"
 #include "Database/Remote/Client/RemoteInstance.h"
 #include "Database/Remote/Client/RemoteConnection.h"
@@ -181,6 +182,11 @@ Ref< IStream > RemoteInstance::readData(const std::wstring& dataName) const
 		return nullptr;
 
 	return BufferedStream::createIfNotAlready(s);
+}
+
+Ref< IMappedFile > RemoteInstance::mapData(const std::wstring& dataName) const
+{
+	return nullptr;
 }
 
 Ref< IStream > RemoteInstance::writeData(const std::wstring& dataName)

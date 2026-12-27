@@ -21,8 +21,10 @@
 #include "Drawing/Filters/ScaleFilter.h"
 #include "Drawing/Image.h"
 #include "Editor/IEditor.h"
+#include "Heightfield/Editor/EditLayer.h"
+#include "Heightfield/Editor/EditLayerData.h"
 #include "Heightfield/Editor/HeightfieldAsset.h"
-#include "Heightfield/Editor/TileStorage.h"
+#include "Heightfield/Editor/VirtualHeightfield.h"
 #include "Heightfield/Heightfield.h"
 #include "I18N/Text.h"
 #include "Ui/FileDialog.h"
@@ -64,6 +66,43 @@ std::wstring getUniqueInstanceName(const std::wstring& baseName, db::Group* grou
 	}
 
 	return L"";
+}
+
+//! Replace heights of base layer with image.
+bool importHeights(const drawing::Image* image, db::Instance* instance, const HeightfieldAsset* asset)
+{
+	const int32_t size = image->getWidth();
+	const int32_t tileCount = asset->getTileCount();
+	const EditLayer* layer = dynamic_type_cast< const EditLayer* >(asset->getLayers().front());
+	const bool same = (VirtualHeightfield(instance, asset).getSize() == size);
+	if (!layer || (size % tileCount) != 0 || (!same && asset->getLayers().size() > 1))
+	{
+		log::error << L"Unable to import heights; image size " << size << L" doesn't match layers or tiles of heightfield." << Endl;
+		return false;
+	}
+
+	// Nothing of a heightfield of other size is kept.
+	if (!same && !instance->removeAllData())
+		return false;
+
+	VirtualHeightfield heightfield(instance, asset, tileCount, size / tileCount);
+	EditLayerData base(&heightfield, layer->getId());
+
+	const uint16_t* heights = static_cast< const uint16_t* >(image->getData());
+	for (int32_t z = 0; z < size; ++z)
+	{
+		for (int32_t x = 0; x < size; ++x)
+		{
+			base.setMask(x, z, 65535);
+			base.paint(x, z)->setGridHeight(x, z, heights[x + (size_t)z * size] / 65535.0f);
+			base.paint(x, z)->setGridCut(x, z, true);
+		}
+	}
+	if (!base.save())
+		return false;
+
+	asset->evaluate(&heightfield);
+	return heightfield.save();
 }
 
 }
@@ -161,44 +200,6 @@ bool ImportHeightfieldWizardTool::launch(ui::Widget* parent, editor::IEditor* ed
 		image->apply(&scaleFilter);
 	}
 
-	Ref< Heightfield > heightfield;
-	if (instance)
-	{
-		// Read existing heightfield.
-		Ref< HeightfieldAsset > heightfieldAsset = instance->getObject< HeightfieldAsset >();
-		if (!heightfieldAsset)
-		{
-			log::error << L"Failed to read existing heightfield asset; incorrect instance type." << Endl;
-			return false;
-		}
-
-		heightfield = new Heightfield(
-			size,
-			heightfieldAsset->getWorldExtent(),
-			Vector4::zero());
-	}
-	else
-	{
-		// Create heightfield.
-		heightfield = new Heightfield(
-			size,
-			Vector4(1024.0f, 128.0f, 1024.0f),
-			Vector4::zero());
-	}
-
-	const height_t* sourceHeights = static_cast< const height_t* >(image->getData());
-	height_t* destinationHeights = heightfield->getHeights();
-	std::memcpy(
-		destinationHeights,
-		sourceHeights,
-		size * size * sizeof(height_t));
-
-	uint8_t* destinationCuts = heightfield->getCuts();
-	std::memset(
-		destinationCuts,
-		0xff,
-		size * size / 8);
-
 	if (!instance)
 	{
 		// Determine unique instance name.
@@ -207,13 +208,13 @@ bool ImportHeightfieldWizardTool::launch(ui::Widget* parent, editor::IEditor* ed
 			return false;
 
 		// Create heightfield asset.
-		Ref< HeightfieldAsset > heightfieldAsset = new HeightfieldAsset(heightfield->getWorldExtent());
+		Ref< HeightfieldAsset > heightfieldAsset = new HeightfieldAsset(Vector4(1024.0f, 128.0f, 1024.0f));
 
 		// Create heightfield instance.
 		Ref< db::Instance > heightfieldInstance = group->createInstance(instanceName);
 		heightfieldInstance->setObject(heightfieldAsset);
 
-		if (!TileStorage(heightfieldInstance, heightfieldAsset).writeLayerHeightfield(0, heightfield))
+		if (!importHeights(image, heightfieldInstance, heightfieldAsset))
 		{
 			log::error << L"Failed to write heightfield data into instance; import heights failed." << Endl;
 			heightfieldInstance->revert();
@@ -232,7 +233,7 @@ bool ImportHeightfieldWizardTool::launch(ui::Widget* parent, editor::IEditor* ed
 
 		// Replace base layer of existing asset.
 		Ref< const HeightfieldAsset > heightfieldAsset = instance->getObject< HeightfieldAsset >();
-		if (!heightfieldAsset || !TileStorage(instance, heightfieldAsset).writeLayerHeightfield(0, heightfield))
+		if (!heightfieldAsset || !importHeights(image, instance, heightfieldAsset))
 		{
 			log::error << L"Failed to write heightfield data into instance; import heights failed." << Endl;
 			instance->revert();

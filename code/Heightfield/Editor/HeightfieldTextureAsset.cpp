@@ -38,7 +38,6 @@ void HeightfieldTextureAsset::serialize(ISerializer& s)
 		s >> Member< int32_t >(L"tileX", m_tileX);
 		s >> Member< int32_t >(L"tileZ", m_tileZ);
 		s >> Member< int32_t >(L"overviewSize", m_overviewSize);
-		s >> Member< uint32_t >(L"stamp", m_stamp);
 	}
 }
 

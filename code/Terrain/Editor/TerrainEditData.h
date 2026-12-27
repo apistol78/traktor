@@ -14,8 +14,6 @@
 #include "Core/Object.h"
 #include "Core/Ref.h"
 
-#include <string>
-
 // import/export mechanism.
 #undef T_DLLCLASS
 #if defined(T_TERRAIN_EDITOR_EXPORT)
@@ -23,13 +21,6 @@
 #else
 #	define T_DLLCLASS T_DLLIMPORT
 #endif
-
-namespace traktor
-{
-
-class IPersistentCache;
-
-}
 
 namespace traktor::db
 {
@@ -41,33 +32,30 @@ class Instance;
 namespace traktor::hf
 {
 
-class Heightfield;
+class EditLayerData;
 class HeightfieldAsset;
-class TileStorage;
+class VirtualHeightfield;
 
 }
 
 namespace traktor::terrain
 {
 
-/*! Source heightfield of terrain being edited, each tile is loaded when first accessed.
+/*! Source heightfield of terrain being edited.
  * \ingroup Terrain
  *
- * Coordinates are grid coordinates of entire terrain.
- * Heightfield is read with layers up to, and including, edit layer merged;
+ * Heightfield is read as output of edit layer, thus of layers up to and including it;
  * edits are written into edit layer, which take over each edited sample through its mask;
- * heights of delta edit layer are written relative to layers below.
- * Reads with merged set read all layers merged, as displayed.
+ * heights of delta edit layer are written relative to output of layer below.
+ * Reads with merged set read output of all layers, as displayed.
  */
 class T_DLLCLASS TerrainEditData : public Object
 {
 	T_RTTI_CLASS;
 
 public:
-	/*! \param editLayerId Identifier of edit layer which is edited, or -1 to only read all layers merged.
-	 * \param cache Persistent cache where outputs of heightfield layers are cached.
-	 */
-	bool create(const db::Instance* heightfieldInstance, const hf::HeightfieldAsset* heightfieldAsset, int32_t editLayerId, IPersistentCache* cache);
+	//! \param editLayerId Identifier of edit layer which is edited, or -1 to only read all layers merged.
+	bool create(const db::Instance* heightfieldInstance, const hf::HeightfieldAsset* heightfieldAsset, int32_t editLayerId);
 
 	int32_t getSize() const { return m_size; }
 
@@ -108,36 +96,34 @@ public:
 
 	bool setColor(int32_t x, int32_t z, const Color4f& color);
 
-	//! Write modified tiles, and masks, of edit layer into heightfield instance; layers above edit layer are evaluated again onto written tiles.
+	//! Samples around edits which are evaluated again when written.
+	static constexpr int32_t Margin = 128;
+
+	//! Save edits into edit layer, and evaluate layers again onto edited samples and a margin around them.
 	bool writeHeightfield();
 
 private:
-	struct Tile
-	{
-		Ref< hf::Heightfield > merged;	//!< All layers merged; same as level if edit layer is top.
-		Ref< hf::Heightfield > level;	//!< Layers up to, and including, edit layer merged; same as edit if edit layer is base.
-		Ref< hf::Heightfield > edit;	//!< Tile of edit layer.
-		Ref< hf::Heightfield > below;	//!< Layers below edit layer merged; only if edit layer store deltas.
-		AlignedVector< uint16_t > mask; //!< Mask of edit layer.
-		bool modified = false;
-	};
-
-	Ref< const db::Instance > m_heightfieldInstance;
-	Ref< hf::TileStorage > m_storage;
+	Ref< const hf::HeightfieldAsset > m_asset;
+	Ref< hf::VirtualHeightfield > m_merged; //!< Output of all layers.
+	Ref< hf::VirtualHeightfield > m_level;	//!< Output of layers up to edit layer, never saved; same as merged if edit layer is top, or without edit layer.
+	Ref< hf::EditLayerData > m_edit;
+	AlignedVector< bool > m_evaluated;		//!< Blocks of level which has been evaluated.
 	Vector4 m_worldExtent = Vector4::zero();
 	int32_t m_size = 0;
 	int32_t m_tileCount = 0;
 	int32_t m_tileSize = 0;
-	int32_t m_editLayer = 0;
+	int32_t m_layer = -1;					//!< Index of edit layer.
 	bool m_delta = false;
-	int32_t m_layerCount = 0;
-	AlignedVector< Tile > m_tiles;
+	int32_t m_edited[4] = { 0, 0, 0, 0 };	//!< Rectangle of samples edited since last written; end isn't included.
 
-	//! Tile of grid coordinate; coordinate is converted into tile's coordinate.
-	Tile* getTile(int32_t& inoutX, int32_t& inoutZ);
+	//! Heightfield to read around sample; level is evaluated there when first read.
+	const hf::VirtualHeightfield* getHeightfield(int32_t gridX, int32_t gridZ, bool merged);
 
-	//! Tile of grid coordinate prepared for edit of sample; coordinate is converted into tile's coordinate.
-	Tile* editTile(int32_t& inoutX, int32_t& inoutZ);
+	//! Prepare sample of edit layer for edit; false if sample can't be edited.
+	bool editSample(int32_t x, int32_t z);
+
+	//! Height painted into edit layer for height of sample; delta edit layer keep height relative to output of layer below.
+	float paintedHeight(int32_t x, int32_t z, float unitY) const;
 };
 
 }

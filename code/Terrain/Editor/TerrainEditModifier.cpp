@@ -319,7 +319,7 @@ bool TerrainEditModifier::activate()
 	m_context->getUIExtensionOf< TerrainSceneEditorUIExtension >()->setEditLayers(editLayerNames, editLayer);
 
 	m_data = new TerrainEditData();
-	if (!m_data->create(m_heightfieldInstance, heightfieldAsset, m_editLayerId, m_context->getEditor()->getPersistentCache()))
+	if (!m_data->create(m_heightfieldInstance, heightfieldAsset, m_editLayerId))
 	{
 		deactivate();
 		return false;
@@ -613,7 +613,7 @@ void TerrainEditModifier::setEditLayer(int32_t editLayer)
 	// Edits are written at end of each stroke, thus only data and brush need to be created for new edit layer.
 	Ref< const hf::HeightfieldAsset > heightfieldAsset = m_heightfieldAsset ? m_heightfieldAsset : m_heightfieldInstance->getObject< hf::HeightfieldAsset >();
 	Ref< TerrainEditData > data = new TerrainEditData();
-	if (!heightfieldAsset || !data->create(m_heightfieldInstance, heightfieldAsset, m_editLayerId, m_context->getEditor()->getPersistentCache()))
+	if (!heightfieldAsset || !data->create(m_heightfieldInstance, heightfieldAsset, m_editLayerId))
 		return;
 
 	m_data = data;
@@ -827,6 +827,10 @@ void TerrainEditModifier::end()
 		if (m_data->writeHeightfield())
 		{
 			m_context->getDocument()->setModified();
+
+			// Layers are also evaluated again around stroke.
+			for (int32_t i = 0; i < 4; ++i)
+				m_dirtyRegion[i] = clamp(m_dirtyRegion[i] + ((i < 2) ? -TerrainEditData::Margin : TerrainEditData::Margin), 0, m_data->getSize() - 1);
 			if (m_applied)
 				updateTiles(m_dirtyRegion, m_brushMode);
 		}

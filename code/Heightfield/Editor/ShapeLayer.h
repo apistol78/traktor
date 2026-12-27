@@ -47,6 +47,9 @@ class T_DLLCLASS ShapeLayer : public HeightfieldAssetLayer
 	T_RTTI_CLASS;
 
 public:
+	//! Samples along each side of blocks shapes are rasterized in.
+	static constexpr int32_t BlockSize = 512;
+
 	//! Shape imported from SVG; area set to height, or path set to height from start to end.
 	struct Shape
 	{
@@ -61,11 +64,7 @@ public:
 		void serialize(ISerializer& s);
 	};
 
-	virtual bool apply(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, Heightfield* inoutTile) const override final;
-
-	virtual Ref< Heightfield > read(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, AlignedVector< uint16_t >* outMask) const override final;
-
-	virtual bool isGlobal() const override final;
+	virtual void apply(VirtualHeightfield* inoutHeightfield) const override final;
 
 	virtual void serialize(ISerializer& s) override final;
 
@@ -87,13 +86,13 @@ public:
 	 */
 	static bool readOutlines(const Path& assetPath, const Path& fileName, const std::function< void(const svg::Shape*, const Shape&) >& visit);
 
-	/*! Height of shapes, premultiplied by coverage, and coverage of shapes, fading out over falloff, at each sample of tile.
+	/*! Height of shapes, premultiplied by coverage, and coverage of shapes, fading out over falloff, at each sample of block starting at blockX, blockZ.
 	 * \param profiles Optional heights below each outline of shapes, at even spacing along outline, which heights of relative paths are offset from.
 	 */
-	static void rasterize(const AlignedVector< Shape >& shapes, float falloff, const Vector4& worldExtent, const Heightfield* tile, AlignedVector< float >& outHeights, AlignedVector< float >& outCoverage, const AlignedVector< float >* profiles = nullptr);
+	static void rasterize(const AlignedVector< Shape >& shapes, float falloff, const VirtualHeightfield* heightfield, int32_t blockX, int32_t blockZ, AlignedVector< float >& outHeights, AlignedVector< float >& outCoverage, const AlignedVector< float >* profiles = nullptr);
 
-	//! Signed distance, in metres, to outlines of shapes within heightfield at each sample of tile; positive inside of shapes.
-	static void signedDistance(const AlignedVector< Shape >& shapes, const Vector4& worldExtent, const Heightfield* tile, AlignedVector< float >& outDistances);
+	//! Signed distance, in metres, to outlines of shapes within heightfield at each sample of block; positive inside of shapes.
+	static void signedDistance(const AlignedVector< Shape >& shapes, const VirtualHeightfield* heightfield, int32_t blockX, int32_t blockZ, AlignedVector< float >& outDistances);
 
 private:
 	Path m_fileName;		 //!< SVG file, relative to asset path.
@@ -101,8 +100,8 @@ private:
 	float m_smoothing = 100.0f; //!< Distance, in metres, along relative paths over which heights below are averaged.
 	AlignedVector< Shape > m_shapes;
 
-	//! Heights below each outline of shapes, smoothed, at even spacing along outline; empty unless outline is of a relative path.
-	bool readProfiles(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, AlignedVector< AlignedVector< float > >& outProfiles) const;
+	//! Heights of input along each outline of shapes, smoothed, at even spacing; empty unless outline is of a relative path within reach of region.
+	void readProfiles(const VirtualHeightfield* input, AlignedVector< AlignedVector< float > >& outProfiles) const;
 };
 
 }

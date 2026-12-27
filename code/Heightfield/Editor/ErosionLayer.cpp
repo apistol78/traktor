@@ -8,25 +8,17 @@
  */
 #include "Heightfield/Editor/ErosionLayer.h"
 
-#include "Core/Containers/SmallMap.h"
-#include "Core/IRefCount.h"
-#include "Core/Log/Log.h"
 #include "Core/Math/MathUtils.h"
 #include "Core/Serialization/AttributeRange.h"
 #include "Core/Serialization/AttributeUnit.h"
 #include "Core/Serialization/ISerializer.h"
 #include "Core/Serialization/Member.h"
-#include "Core/System/OS.h"
-#include "Core/Thread/Acquire.h"
-#include "Core/Thread/Semaphore.h"
-#include "Core/Thread/Thread.h"
-#include "Core/Thread/ThreadPool.h"
 #include "Heightfield/Editor/ErosionFilter.h"
-#include "Heightfield/Editor/TileStorage.h"
+#include "Heightfield/Editor/LayerMask.h"
+#include "Heightfield/Editor/VirtualHeightfield.h"
 #include "Heightfield/Heightfield.h"
 
 #include <algorithm>
-#include <atomic>
 #include <cmath>
 #include <cstring>
 
@@ -35,19 +27,7 @@ namespace traktor::hf
 namespace
 {
 
-const int32_t c_maxReadThreads = 16;	//!< Bounds memory of tiles read at once.
-
-//! Eroded heightfield of a layer, with its own lock so layers below can be eroded while it's read.
-struct Eroded : public RefCountImpl< IRefCount >
-{
-	Semaphore lock;
-	uint64_t stamp = 0;
-	Ref< const Heightfield > below;
-	Ref< const Heightfield > eroded;
-};
-
-Semaphore s_erodedLock;
-SmallMap< std::wstring, Ref< Eroded > > s_eroded;
+const int32_t c_margin = 32; //!< Erosion samples around region which droplets enter region from.
 
 //! Catmull-Rom spline between p1 and p2.
 float catmullRom(float p0, float p1, float p2, float p3, float t)
@@ -81,65 +61,57 @@ float sampleCubicDifference(const Heightfield* a, const Heightfield* b, float gr
 
 T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.hf.ErosionLayer", 1, ErosionLayer, HeightfieldAssetLayer)
 
-bool ErosionLayer::apply(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, Heightfield* inoutTile) const
+void ErosionLayer::apply(VirtualHeightfield* inoutHeightfield) const
 {
-	Ref< const Heightfield > below;
-	Ref< const Heightfield > eroded;
-	if (!readEroded(storage, layer, worldExtent, below, eroded))
-		return false;
+	const VirtualHeightfield::Region& region = inoutHeightfield->getRegion();
+	const Vector4& worldExtent = inoutHeightfield->getWorldExtent();
+	const int32_t size = inoutHeightfield->getSize();
+	const int32_t cells = (m_resolution > 0.0f) ? clamp((int32_t)(worldExtent.x() / m_resolution + 0.5f), 2, size) : size;
 
-	const int32_t size = inoutTile->getSize();
-	AlignedVector< uint16_t > mask;
-	if (!storage->readStoredMask(layer, tileX, tileZ, size, mask))
-	{
-		mask.resize(0);
-		mask.resize((size_t)size * size, 65535);
-	}
+	// Square of erosion samples, with a margin, around region; within heightfield.
+	const int32_t cx0 = clamp((int32_t)((int64_t)region.x0 * cells / size) - c_margin, 0, cells - 1);
+	const int32_t cz0 = clamp((int32_t)((int64_t)region.z0 * cells / size) - c_margin, 0, cells - 1);
+	const int32_t cx1 = clamp((int32_t)((int64_t)region.x1 * cells / size) + c_margin, 1, cells);
+	const int32_t cz1 = clamp((int32_t)((int64_t)region.z1 * cells / size) + c_margin, 1, cells);
+	const int32_t erodedSize = std::max(cx1 - cx0, cz1 - cz0);
+	const int32_t x0 = std::min(cx0, cells - erodedSize);
+	const int32_t z0 = std::min(cz0, cells - erodedSize);
 
-	// Change of heights by erosion is upsampled onto tile where mask cover.
-	for (int32_t z = 0; z < size; ++z)
+	const float spacingX = worldExtent.x() / cells;
+	const float spacingZ = worldExtent.z() / cells;
+	Ref< Heightfield > source = new Heightfield(
+		erodedSize,
+		Vector4(spacingX * erodedSize, worldExtent.y(), spacingZ * erodedSize, 0.0f),
+		Vector4(spacingX * (x0 + (erodedSize - cells) * 0.5f), 0.0f, spacingZ * (z0 + (erodedSize - cells) * 0.5f), 0.0f)
+	);
+	for (int32_t z = 0; z < erodedSize; ++z)
+		for (int32_t x = 0; x < erodedSize; ++x)
+			source->setGridHeight(x, z, inoutHeightfield->getGridHeightNearest((int32_t)((x0 + x + 0.5) * size / cells), (int32_t)((z0 + z + 0.5) * size / cells)));
+
+	Ref< Heightfield > eroded = new Heightfield(erodedSize, source->getWorldExtent(), source->getWorldCenter());
+	std::memcpy(eroded->getHeights(), source->getHeights(), (size_t)erodedSize * erodedSize * sizeof(height_t));
+
+	// Droplets of layer are spread evenly over whole heightfield.
+	ErosionFilter::Parameters parameters = m_parameters;
+	parameters.iterations = (int32_t)(m_parameters.iterations * 1000.0 * erodedSize * erodedSize / ((double)cells * cells));
+	ErosionFilter(parameters).apply(eroded);
+
+	// Change of heights by erosion is upsampled onto region where mask cover.
+	const LayerMask mask(inoutHeightfield, getId());
+	for (int32_t z = region.z0; z < region.z1; ++z)
 	{
-		for (int32_t x = 0; x < size; ++x)
+		for (int32_t x = region.x0; x < region.x1; ++x)
 		{
-			const uint16_t m = mask[x + (size_t)z * size];
+			const uint16_t m = mask.get(x, z);
 			if (m == 0)
 				continue;
 
 			float worldX, worldZ, gridX, gridZ;
-			inoutTile->gridToWorld(x, z, worldX, worldZ);
-			below->worldToGrid(worldX, worldZ, gridX, gridZ);
-			inoutTile->setGridHeight(x, z, inoutTile->getGridHeightNearestUnsafe(x, z) + sampleCubicDifference(eroded, below, gridX, gridZ) * (m / 65535.0f));
+			inoutHeightfield->gridToWorld(x, z, worldX, worldZ);
+			source->worldToGrid(worldX, worldZ, gridX, gridZ);
+			inoutHeightfield->setGridHeight(x, z, inoutHeightfield->getGridHeightNearest(x, z) + sampleCubicDifference(eroded, source, gridX, gridZ) * (m / 65535.0f));
 		}
 	}
-
-	return true;
-}
-
-Ref< Heightfield > ErosionLayer::read(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, AlignedVector< uint16_t >* outMask) const
-{
-	// Erosion depends on layers below, thus layer alone is an empty tile.
-	Ref< Heightfield > tile = storage->createTile(worldExtent, tileX, tileZ);
-	if (!tile)
-		return nullptr;
-
-	const int32_t size = tile->getSize();
-	if (outMask && !storage->readStoredMask(layer, tileX, tileZ, size, *outMask))
-	{
-		outMask->resize(0);
-		outMask->resize((size_t)size * size, 65535);
-	}
-
-	return tile;
-}
-
-bool ErosionLayer::isGlobal() const
-{
-	return true;
-}
-
-bool ErosionLayer::haveMask() const
-{
-	return true;
 }
 
 void ErosionLayer::serialize(ISerializer& s)
@@ -158,104 +130,6 @@ void ErosionLayer::serialize(ISerializer& s)
 		s >> Member< float >(L"inertia", m_parameters.inertia, AttributeRange(0.0f, 1.0f));
 		s >> Member< float >(L"gravity", m_parameters.gravity, AttributeRange(0.0f));
 	}
-}
-
-bool ErosionLayer::readEroded(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, Ref< const Heightfield >& outBelow, Ref< const Heightfield >& outEroded) const
-{
-	const std::wstring key = storage->getCacheKey(layer);
-	const uint64_t stamp = storage->getGlobalStamp(layer);
-
-	Ref< Eroded > entry;
-	{
-		T_ANONYMOUS_VAR(Acquire< Semaphore >)(s_erodedLock);
-		Ref< Eroded >& e = s_eroded[key];
-		if (!e)
-			e = new Eroded();
-		entry = e;
-	}
-
-	// Layer is eroded once while other readers of layer wait.
-	T_ANONYMOUS_VAR(Acquire< Semaphore >)(entry->lock);
-
-	if (entry->eroded && entry->stamp == stamp)
-	{
-		outBelow = entry->below;
-		outEroded = entry->eroded;
-		return true;
-	}
-
-	const int32_t fullSize = storage->readSize();
-	if (fullSize <= 0)
-	{
-		log::error << L"Unable to erode heightfield; no data in instance." << Endl;
-		return false;
-	}
-
-	const int32_t count = storage->getTileCount();
-	const int32_t tileSize = fullSize / count;
-	const int32_t size = (m_resolution > 0.0f) ? clamp((int32_t)(worldExtent.x() / m_resolution + 0.5f), 2, fullSize) : fullSize;
-
-	// Nearest sample of entire heightfield for each sample along an axis, and first sample within each tile.
-	AlignedVector< int32_t > nearest(size);
-	for (int32_t i = 0; i < size; ++i)
-		nearest[i] = std::min((int32_t)((i + 0.5) * fullSize / size), fullSize - 1);
-
-	AlignedVector< int32_t > first(count + 1);
-	for (int32_t t = 0, i = 0; t <= count; ++t)
-	{
-		while (i < size && nearest[i] < t * tileSize)
-			++i;
-		first[t] = i;
-	}
-
-	// Tiles are read on pool threads, since this is often run by a job worker which other workers wait on.
-	Ref< Heightfield > below = new Heightfield(size, worldExtent, Vector4::zero());
-	std::atomic< int32_t > next = 0;
-	std::atomic< bool > result = true;
-	const ThreadPool::threadPoolFn_t readTiles = [&]() {
-		for (int32_t i = next++; i < count * count; i = next++)
-		{
-			const int32_t tx = i % count;
-			const int32_t tz = i / count;
-			if (first[tx] == first[tx + 1] || first[tz] == first[tz + 1])
-				continue;
-
-			Ref< const Heightfield > tile = storage->readMergedTile(worldExtent, tx, tz, layer);
-			if (!tile)
-			{
-				result = false;
-				continue;
-			}
-
-			for (int32_t z = first[tz]; z < first[tz + 1]; ++z)
-				for (int32_t x = first[tx]; x < first[tx + 1]; ++x)
-					below->setGridHeight(x, z, tile->getGridHeightNearestUnsafe(nearest[x] - tx * tileSize, nearest[z] - tz * tileSize));
-		}
-	};
-
-	Thread* threads[c_maxReadThreads] = { nullptr };
-	const int32_t spawnCount = std::min(clamp((int32_t)OS::getInstance().getCPUCoreCount(), 1, c_maxReadThreads), count * count) - 1;
-	for (int32_t i = 0; i < spawnCount; ++i)
-		ThreadPool::getInstance().spawn(readTiles, threads[i]);
-	readTiles();
-	for (int32_t i = 0; i < spawnCount; ++i)
-		ThreadPool::getInstance().join(threads[i]);
-
-	if (!result)
-		return false;
-
-	Ref< Heightfield > eroded = new Heightfield(size, worldExtent, Vector4::zero());
-	std::memcpy(eroded->getHeights(), below->getHeights(), (size_t)size * size * sizeof(height_t));
-	ErosionFilter::Parameters parameters = m_parameters;
-	parameters.iterations = m_parameters.iterations * 1000;
-	ErosionFilter(parameters).apply(eroded);
-
-	entry->stamp = stamp;
-	entry->below = below;
-	entry->eroded = eroded;
-	outBelow = below;
-	outEroded = eroded;
-	return true;
 }
 
 }

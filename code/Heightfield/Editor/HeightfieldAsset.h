@@ -24,15 +24,15 @@ namespace traktor::hf
 {
 
 class HeightfieldAssetLayer;
+class VirtualHeightfield;
 
 /*! Heightfield asset.
  * \ingroup Heightfield
  *
  * Heightfield asset is a database instance which contain
  * meta information about heightfield.
- * Layers are evaluated bottom first; data of edit layers, and
- * masks of erosion layers, is stored as database instance
- * data channels, a complete set of channels for each layer.
+ * Layers are applied bottom first; output of all layers is stored in
+ * instance, as are data channels of each layer.
  */
 class T_DLLCLASS HeightfieldAsset : public ISerializable
 {
@@ -62,6 +62,9 @@ public:
 
 	//! Layers, bottom first.
 	const RefArray< HeightfieldAssetLayer >& getLayers() const { return m_layers; }
+
+	//! Replace region of heightfield with output of layers; only lowest layers if count isn't negative.
+	void evaluate(VirtualHeightfield* outHeightfield, int32_t layerCount = -1) const;
 
 private:
 	Vector4 m_worldExtent = Vector4::zero();

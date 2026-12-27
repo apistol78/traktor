@@ -19,7 +19,7 @@
 #include "Database/Instance.h"
 #include "Editor/IEditor.h"
 #include "Heightfield/Editor/HeightfieldAsset.h"
-#include "Heightfield/Editor/TileStorage.h"
+#include "Heightfield/Editor/VirtualHeightfield.h"
 #include "Heightfield/Heightfield.h"
 #include "MCP/Editor/McpToolSupport.h"
 #include "MCP/Editor/Json.h"
@@ -150,17 +150,13 @@ Ref< Json > HeightfieldQueryTool::invoke(const Json* arguments, std::wstring& ou
 	}
 	hf::HeightfieldAsset* asset = static_cast< hf::HeightfieldAsset* >(object.ptr());
 
-	const hf::TileStorage storage(instance, asset, m_editor->getPersistentCache());
-	const int32_t size = storage.readSize();
+	const hf::VirtualHeightfield heightfield(instance, asset);
+	const int32_t size = heightfield.getSize();
 	if (size <= 0)
 	{
 		outError = L"Failed to read heightfield heights.";
 		return nullptr;
 	}
-
-	const Vector4& worldExtent = asset->getWorldExtent();
-	const int32_t tileCount = asset->getTileCount();
-	SmallMap< int32_t, Ref< hf::Heightfield > > tiles;
 
 	// Some clients deliver array arguments as a JSON encoded string; only this member is decoded
 	// since decoding every argument would misread a brace wrapped guid as a JSON object.
@@ -187,24 +183,12 @@ Ref< Json > HeightfieldQueryTool::invoke(const Json* arguments, std::wstring& ou
 			return nullptr;
 		}
 
-		// Only tiles containing points are read, border make normals continuous across tiles.
-		const int32_t tileX = clamp((int32_t)((worldX / worldExtent.x() + 0.5f) * tileCount), 0, tileCount - 1);
-		const int32_t tileZ = clamp((int32_t)((worldZ / worldExtent.z() + 0.5f) * tileCount), 0, tileCount - 1);
-		Ref< hf::Heightfield >& heightfield = tiles[tileX + tileZ * tileCount];
-		if (!heightfield)
-			heightfield = storage.readHeightfieldTile(worldExtent, tileX, tileZ, 1);
-		if (!heightfield)
-		{
-			outError = L"Failed to read heightfield heights.";
-			return nullptr;
-		}
-
-		const float height = heightfield->getWorldHeight(worldX, worldZ);
-		const bool cut = heightfield->getWorldCut(worldX, worldZ);
+		const float height = heightfield.getWorldHeight(worldX, worldZ);
+		const bool cut = heightfield.getWorldCut(worldX, worldZ);
 
 		float gridX, gridZ;
-		heightfield->worldToGrid(worldX, worldZ, gridX, gridZ);
-		const Vector4 normal = heightfield->normalAt(gridX, gridZ);
+		heightfield.worldToGrid(worldX, worldZ, gridX, gridZ);
+		const Vector4 normal = heightfield.normalAt(gridX, gridZ);
 
 		Ref< Json > sample = Json::createObject();
 		sample->set(L"x", Json::createReal((double)worldX));

@@ -13,7 +13,8 @@
 #include "Database/Instance.h"
 #include "Heightfield/Editor/HeightfieldAsset.h"
 #include "Heightfield/Editor/HeightfieldAssetLayer.h"
-#include "Heightfield/Editor/TileStorage.h"
+#include "Heightfield/Editor/RearrangeHeightfield.h"
+#include "Heightfield/Editor/VirtualHeightfield.h"
 #include "Heightfield/Heightfield.h"
 #include "I18N/Text.h"
 #include "Ui/InputDialog.h"
@@ -88,10 +89,9 @@ bool SplitHeightfieldWizardTool::launch(ui::Widget* parent, editor::IEditor* edi
 		return false;
 	}
 
-	const TileStorage sourceStorage(instance, heightfieldAsset);
-	const TileStorage targetStorage(instance, heightfieldAsset, tileCount);
+	const VirtualHeightfield source(instance, heightfieldAsset);
 
-	const int32_t size = sourceStorage.readSize();
+	const int32_t size = source.getSize();
 	if (size <= 0 || (size % tileCount) != 0)
 	{
 		log::error << L"Unable to split heightfield; size " << size << L" not divisible into " << tileCount << L" * " << tileCount << L" tiles." << Endl;
@@ -104,18 +104,7 @@ bool SplitHeightfieldWizardTool::launch(ui::Widget* parent, editor::IEditor* edi
 		return false;
 	}
 
-	// Data is removed when committed, thus each layer is read before it's written; layers without stored data are skipped.
-	bool result = instance->removeAllData();
-	for (int32_t layer = 0; layer < (int32_t)heightfieldAsset->getLayers().size() && result; ++layer)
-	{
-		if (!heightfieldAsset->getLayers()[layer]->haveData() && !heightfieldAsset->getLayers()[layer]->haveMask())
-			continue;
-
-		AlignedVector< uint16_t > mask;
-		Ref< Heightfield > heightfield = sourceStorage.readLayerHeightfield(layer, worldExtent, &mask);
-		result = heightfield && targetStorage.writeLayerHeightfield(layer, heightfield, &mask);
-	}
-
+	bool result = RearrangeHeightfield().rearrange(instance, heightfieldAsset, tileCount, size / tileCount);
 	heightfieldAsset->setTileCount(tileCount);
 	result = result && instance->setObject(heightfieldAsset);
 

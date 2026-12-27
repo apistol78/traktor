@@ -21,22 +21,18 @@
 namespace traktor::hf
 {
 
-/*! Procedural layer which add fractal noise onto heights of layer below where its mask cover.
+/*! Procedural layer which add fractal noise onto heights of layer below.
  * \ingroup Heightfield
  *
  * Added height is offset plus amplitude times noise, noise is in [-1, 1].
- * Mask is stored in heightfield instance and cover entire heightfield unless stored.
+ * Mask is a data channel of layer in instance, and cover entire heightfield unless stored.
  */
 class T_DLLCLASS NoiseLayer : public HeightfieldAssetLayer
 {
 	T_RTTI_CLASS;
 
 public:
-	virtual bool apply(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, Heightfield* inoutTile) const override final;
-
-	virtual Ref< Heightfield > read(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, AlignedVector< uint16_t >* outMask) const override final;
-
-	virtual bool haveMask() const override final;
+	virtual void apply(VirtualHeightfield* inoutHeightfield) const override final;
 
 	virtual void serialize(ISerializer& s) override final;
 

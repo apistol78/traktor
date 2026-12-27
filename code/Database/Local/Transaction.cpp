@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -99,7 +99,7 @@ uint32_t Transaction::get(const TypeInfo& actionType, RefArray< Action >& outAct
 {
 	for (auto action : m_actions)
 	{
-		if (is_type_a(actionType, type_of(action)))
+		if (is_type_of(actionType, type_of(action)))
 			outActions.push_back(action);
 	}
 	return (uint32_t)outActions.size();

@@ -43,7 +43,6 @@ void NavMeshChunkAsset::serialize(ISerializer& s)
 	s >> Member< Vector4 >(L"origin", m_origin);
 	s >> Member< float >(L"oceanHeight", m_oceanHeight);
 	s >> Member< bool >(L"oceanClip", m_oceanClip);
-	s >> MemberAlignedVector< Guid >(L"entities", m_entities);
 	s >> MemberAlignedVector< Terrain, MemberComposite< Terrain > >(L"terrains", m_terrains);
 	s >> MemberAlignedVector< Modifier, MemberComposite< Modifier > >(L"modifiers", m_modifiers);
 	s >> Member< uint32_t >(L"stamp", m_stamp);

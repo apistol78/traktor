@@ -32,13 +32,16 @@
 #include "Heightfield/Heightfield.h"
 #include "Heightfield/Editor/AttributeLayer.h"
 #include "Heightfield/Editor/EditLayer.h"
+#include "Heightfield/Editor/EditLayerData.h"
 #include "Heightfield/Editor/HeightfieldAsset.h"
 #include "Heightfield/Editor/HeightfieldAssetEditor.h"
 #include "Heightfield/Editor/HeightfieldAssetLayer.h"
+#include "Heightfield/Editor/LayerMask.h"
 #include "Heightfield/Editor/MountainLayer.h"
+#include "Heightfield/Editor/RearrangeHeightfield.h"
 #include "Heightfield/Editor/ShapeLayer.h"
 #include "Heightfield/Editor/SplatLayer.h"
-#include "Heightfield/Editor/TileStorage.h"
+#include "Heightfield/Editor/VirtualHeightfield.h"
 #include "I18N/Format.h"
 #include "I18N/Text.h"
 #include "Ui/Bitmap.h"
@@ -79,7 +82,6 @@ const wchar_t* c_rawHorizontalAlignments[] = { L"Left", L"Right", nullptr };
 const wchar_t* c_rawVerticalAlignments[] = { L"Top", L"Bottom", nullptr };
 const wchar_t* c_rawSizes[] = { L"Keep raw size", L"Resize to target", nullptr };
 const int32_t c_maxPreviewSize = 1024;
-const int32_t c_tilesPerBatch = 32; //!< Preview tiles read at once; bounds memory of tiles evaluated in parallel.
 const int32_t c_rowsPerTask = 32;
 const int32_t c_heightRangeSteps = 1000; //!< Steps of height range slider over world height.
 const int32_t c_maxTileCount = 64;
@@ -142,160 +144,6 @@ bool rawCoordinate(int32_t target, int32_t targetSize, int32_t rawSize, bool res
 	return outRaw >= 0.0f && outRaw < (float)rawSize;
 }
 
-//! Copy region, width * height samples with all channels and mask, from source at sx, sz into target at tx, tz.
-void copyRegion(const Heightfield* source, const AlignedVector< uint16_t >& sourceMask, int32_t sx, int32_t sz, Heightfield* target, AlignedVector< uint16_t >& targetMask, int32_t tx, int32_t tz, int32_t width, int32_t height)
-{
-	const size_t sourceSize = source->getSize();
-	const size_t targetSize = target->getSize();
-
-	for (int32_t z = 0; z < height; ++z)
-	{
-		std::memcpy(target->getHeights() + tx + (tz + z) * targetSize, source->getHeights() + sx + (sz + z) * sourceSize, width * sizeof(height_t));
-		std::memcpy(targetMask.ptr() + tx + (tz + z) * targetSize, sourceMask.c_ptr() + sx + (sz + z) * sourceSize, width * sizeof(uint16_t));
-		for (int32_t x = 0; x < width; ++x)
-			target->setGridCut(tx + x, tz + z, source->getGridCut(sx + x, sz + z));
-	}
-
-	for (uint8_t a = 0; a < Heightfield::MaxAttributes; ++a)
-	{
-		const uint8_t* sourceAttributes = source->getAttributes(a);
-		if (!sourceAttributes)
-			continue;
-
-		uint8_t* targetAttributes = target->createAttributes(a);
-		for (int32_t z = 0; z < height; ++z)
-			std::memcpy(targetAttributes + tx + (tz + z) * targetSize, sourceAttributes + sx + (sz + z) * sourceSize, width);
-	}
-
-	if (const uint8_t* sourceSplats = source->getSplats())
-	{
-		uint8_t* targetSplats = target->createSplats();
-		for (int32_t z = 0; z < height; ++z)
-			std::memcpy(targetSplats + (tx + (tz + z) * targetSize) * 4, sourceSplats + (sx + (sz + z) * sourceSize) * 4, width * 4);
-	}
-
-	if (const uint8_t* sourceColors = source->getColors())
-	{
-		uint8_t* targetColors = target->createColors();
-		for (int32_t z = 0; z < height; ++z)
-			std::memcpy(targetColors + (tx + (tz + z) * targetSize) * 4, sourceColors + (sx + (sz + z) * sourceSize) * 4, width * 4);
-	}
-
-	if (const uint8_t* sourceIndices = source->getIndices())
-	{
-		uint8_t* targetIndices = target->createIndices();
-		for (int32_t z = 0; z < height; ++z)
-			std::memcpy(targetIndices + (tx + (tz + z) * targetSize) * 4, sourceIndices + (sx + (sz + z) * sourceSize) * 4, width * 4);
-	}
-}
-
-//! Two old samples, as tile and local coordinates, which are filtered into a new sample along one axis.
-struct ResampleAxis
-{
-	int32_t tile[2];
-	int32_t local[2];
-	float f;
-};
-
-//! Old samples along one axis for tile size new samples starting at global sample n0; samples are cell centered.
-void calculateResampleAxis(int32_t n0, int32_t tileSize, int32_t size, int32_t oldTileSize, int32_t oldSize, AlignedVector< ResampleAxis >& outAxis)
-{
-	outAxis.resize(tileSize);
-	for (int32_t i = 0; i < tileSize; ++i)
-	{
-		const double u = clamp((n0 + i + 0.5) * oldSize / size - 0.5, 0.0, (double)(oldSize - 1));
-		const int32_t s0 = (int32_t)u;
-		const int32_t s1 = std::min(s0 + 1, oldSize - 1);
-		outAxis[i] = { { s0 / oldTileSize, s1 / oldTileSize }, { s0 % oldTileSize, s1 % oldTileSize }, (float)(u - s0) };
-	}
-}
-
-//! Resample new tile, and mask, from count * count old tiles; all channels are bilinear filtered except cuts which are nearest.
-Ref< Heightfield > resampleTile(const RefArray< const Heightfield >& oldTiles, const AlignedVector< AlignedVector< uint16_t > >& oldMasks, int32_t count, const AlignedVector< ResampleAxis >& columns, const AlignedVector< ResampleAxis >& rows, const Vector4& worldExtent, AlignedVector< uint16_t >& outMask)
-{
-	const int32_t tileSize = (int32_t)columns.size();
-	Ref< Heightfield > tile = new Heightfield(tileSize, worldExtent, Vector4::zero());
-	outMask.resize((size_t)tileSize * tileSize);
-
-	// Optional layers are created when any contributing old tile has them.
-	bool haveSplats = false;
-	bool haveColors = false;
-	bool haveAttributes[Heightfield::MaxAttributes] = { false };
-	for (int32_t oz = rows.front().tile[0]; oz <= rows.back().tile[1]; ++oz)
-	{
-		for (int32_t ox = columns.front().tile[0]; ox <= columns.back().tile[1]; ++ox)
-		{
-			const Heightfield* old = oldTiles[ox + oz * count];
-			haveSplats |= (old->getSplats() != nullptr);
-			haveColors |= (old->getColors() != nullptr);
-			for (uint8_t a = 0; a < Heightfield::MaxAttributes; ++a)
-				haveAttributes[a] |= (old->getAttributes(a) != nullptr);
-		}
-	}
-
-	for (int32_t z = 0; z < tileSize; ++z)
-	{
-		const ResampleAxis& r = rows[z];
-		for (int32_t x = 0; x < tileSize; ++x)
-		{
-			const ResampleAxis& c = columns[x];
-			const Heightfield* old[] =
-			{
-				oldTiles[c.tile[0] + r.tile[0] * count],
-				oldTiles[c.tile[1] + r.tile[0] * count],
-				oldTiles[c.tile[0] + r.tile[1] * count],
-				oldTiles[c.tile[1] + r.tile[1] * count]
-			};
-			const int32_t lx[] = { c.local[0], c.local[1], c.local[0], c.local[1] };
-			const int32_t lz[] = { r.local[0], r.local[0], r.local[1], r.local[1] };
-			const int32_t mi[] = { c.tile[0] + r.tile[0] * count, c.tile[1] + r.tile[0] * count, c.tile[0] + r.tile[1] * count, c.tile[1] + r.tile[1] * count };
-
-			float h[4];
-			float m[4];
-			for (int32_t i = 0; i < 4; ++i)
-			{
-				h[i] = old[i]->getGridHeightNearestUnsafe(lx[i], lz[i]);
-				m[i] = oldMasks[mi[i]][lx[i] + lz[i] * old[i]->getSize()];
-			}
-			tile->setGridHeight(x, z, lerp(lerp(h[0], h[1], c.f), lerp(h[2], h[3], c.f), r.f));
-			outMask[x + z * tileSize] = (uint16_t)(lerp(lerp(m[0], m[1], c.f), lerp(m[2], m[3], c.f), r.f) + 0.5f);
-
-			const int32_t nearest = ((c.f < 0.5f) ? 0 : 1) + ((r.f < 0.5f) ? 0 : 2);
-			tile->setGridCut(x, z, old[nearest]->getGridCut(lx[nearest], lz[nearest]));
-
-			if (haveSplats)
-			{
-				float s[4][Heightfield::MaxMaterials];
-				for (int32_t i = 0; i < 4; ++i)
-					old[i]->getGridMaterials(lx[i], lz[i], s[i]);
-				float weights[Heightfield::MaxMaterials];
-				for (int32_t i = 0; i < Heightfield::MaxMaterials; ++i)
-					weights[i] = lerp(lerp(s[0][i], s[1][i], c.f), lerp(s[2][i], s[3][i], c.f), r.f);
-				tile->setGridMaterials(x, z, weights);
-			}
-
-			if (haveColors)
-			{
-				const Color4f c0 = lerp(old[0]->getGridColor(lx[0], lz[0]), old[1]->getGridColor(lx[1], lz[1]), Scalar(c.f));
-				const Color4f c1 = lerp(old[2]->getGridColor(lx[2], lz[2]), old[3]->getGridColor(lx[3], lz[3]), Scalar(c.f));
-				tile->setGridColor(x, z, lerp(c0, c1, Scalar(r.f)));
-			}
-
-			for (uint8_t a = 0; a < Heightfield::MaxAttributes; ++a)
-			{
-				if (!haveAttributes[a])
-					continue;
-				float d[4];
-				for (int32_t i = 0; i < 4; ++i)
-					d[i] = old[i]->getGridAttributeDensity(lx[i], lz[i], a);
-				tile->setGridAttribute(x, z, a, (uint8_t)(lerp(lerp(d[0], d[1], c.f), lerp(d[2], d[3], c.f), r.f) + 0.5f));
-			}
-		}
-	}
-
-	return tile;
-}
-
 //! Smallest power of two step, dividing tile size, which keeps count tiles within preview size limit.
 int32_t calculatePreviewStep(int32_t tileSize, int32_t count)
 {
@@ -333,8 +181,13 @@ bool HeightfieldAssetEditor::create(ui::Container* parent)
 	if (!m_instance || !m_asset)
 		return false;
 
+	// Heightfields which never has been evaluated have same size as painted samples.
+	m_tileSize = VirtualHeightfield(m_instance, m_asset).getSize() / m_asset->getTileCount();
+	for (const HeightfieldAssetLayer* layer : m_asset->getLayers())
+		if (m_tileSize <= 0 && is_a< EditLayer >(layer))
+			m_tileSize = EditLayerData::readTileSize(m_instance, m_asset, layer->getId());
 
-	m_tileSize = TileStorage(m_instance, m_asset).readSize() / m_asset->getTileCount();
+	m_heightfield = new VirtualHeightfield(m_instance, m_asset, m_asset->getTileCount(), std::max(m_tileSize, 0));
 	m_layer = -1;
 	if (m_tileSize <= 0 || !readPreview() || !readTilePreview())
 	{
@@ -367,6 +220,7 @@ bool HeightfieldAssetEditor::create(ui::Container* parent)
 	m_toolBar->addItem(new ui::ToolBarButton(L"Remove layer", ui::Command(L"HeightfieldAssetEditor.RemoveLayer")));
 	m_toolBar->addItem(new ui::ToolBarButton(L"Move layer up", ui::Command(L"HeightfieldAssetEditor.MoveLayerUp")));
 	m_toolBar->addItem(new ui::ToolBarButton(L"Move layer down", ui::Command(L"HeightfieldAssetEditor.MoveLayerDown")));
+	m_toolBar->addItem(new ui::ToolBarButton(L"Evaluate layers", ui::Command(L"HeightfieldAssetEditor.Evaluate")));
 	m_toolBar->addItem(new ui::ToolBarSeparator());
 	m_toolBar->addItem(m_toolChannel);
 	m_toolBar->addItem(m_toolNumber);
@@ -460,17 +314,17 @@ bool HeightfieldAssetEditor::handleCommand(const ui::Command& command)
 
 	const int32_t count = m_asset->getTileCount();
 
-	// Only what selected layer store can be modified.
+	// Edit layers can be painted, of other layers only their mask.
+	const HeightfieldAssetLayer* selectedLayer = (m_layer >= 0) ? m_asset->getLayers()[m_layer].c_ptr() : nullptr;
 	const bool modifyMask =
 		command == L"HeightfieldAssetEditor.ImportRaw" ||
 		command == L"HeightfieldAssetEditor.ImportRawTile" ||
 		command == L"HeightfieldAssetEditor.Clear" ||
 		command == L"HeightfieldAssetEditor.ClearTile";
 	const bool modify = modifyMask || command == L"HeightfieldAssetEditor.RemapHeights";
-	const HeightfieldAssetLayer* selectedLayer = (m_layer >= 0) ? m_asset->getLayers()[m_layer].c_ptr() : nullptr;
-	if (modify && !(selectedLayer && (selectedLayer->haveData() || (modifyMask && selectedLayer->haveMask() && getChannel() == ChMask))))
+	if (modify && !(selectedLayer && (is_a< EditLayer >(selectedLayer) || (modifyMask && getChannel() == ChMask && !is_a< ShapeLayer >(selectedLayer)))))
 	{
-		log::error << L"Unable to modify heightfield; select a layer with data, or mask of a layer with mask." << Endl;
+		log::error << L"Unable to modify heightfield; select an edit layer, or mask of a layer with mask." << Endl;
 		return true;
 	}
 
@@ -539,6 +393,8 @@ bool HeightfieldAssetEditor::handleCommand(const ui::Command& command)
 		clear(0, 0, count - 1, count - 1);
 	else if (command == L"HeightfieldAssetEditor.ClearTile")
 		clear(m_selectedTileX, m_selectedTileZ, m_selectedTileX, m_selectedTileZ);
+	else if (command == L"HeightfieldAssetEditor.Evaluate")
+		evaluate();
 	else if (command == L"HeightfieldAssetEditor.RemapHeights")
 		remapHeights();
 	else if (command == L"HeightfieldAssetEditor.Tiles")
@@ -581,33 +437,14 @@ int32_t HeightfieldAssetEditor::getChannel() const
 	}
 }
 
-bool HeightfieldAssetEditor::modifyTiles(int32_t tileX0, int32_t tileZ0, int32_t tileX1, int32_t tileZ1, const std::function< bool(Heightfield* tile, uint16_t* mask, int32_t tileX, int32_t tileZ) >& modify)
+bool HeightfieldAssetEditor::evaluate()
 {
-	const TileStorage storage(m_instance, m_asset);
-	const Vector4 worldExtent = m_asset->getWorldExtent();
+	m_heightfield = new VirtualHeightfield(m_instance, m_asset, m_asset->getTileCount(), m_tileSize);
+	m_asset->evaluate(m_heightfield);
 
-	bool result = true;
-	for (int32_t tz = tileZ0; tz <= tileZ1 && result; ++tz)
-	{
-		// Tiles of a row are modified in parallel.
-		RefArray< const Heightfield > tiles(tileX1 - tileX0 + 1);
-		AlignedVector< AlignedVector< uint16_t > > masks(tileX1 - tileX0 + 1);
-		AlignedVector< Job::task_t > tasks;
-		for (int32_t tx = tileX0; tx <= tileX1; ++tx)
-			tasks.push_back([&, tx]() {
-				AlignedVector< uint16_t >& mask = masks[tx - tileX0];
-				Ref< Heightfield > tile = storage.readLayerTile(m_layer, worldExtent, tx, tz, &mask);
-				if (!tile || !modify(tile, mask.ptr(), tx, tz))
-					return;
-				tiles[tx - tileX0] = tile;
-			});
-		JobManager::getInstance().fork(tasks.c_ptr(), tasks.size());
-
-		for (const Heightfield* tile : tiles)
-			result &= (tile != nullptr);
-
-		result = result && storage.writeLayerTiles(m_layer, tileX0, tz, tileX1, tz, tiles, &masks);
-	}
+	const bool result = m_heightfield->save();
+	if (!result)
+		log::error << L"Unable to save output of heightfield layers." << Endl;
 
 	m_document->setModified();
 	readPreview();
@@ -693,18 +530,6 @@ bool HeightfieldAssetEditor::importRaw(int32_t tileX0, int32_t tileZ0, int32_t t
 		return false;
 	}
 
-	// Only tiles overlapped by raw are modified.
-	int32_t range[] = { tileX0, tileZ0, tileX1, tileZ1 };
-	if (!resize)
-	{
-		const int32_t ox = alignRight ? size - rawSize : 0;
-		const int32_t oz = alignBottom ? size - rawSize : 0;
-		range[0] = tileX0 + std::max(ox, 0) / m_tileSize;
-		range[1] = tileZ0 + std::max(oz, 0) / m_tileSize;
-		range[2] = tileX0 + (std::min(ox + rawSize, size) - 1) / m_tileSize;
-		range[3] = tileZ0 + (std::min(oz + rawSize, size) - 1) / m_tileSize;
-	}
-
 	// Signed zero isn't zero when normalized.
 	const uint8_t zeroBytes[] = { 0, 0, 0, 0 };
 	const float zero = decodeComponent(zeroBytes, format);
@@ -718,95 +543,93 @@ bool HeightfieldAssetEditor::importRaw(int32_t tileX0, int32_t tileZ0, int32_t t
 	if (channel == ChHeights && (minHeight - oceanElevation < -worldHeight * 0.5f - c_extentEpsilon || maxHeight - oceanElevation > worldHeight * 0.5f + c_extentEpsilon))
 		log::warning << L"Imported heights, " << minHeight - oceanElevation << L" to " << maxHeight - oceanElevation << L" m, exceed world size Y of " << worldHeight << L" m (+/- " << worldHeight * 0.5f << L" m); heights outside are clamped." << Endl;
 
-	return modifyTiles(range[0], range[1], range[2], range[3], [&](Heightfield* tile, uint16_t* mask, int32_t tileX, int32_t tileZ) {
-		Ref< IStream > stream = FileSystem::getInstance().open(fileName, File::FmRead);
-		if (!stream)
-			return false;
+	Ref< IStream > stream = FileSystem::getInstance().open(fileName, File::FmRead);
+	if (!stream)
+		return false;
 
-		const int32_t x0 = (tileX - tileX0) * m_tileSize;
-		const int32_t z0 = (tileZ - tileZ0) * m_tileSize;
+	const int32_t layerId = m_asset->getLayers()[m_layer]->getId();
+	Ref< EditLayerData > data = is_a< EditLayer >(m_asset->getLayers()[m_layer]) ? new EditLayerData(m_heightfield, layerId) : nullptr;
+	Ref< LayerMask > layerMask = !data ? new LayerMask(m_heightfield, layerId) : nullptr;
 
-		// Span of raw columns sampled by tile.
-		float u0, u1;
-		rawCoordinate(x0, size, rawSize, resize, alignRight, u0);
-		rawCoordinate(x0 + m_tileSize - 1, size, rawSize, resize, alignRight, u1);
-		const int32_t c0 = clamp((int32_t)std::floor(u0), 0, rawSize - 1);
-		const int32_t c1 = clamp((int32_t)std::floor(u1) + 1, 0, rawSize - 1);
+	// Rows are kept in slots by parity since bilinear sampling reads two adjacent rows.
+	AlignedVector< uint8_t > bytes;
+	AlignedVector< float > rows[2];
+	int32_t rowIndices[] = { -1, -1 };
 
-		// Rows are kept in slots by parity since bilinear sampling reads two adjacent rows.
-		AlignedVector< uint8_t > bytes;
-		AlignedVector< float > rows[2];
-		int32_t rowIndices[] = { -1, -1 };
+	for (int32_t z = 0; z < size; ++z)
+	{
+		float v;
+		if (!rawCoordinate(z, size, rawSize, resize, alignBottom, v))
+			continue;
 
-		for (int32_t z = 0; z < m_tileSize; ++z)
+		const int32_t r0 = (int32_t)v;
+		const float fv = v - r0;
+		const int32_t r1 = (fv > 0.0f) ? r0 + 1 : r0;
+		for (const int32_t r : { r0, r1 })
 		{
-			float v;
-			if (!rawCoordinate(z0 + z, size, rawSize, resize, alignBottom, v))
+			if (rowIndices[r & 1] == r)
 				continue;
 
-			const int32_t r0 = (int32_t)v;
-			const float fv = v - r0;
-			const int32_t r1 = (fv > 0.0f) ? r0 + 1 : r0;
-			for (const int32_t r : { r0, r1 })
+			if (!readRawRow(stream, format, rawSize, components, r, 0, rawSize, bytes, rows[r & 1]))
 			{
-				if (rowIndices[r & 1] == r)
-					continue;
-
-				if (!readRawRow(stream, format, rawSize, components, r, c0, c1 - c0 + 1, bytes, rows[r & 1]))
-				{
-					log::error << L"Unable to import raw; failed to read \"" << fileName.getPathName() << L"\"." << Endl;
-					stream->close();
-					return false;
-				}
-				rowIndices[r & 1] = r;
+				log::error << L"Unable to import raw; failed to read \"" << fileName.getPathName() << L"\"." << Endl;
+				return false;
 			}
-
-			const float* row0 = rows[r0 & 1].c_ptr();
-			const float* row1 = rows[r1 & 1].c_ptr();
-
-			for (int32_t x = 0; x < m_tileSize; ++x)
-			{
-				float u;
-				if (!rawCoordinate(x0 + x, size, rawSize, resize, alignRight, u))
-					continue;
-
-				const float fu = u - (int32_t)u;
-				const int32_t k0 = ((int32_t)u - c0) * components;
-				const int32_t k1 = (fu > 0.0f) ? k0 + components : k0;
-
-				// Cuts are sampled nearest, everything else bilinear.
-				if (channel == ChCuts)
-				{
-					const float* row = (fv < 0.5f) ? row0 : row1;
-					tile->setGridCut(x, z, row[(fu < 0.5f) ? k0 : k1] != zero);
-					continue;
-				}
-
-				float values[4];
-				for (int32_t c = 0; c < components; ++c)
-					values[c] = lerp(lerp(row0[k0 + c], row0[k1 + c], fu), lerp(row1[k0 + c], row1[k1 + c], fu), fv);
-
-				if (channel == ChHeights)
-					tile->setGridHeight(x, z, values[0] * heightScale + heightOffset);
-				else if (channel >= ChMaterials && channel < ChAttributes)
-				{
-					float weights[Heightfield::MaxMaterials];
-					tile->getGridMaterials(x, z, weights);
-					weights[channel - ChMaterials] = values[0];
-					tile->setGridMaterials(x, z, weights);
-				}
-				else if (channel >= ChAttributes && channel < ChColors)
-					tile->setGridAttribute(x, z, (uint8_t)(channel - ChAttributes), (uint8_t)(clamp(values[0], 0.0f, 1.0f) * 255.0f + 0.5f));
-				else if (channel == ChColors)
-					tile->setGridColor(x, z, Color4f(values[0], values[1], values[2], values[3]));
-				else
-					mask[x + z * m_tileSize] = (uint16_t)(clamp(values[0], 0.0f, 1.0f) * 65535.0f + 0.5f);
-			}
+			rowIndices[r & 1] = r;
 		}
 
-		stream->close();
-		return true;
-	});
+		const float* row0 = rows[r0 & 1].c_ptr();
+		const float* row1 = rows[r1 & 1].c_ptr();
+		const int32_t gridZ = tileZ0 * m_tileSize + z;
+
+		for (int32_t x = 0; x < size; ++x)
+		{
+			float u;
+			if (!rawCoordinate(x, size, rawSize, resize, alignRight, u))
+				continue;
+
+			const float fu = u - (int32_t)u;
+			const int32_t k0 = (int32_t)u * components;
+			const int32_t k1 = (fu > 0.0f) ? k0 + components : k0;
+			const int32_t gridX = tileX0 * m_tileSize + x;
+
+			// Cuts are sampled nearest, everything else bilinear.
+			if (channel == ChCuts)
+			{
+				const float* row = (fv < 0.5f) ? row0 : row1;
+				data->paint(gridX, gridZ)->setGridCut(gridX, gridZ, row[(fu < 0.5f) ? k0 : k1] != zero);
+				continue;
+			}
+
+			float values[4];
+			for (int32_t c = 0; c < components; ++c)
+				values[c] = lerp(lerp(row0[k0 + c], row0[k1 + c], fu), lerp(row1[k0 + c], row1[k1 + c], fu), fv);
+
+			if (channel == ChHeights)
+				data->paint(gridX, gridZ)->setGridHeight(gridX, gridZ, values[0] * heightScale + heightOffset);
+			else if (channel >= ChMaterials && channel < ChAttributes)
+			{
+				float weights[Heightfield::MaxMaterials];
+				data->getSamples()->getGridMaterials(gridX, gridZ, weights);
+				weights[channel - ChMaterials] = values[0];
+				data->paint(gridX, gridZ)->setGridMaterials(gridX, gridZ, weights);
+			}
+			else if (channel >= ChAttributes && channel < ChColors)
+				data->paint(gridX, gridZ)->setGridAttribute(gridX, gridZ, (uint8_t)(channel - ChAttributes), (uint8_t)(clamp(values[0], 0.0f, 1.0f) * 255.0f + 0.5f));
+			else if (channel == ChColors)
+				data->paint(gridX, gridZ)->setGridColor(gridX, gridZ, Color4f(values[0], values[1], values[2], values[3]));
+			else
+			{
+				const uint16_t mask = (uint16_t)(clamp(values[0], 0.0f, 1.0f) * 65535.0f + 0.5f);
+				if (data)
+					data->setMask(gridX, gridZ, mask);
+				else
+					layerMask->set(gridX, gridZ, mask);
+			}
+		}
+	}
+
+	return (data ? data->save() : layerMask->save()) && evaluate();
 }
 
 bool HeightfieldAssetEditor::clear(int32_t tileX0, int32_t tileZ0, int32_t tileX1, int32_t tileZ1)
@@ -818,43 +641,55 @@ bool HeightfieldAssetEditor::clear(int32_t tileX0, int32_t tileZ0, int32_t tileX
 		return false;
 	}
 
-	return modifyTiles(tileX0, tileZ0, tileX1, tileZ1, [&](Heightfield* tile, uint16_t* mask, int32_t tileX, int32_t tileZ) {
-		const bool haveChannel =
-			(channel == ChHeights || channel == ChCuts || channel == ChMask) ||
-			(channel >= ChMaterials && channel < ChAttributes && tile->getSplats() != nullptr) ||
-			(channel >= ChAttributes && channel < ChColors && tile->getAttributes((uint8_t)(channel - ChAttributes)) != nullptr) ||
-			(channel == ChColors && tile->getColors() != nullptr);
-		if (!haveChannel)
-			return true;
-
-		// Cleared mask is reset to default.
-		if (channel == ChMask)
+	// Only samples which differ are set, thus nothing is painted where nothing is to clear.
+	const int32_t layerId = m_asset->getLayers()[m_layer]->getId();
+	Ref< EditLayerData > data = is_a< EditLayer >(m_asset->getLayers()[m_layer]) ? new EditLayerData(m_heightfield, layerId) : nullptr;
+	Ref< LayerMask > layerMask = !data ? new LayerMask(m_heightfield, layerId) : nullptr;
+	for (int32_t z = tileZ0 * m_tileSize; z < (tileZ1 + 1) * m_tileSize; ++z)
+	{
+		for (int32_t x = tileX0 * m_tileSize; x < (tileX1 + 1) * m_tileSize; ++x)
 		{
-			std::fill_n(mask, (size_t)m_tileSize * m_tileSize, getDefaultMask());
-			return true;
-		}
-
-		for (int32_t z = 0; z < m_tileSize; ++z)
-		{
-			for (int32_t x = 0; x < m_tileSize; ++x)
-				if (channel == ChHeights)
-					tile->setGridHeight(x, z, 0.5f);
-				else if (channel == ChCuts)
-					tile->setGridCut(x, z, true);
-				else if (channel >= ChMaterials && channel < ChAttributes)
+			if (channel == ChHeights)
+			{
+				if (data->getSamples()->getGridHeightNearest(x, z) != 0.5f)
+					data->paint(x, z)->setGridHeight(x, z, 0.5f);
+			}
+			else if (channel == ChCuts)
+			{
+				if (!data->getSamples()->getGridCut(x, z))
+					data->paint(x, z)->setGridCut(x, z, true);
+			}
+			else if (channel >= ChMaterials && channel < ChAttributes)
+			{
+				float weights[Heightfield::MaxMaterials];
+				data->getSamples()->getGridMaterials(x, z, weights);
+				if (weights[channel - ChMaterials] > 0.0f)
 				{
-					float weights[Heightfield::MaxMaterials];
-					tile->getGridMaterials(x, z, weights);
 					weights[channel - ChMaterials] = 0.0f;
-					tile->setGridMaterials(x, z, weights);
+					data->paint(x, z)->setGridMaterials(x, z, weights);
 				}
-				else if (channel >= ChAttributes && channel < ChColors)
-					tile->setGridAttribute(x, z, (uint8_t)(channel - ChAttributes), 0);
-				else if (channel == ChColors)
-					tile->setGridColor(x, z, c_clearColor);
+			}
+			else if (channel >= ChAttributes && channel < ChColors)
+			{
+				if (data->getSamples()->getGridAttributeDensity(x, z, (uint8_t)(channel - ChAttributes)) != 0)
+					data->paint(x, z)->setGridAttribute(x, z, (uint8_t)(channel - ChAttributes), 0);
+			}
+			else if (channel == ChColors)
+			{
+				if (data->getSamples()->getGridColor(x, z) != c_clearColor)
+					data->paint(x, z)->setGridColor(x, z, c_clearColor);
+			}
+			else if (data)
+			{
+				if (data->getMask(x, z) != 0)
+					data->setMask(x, z, 0);
+			}
+			else if (layerMask->get(x, z) != 65535)
+				layerMask->set(x, z, 65535);
 		}
-		return true;
-	});
+	}
+
+	return (data ? data->save() : layerMask->save()) && evaluate();
 }
 
 bool HeightfieldAssetEditor::remapHeights()
@@ -903,13 +738,12 @@ bool HeightfieldAssetEditor::remapHeights()
 
 bool HeightfieldAssetEditor::scaleHeights(float scale, float offset)
 {
-	const int32_t count = m_asset->getTileCount();
-	return modifyTiles(0, 0, count - 1, count - 1, [&](Heightfield* tile, uint16_t* mask, int32_t tileX, int32_t tileZ) {
-		for (int32_t z = 0; z < m_tileSize; ++z)
-			for (int32_t x = 0; x < m_tileSize; ++x)
-				tile->setGridHeight(x, z, tile->getGridHeightNearestUnsafe(x, z) * scale + offset);
-		return true;
-	});
+	EditLayerData data(m_heightfield, m_asset->getLayers()[m_layer]->getId());
+	for (int32_t z = 0; z < m_heightfield->getSize(); ++z)
+		for (int32_t x = 0; x < m_heightfield->getSize(); ++x)
+			if (data.getSamples()->haveSamples(x, z))
+				data.paint(x, z)->setGridHeight(x, z, data.getSamples()->getGridHeightNearest(x, z) * scale + offset);
+	return data.save() && evaluate();
 }
 
 bool HeightfieldAssetEditor::changeResolution()
@@ -962,101 +796,20 @@ bool HeightfieldAssetEditor::changeResolution()
 
 bool HeightfieldAssetEditor::redistributeTiles(int32_t tileCount)
 {
-	const int32_t oldCount = m_asset->getTileCount();
-	const int32_t size = m_tileSize * oldCount;
+	const int32_t size = m_tileSize * m_asset->getTileCount();
 	if ((size % tileCount) != 0)
 	{
 		log::error << L"Unable to change number of heightfield tiles; size " << size << L" isn't divisible into " << tileCount << L" tiles." << Endl;
 		return false;
 	}
 
-	const int32_t tileSize = size / tileCount;
-	const Vector4 worldExtent = m_asset->getWorldExtent();
-	const TileStorage source(m_instance, m_asset, oldCount);
-	const TileStorage target(m_instance, m_asset, tileCount);
-
-	// Every channel is rewritten since tiles are named by their coordinates.
-	if (!m_instance->removeAllData())
+	m_document->setModified();
+	if (!RearrangeHeightfield().rearrange(m_instance, m_asset, tileCount, size / tileCount))
 		return false;
 
-	m_document->setModified();
-
-	// New row tz overwrites old row tz; when tiles shrink rows are written bottom up so old rows are read first.
-	const bool bottomUp = (tileSize < m_tileSize);
-
-	// Layers without stored data are skipped.
-	for (int32_t layer = (int32_t)m_asset->getLayers().size() - 1; layer >= 0; --layer)
-	{
-		if (!m_asset->getLayers()[layer]->haveData() && !m_asset->getLayers()[layer]->haveMask())
-			continue;
-
-		// Old tiles are read when first overlapped by a new row and released once passed.
-		RefArray< const Heightfield > oldTiles(oldCount * oldCount);
-		AlignedVector< AlignedVector< uint16_t > > oldMasks(oldCount * oldCount);
-		for (int32_t i = 0; i < tileCount; ++i)
-		{
-			const int32_t tz = bottomUp ? tileCount - 1 - i : i;
-			const int32_t z0 = tz * tileSize;
-			const int32_t oz0 = z0 / m_tileSize;
-			const int32_t oz1 = (z0 + tileSize - 1) / m_tileSize;
-
-			for (int32_t j = 0; j < oldCount * oldCount; ++j)
-			{
-				if (j / oldCount < oz0 || j / oldCount > oz1)
-				{
-					oldTiles[j] = nullptr;
-					oldMasks[j].clear();
-				}
-			}
-
-			for (int32_t oz = oz0; oz <= oz1; ++oz)
-			{
-				if (oldTiles[oz * oldCount] != nullptr)
-					continue;
-
-				AlignedVector< Job::task_t > tasks;
-				for (int32_t ox = 0; ox < oldCount; ++ox)
-					tasks.push_back([&, ox, oz]() {
-						oldTiles[ox + oz * oldCount] = source.readLayerTile(layer, worldExtent, ox, oz, &oldMasks[ox + oz * oldCount]);
-					});
-				JobManager::getInstance().fork(tasks.c_ptr(), tasks.size());
-
-				for (int32_t ox = 0; ox < oldCount; ++ox)
-					if (oldTiles[ox + oz * oldCount] == nullptr)
-						return false;
-			}
-
-			// New tiles of a row are composed from overlapping old tiles in parallel.
-			RefArray< const Heightfield > tiles(tileCount);
-			AlignedVector< AlignedVector< uint16_t > > masks(tileCount);
-			AlignedVector< Job::task_t > tasks;
-			for (int32_t tx = 0; tx < tileCount; ++tx)
-				tasks.push_back([&, tx]() {
-					Ref< Heightfield > tile = new Heightfield(tileSize, worldExtent, Vector4::zero());
-					masks[tx].resize((size_t)tileSize * tileSize);
-					const int32_t x0 = tx * tileSize;
-					for (int32_t oz = oz0; oz <= oz1; ++oz)
-					{
-						for (int32_t ox = x0 / m_tileSize; ox <= (x0 + tileSize - 1) / m_tileSize; ++ox)
-						{
-							const int32_t ix0 = std::max(x0, ox * m_tileSize);
-							const int32_t ix1 = std::min(x0 + tileSize, (ox + 1) * m_tileSize);
-							const int32_t iz0 = std::max(z0, oz * m_tileSize);
-							const int32_t iz1 = std::min(z0 + tileSize, (oz + 1) * m_tileSize);
-							copyRegion(oldTiles[ox + oz * oldCount], oldMasks[ox + oz * oldCount], ix0 - ox * m_tileSize, iz0 - oz * m_tileSize, tile, masks[tx], ix0 - x0, iz0 - z0, ix1 - ix0, iz1 - iz0);
-						}
-					}
-					tiles[tx] = tile;
-				});
-			JobManager::getInstance().fork(tasks.c_ptr(), tasks.size());
-
-			if (!target.writeLayerTiles(layer, 0, tz, tileCount - 1, tz, tiles, &masks))
-				return false;
-		}
-	}
-
-	m_tileSize = tileSize;
+	m_tileSize = size / tileCount;
 	m_asset->setTileCount(tileCount);
+	m_heightfield = new VirtualHeightfield(m_instance, m_asset);
 
 	m_selectedTileX = std::min(m_selectedTileX, tileCount - 1);
 	m_selectedTileZ = std::min(m_selectedTileZ, tileCount - 1);
@@ -1071,70 +824,13 @@ bool HeightfieldAssetEditor::redistributeTiles(int32_t tileCount)
 bool HeightfieldAssetEditor::resampleTiles(int32_t tileSize)
 {
 	const int32_t count = m_asset->getTileCount();
-	const int32_t oldSize = m_tileSize * count;
-	const int32_t size = tileSize * count;
-	const Vector4 worldExtent = m_asset->getWorldExtent();
-	const TileStorage storage(m_instance, m_asset);
 
 	m_document->setModified();
-
-	// Layers without stored data are skipped.
-	for (int32_t layer = (int32_t)m_asset->getLayers().size() - 1; layer >= 0; --layer)
-	{
-		if (!m_asset->getLayers()[layer]->haveData() && !m_asset->getLayers()[layer]->haveMask())
-			continue;
-
-		// New row tz overwrites old row tz; old rows are kept until no following row reference them.
-		RefArray< const Heightfield > oldTiles(count * count);
-		AlignedVector< AlignedVector< uint16_t > > oldMasks(count * count);
-		AlignedVector< ResampleAxis > rows;
-		for (int32_t tz = 0; tz < count; ++tz)
-		{
-			calculateResampleAxis(tz * tileSize, tileSize, size, m_tileSize, oldSize, rows);
-			const int32_t oz0 = rows.front().tile[0];
-			const int32_t oz1 = rows.back().tile[1];
-
-			for (int32_t j = 0; j < oz0 * count; ++j)
-			{
-				oldTiles[j] = nullptr;
-				oldMasks[j].clear();
-			}
-
-			for (int32_t oz = oz0; oz <= oz1; ++oz)
-			{
-				if (oldTiles[oz * count] != nullptr)
-					continue;
-
-				AlignedVector< Job::task_t > tasks;
-				for (int32_t ox = 0; ox < count; ++ox)
-					tasks.push_back([&, ox, oz]() {
-						oldTiles[ox + oz * count] = storage.readLayerTile(layer, worldExtent, ox, oz, &oldMasks[ox + oz * count]);
-					});
-				JobManager::getInstance().fork(tasks.c_ptr(), tasks.size());
-
-				for (int32_t ox = 0; ox < count; ++ox)
-					if (oldTiles[ox + oz * count] == nullptr)
-						return false;
-			}
-
-			// New tiles of a row are resampled in parallel.
-			RefArray< const Heightfield > tiles(count);
-			AlignedVector< AlignedVector< uint16_t > > masks(count);
-			AlignedVector< Job::task_t > tasks;
-			for (int32_t tx = 0; tx < count; ++tx)
-				tasks.push_back([&, tx]() {
-					AlignedVector< ResampleAxis > columns;
-					calculateResampleAxis(tx * tileSize, tileSize, size, m_tileSize, oldSize, columns);
-					tiles[tx] = resampleTile(oldTiles, oldMasks, count, columns, rows, worldExtent, masks[tx]);
-				});
-			JobManager::getInstance().fork(tasks.c_ptr(), tasks.size());
-
-			if (!storage.writeLayerTiles(layer, 0, tz, count - 1, tz, tiles, &masks))
-				return false;
-		}
-	}
+	if (!RearrangeHeightfield().rearrange(m_instance, m_asset, count, tileSize, 0, 0, (double)m_tileSize / tileSize))
+		return false;
 
 	m_tileSize = tileSize;
+	m_heightfield = new VirtualHeightfield(m_instance, m_asset);
 
 	if (!readPreview() || !readTilePreview())
 		return false;
@@ -1245,162 +941,72 @@ void HeightfieldAssetEditor::updateFields()
 
 	m_toolBar->update();
 
-	m_statusBar->setText(0, i18n::Format(L"HEIGHTFIELD_ASSET_STATUS", size, m_tileSize, TileStorage::calculateOverviewSize(size, worldWidth), size / worldWidth));
+	m_statusBar->setText(0, i18n::Format(L"HEIGHTFIELD_ASSET_STATUS", size, m_tileSize, m_heightfield->getOverview()->getSize(), size / worldWidth));
 	m_statusBar->update();
-}
-
-uint16_t HeightfieldAssetEditor::getDefaultMask() const
-{
-	// Base layer and layers without data cover everything, edit layers nothing.
-	return (m_layer <= 0 || !m_asset->getLayers()[m_layer]->haveData()) ? 65535 : 0;
-}
-
-void HeightfieldAssetEditor::readMask(const TileStorage& storage, int32_t tileX, int32_t tileZ, AlignedVector< uint16_t >& outMask) const
-{
-	if (m_layer > 0 && storage.readStoredMask(m_layer, tileX, tileZ, m_tileSize, outMask))
-		return;
-
-	outMask.resize(0);
-	outMask.resize((size_t)m_tileSize * m_tileSize, getDefaultMask());
 }
 
 bool HeightfieldAssetEditor::readPreview()
 {
-	const TileStorage storage(m_instance, m_asset, m_editor->getPersistentCache());
-	const Vector4 worldExtent = m_asset->getWorldExtent();
+	// Weight of each material, and density of each attribute, is a single channel.
 	const int32_t count = m_asset->getTileCount();
-	const int32_t layer = (m_layer >= 0) ? m_layer : (int32_t)m_asset->getLayers().size() - 1;
+	const int32_t size = m_tileSize / calculatePreviewStep(m_tileSize, count) * count;
+	for (int32_t i = 0; i < ChCount; ++i)
+		m_previewImages[i] = new drawing::Image((i >= ChMaterials && i < ChColors) ? drawing::PixelFormat::getR8() : drawing::PixelFormat::getR8G8B8(), size, size);
+	m_previewHeights.resize((size_t)size * size);
 
-	m_previewStep = calculatePreviewStep(m_tileSize, count);
-	const int32_t previewTileSize = m_tileSize / m_previewStep;
-
-	Preview& preview = m_previews[(m_layer >= 0) ? m_asset->getLayers()[m_layer]->getId() : -1];
-	if (preview.stamps.size() != (size_t)count * count || preview.images[0]->getWidth() != previewTileSize * count)
-	{
-		// Weight of each material, and density of each attribute, is a single channel.
-		for (int32_t i = 0; i < ChCount; ++i)
-			preview.images[i] = new drawing::Image((i >= ChMaterials && i < ChColors) ? drawing::PixelFormat::getR8() : drawing::PixelFormat::getR8G8B8(), previewTileSize * count, previewTileSize * count);
-		preview.heights.resize(0);
-		preview.heights.resize((size_t)previewTileSize * count * previewTileSize * count, 0.0f);
-		preview.stamps.resize(0);
-		preview.stamps.resize((size_t)count * count, 0);
-	}
-
-	// Only tiles which output has changed since preview was read are read again.
-	AlignedVector< int32_t > stale;
-	for (int32_t i = 0; i < count * count; ++i)
-		if (preview.stamps[i] != storage.getStamp(layer, i % count, i / count))
-			stale.push_back(i);
-
-	std::atomic< bool > result = true;
-	for (size_t first = 0; first < stale.size(); first += c_tilesPerBatch)
-	{
-		AlignedVector< Job::task_t > tasks;
-		for (size_t i = first; i < std::min(first + c_tilesPerBatch, stale.size()); ++i)
-			tasks.push_back([&, i]() {
-				const int32_t tx = stale[i] % count;
-				const int32_t tz = stale[i] / count;
-				AlignedVector< uint16_t > mask;
-				readMask(storage, tx, tz, mask);
-				Ref< const Heightfield > tile = storage.readMergedTile(worldExtent, tx, tz, layer + 1);
-				if (tile)
-				{
-					updatePreview(tile, mask.c_ptr(), m_previewStep, tx * previewTileSize, tz * previewTileSize, preview.images, preview.heights);
-					preview.stamps[stale[i]] = storage.getStamp(layer, tx, tz);
-				}
-				else
-					result = false;
-			});
-		JobManager::getInstance().fork(tasks.c_ptr(), tasks.size());
-	}
-
-	updateHeightImage(preview.heights, preview.images[ChHeights]);
-	for (int32_t i = 0; i < sizeof_array(m_previewImages); ++i)
-		m_previewImages[i] = preview.images[i];
-
-	return result;
+	updatePreview(m_heightfield->getOverview(), 0, 0, m_heightfield->getOverview()->getSize() / size, size, m_previewImages, m_previewHeights);
+	updateHeightImage(m_previewHeights, m_previewImages[ChHeights]);
+	return true;
 }
 
 bool HeightfieldAssetEditor::readTilePreview()
 {
-	const TileStorage storage(m_instance, m_asset, m_editor->getPersistentCache());
-	AlignedVector< uint16_t > mask;
-	readMask(storage, m_selectedTileX, m_selectedTileZ, mask);
-	Ref< const Heightfield > tile = storage.readMergedTile(m_asset->getWorldExtent(), m_selectedTileX, m_selectedTileZ, (m_layer >= 0) ? m_layer + 1 : -1);
-	if (!tile)
-		return false;
-
-	m_tilePreviewStep = calculatePreviewStep(m_tileSize, 1);
-
 	// Weight of each material, and density of each attribute, is a single channel.
-	const int32_t size = m_tileSize / m_tilePreviewStep;
+	const int32_t step = calculatePreviewStep(m_tileSize, 1);
+	const int32_t size = m_tileSize / step;
 	for (int32_t i = 0; i < ChCount; ++i)
 		m_tilePreviewImages[i] = new drawing::Image((i >= ChMaterials && i < ChColors) ? drawing::PixelFormat::getR8() : drawing::PixelFormat::getR8G8B8(), size, size);
 	m_tilePreviewHeights.resize((size_t)size * size);
 
-	updatePreview(tile, mask.c_ptr(), m_tilePreviewStep, 0, 0, m_tilePreviewImages, m_tilePreviewHeights);
+	updatePreview(m_heightfield, m_selectedTileX * m_tileSize, m_selectedTileZ * m_tileSize, step, size, m_tilePreviewImages, m_tilePreviewHeights);
 	updateHeightImage(m_tilePreviewHeights, m_tilePreviewImages[ChHeights]);
 	return true;
 }
 
-void HeightfieldAssetEditor::updatePreview(const Heightfield* heightfield, const uint16_t* mask, int32_t step, int32_t x0, int32_t z0, Ref< drawing::Image >* images, AlignedVector< float >& outHeights)
+void HeightfieldAssetEditor::updatePreview(const VirtualHeightfield* heightfield, int32_t x, int32_t z, int32_t step, int32_t size, Ref< drawing::Image >* images, AlignedVector< float >& outHeights) const
 {
-	const int32_t size = heightfield->getSize() / step;
-	const int32_t n = step * step;
-	const int32_t width = images[ChHeights]->getWidth();
-
-	// Attribute layers never written have no density.
-	const uint8_t* attributes[Heightfield::MaxAttributes];
-	for (uint8_t a = 0; a < Heightfield::MaxAttributes; ++a)
-		attributes[a] = heightfield->getAttributes(a);
+	// Mask of selected layer; everything if no layer is selected.
+	const HeightfieldAssetLayer* layer = (m_layer >= 0) ? m_asset->getLayers()[m_layer].c_ptr() : nullptr;
+	Ref< const EditLayerData > data = (layer && is_a< EditLayer >(layer)) ? new EditLayerData(m_heightfield, layer->getId()) : nullptr;
+	Ref< const LayerMask > layerMask = (layer && !data) ? new LayerMask(m_heightfield, layer->getId()) : nullptr;
+	const int32_t scale = m_heightfield->getSize() / heightfield->getSize();
 
 	// Previews are seen from above, top row is +Z.
-	for (int32_t z = 0; z < size; ++z)
+	for (int32_t iz = 0; iz < size; ++iz)
 	{
-		const int32_t row = images[ChHeights]->getHeight() - 1 - (z0 + z);
-		for (int32_t x = 0; x < size; ++x)
+		const int32_t row = size - 1 - iz;
+		for (int32_t ix = 0; ix < size; ++ix)
 		{
-			float height = 0.0f;
-			int32_t cuts = 0;
-			int64_t weights = 0;
-			float materials[Heightfield::MaxMaterials] = { 0.0f };
-			int32_t densities[Heightfield::MaxAttributes] = { 0 };
-			Color4f color(0.0f, 0.0f, 0.0f, 0.0f);
+			const int32_t gridX = x + ix * step + step / 2;
+			const int32_t gridZ = z + iz * step + step / 2;
 
-			for (int32_t iz = z * step; iz < (z + 1) * step; ++iz)
-			{
-				for (int32_t ix = x * step; ix < (x + 1) * step; ++ix)
-				{
-					const int32_t sampleIndex = ix + iz * heightfield->getSize();
-					height += heightfield->getGridHeightNearestUnsafe(ix, iz);
-					cuts += heightfield->getGridCut(ix, iz) ? 1 : 0;
-					weights += mask[sampleIndex];
+			outHeights[ix + (size_t)row * size] = heightfield->getGridHeightNearest(gridX, gridZ);
 
-					float sample[Heightfield::MaxMaterials];
-					heightfield->getGridMaterials(ix, iz, sample);
-					for (int32_t i = 0; i < Heightfield::MaxMaterials; ++i)
-						materials[i] += sample[i];
+			const float solid = heightfield->getGridCut(gridX, gridZ) ? 1.0f : 0.0f;
+			images[ChCuts]->setPixel(ix, row, Color4f(solid, solid, solid, 1.0f));
 
-					for (int32_t a = 0; a < Heightfield::MaxAttributes; ++a)
-						if (attributes[a])
-							densities[a] += attributes[a][sampleIndex];
-
-					color += heightfield->getGridColor(ix, iz);
-				}
-			}
-
-			// Cut is majority of samples.
-			const float solid = (cuts * 2 >= n) ? 1.0f : 0.0f;
-			outHeights[(x0 + x) + (size_t)row * width] = height / n;
-			images[ChCuts]->setPixel(x0 + x, row, Color4f(solid, solid, solid, 1.0f));
+			float weights[Heightfield::MaxMaterials];
+			heightfield->getGridMaterials(gridX, gridZ, weights);
 			for (int32_t i = 0; i < Heightfield::MaxMaterials; ++i)
-				images[ChMaterials + i]->setPixel(x0 + x, row, Color4f(materials[i] / n, 0.0f, 0.0f, 1.0f));
-			for (int32_t a = 0; a < Heightfield::MaxAttributes; ++a)
-				images[ChAttributes + a]->setPixel(x0 + x, row, Color4f(densities[a] / (255.0f * n), 0.0f, 0.0f, 1.0f));
-			images[ChColors]->setPixel(x0 + x, row, (color / Scalar((float)n)).rgb1());
+				images[ChMaterials + i]->setPixel(ix, row, Color4f(weights[i], 0.0f, 0.0f, 1.0f));
 
-			const float weight = weights / (65535.0f * n);
-			images[ChMask]->setPixel(x0 + x, row, Color4f(weight, weight, weight, 1.0f));
+			for (int32_t a = 0; a < Heightfield::MaxAttributes; ++a)
+				images[ChAttributes + a]->setPixel(ix, row, Color4f(heightfield->getGridAttributeDensity(gridX, gridZ, (uint8_t)a) / 255.0f, 0.0f, 0.0f, 1.0f));
+
+			images[ChColors]->setPixel(ix, row, heightfield->getGridColor(gridX, gridZ).rgb1());
+
+			const float mask = (data ? data->getMask(gridX * scale, gridZ * scale) : (layerMask ? layerMask->get(gridX * scale, gridZ * scale) : 65535)) / 65535.0f;
+			images[ChMask]->setPixel(ix, row, Color4f(mask, mask, mask, 1.0f));
 		}
 	}
 }
@@ -1509,9 +1115,24 @@ void HeightfieldAssetEditor::eventPropertiesChanged(ui::ContentChangeEvent* even
 	const EditLayer* editLayer = (m_layer >= 0) ? dynamic_type_cast< const EditLayer* >(m_asset->getLayers()[m_layer]) : nullptr;
 	if (editLayer && editLayer->isDelta() != m_layerDelta)
 	{
-		const TileStorage storage(m_instance, m_asset, m_editor->getPersistentCache());
+		VirtualHeightfield below(m_instance, m_asset, m_asset->getTileCount(), m_tileSize);
+		m_asset->evaluate(&below, m_layer);
+
+		EditLayerData data(m_heightfield, editLayer->getId());
+		for (int32_t z = 0; z < below.getSize(); ++z)
+		{
+			for (int32_t x = 0; x < below.getSize(); ++x)
+			{
+				if (data.getMask(x, z) == 0)
+					continue;
+
+				const float offset = below.getGridHeightNearest(x, z) - EditLayer::ZeroDelta / 65535.0f;
+				data.paint(x, z)->setGridHeight(x, z, data.getSamples()->getGridHeightNearest(x, z) + (editLayer->isDelta() ? -offset : offset));
+			}
+		}
+
 		m_document->setModified();
-		if (!editLayer->convertHeights(&storage, m_layer, m_asset->getWorldExtent(), editLayer->isDelta()))
+		if (!data.save())
 			log::error << L"Unable to convert heights of edit layer; layer output changed." << Endl;
 		m_layerDelta = editLayer->isDelta();
 	}
@@ -1525,9 +1146,7 @@ void HeightfieldAssetEditor::eventPropertiesChanged(ui::ContentChangeEvent* even
 void HeightfieldAssetEditor::eventRangeHeightChange(ui::ContentChangeEvent* event)
 {
 	// Only colors of heights change, previews keep their heights.
-	auto it = m_previews.find((m_layer >= 0) ? m_asset->getLayers()[m_layer]->getId() : -1);
-	if (it != m_previews.end())
-		updateHeightImage(it->second.heights, it->second.images[ChHeights]);
+	updateHeightImage(m_previewHeights, m_previewImages[ChHeights]);
 	updateHeightImage(m_tilePreviewHeights, m_tilePreviewImages[ChHeights]);
 	updatePreviewImage();
 }

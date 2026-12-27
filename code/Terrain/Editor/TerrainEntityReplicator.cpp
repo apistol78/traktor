@@ -18,7 +18,7 @@
 #include "Editor/IPipelineSettings.h"
 #include "Heightfield/Editor/ConvertHeightfield.h"
 #include "Heightfield/Editor/HeightfieldAsset.h"
-#include "Heightfield/Editor/TileStorage.h"
+#include "Heightfield/Editor/VirtualHeightfield.h"
 #include "Heightfield/Heightfield.h"
 #include "Model/Model.h"
 #include "Render/Editor/Shader/ShaderGraph.h"
@@ -84,15 +84,15 @@ Ref< const model::Model > TerrainEntityReplicator::createModel(
 	if (!heightfieldAsset)
 		return nullptr;
 
-	const hf::TileStorage storage(heightfieldAssetInstance, heightfieldAsset, pipelineCommon->getPersistentCache());
-	const int32_t size = storage.readSize();
+	const hf::VirtualHeightfield virtualHeightfield(heightfieldAssetInstance, heightfieldAsset);
+	const int32_t size = virtualHeightfield.getSize();
 
-	Ref< hf::Heightfield > heightfield = storage.readHeightfieldOverview(heightfieldAsset->getWorldExtent());
-	if (!heightfield)
+	const hf::VirtualHeightfield* overview = virtualHeightfield.getOverview();
+	if (size <= 0)
 		return nullptr;
 
 	// Same distance between vertices as with heightfield of entire terrain.
-	Ref< model::Model > heightfieldModel = hf::ConvertHeightfield().convert(heightfield, std::max(64 * heightfield->getSize() / size, 1));
+	Ref< model::Model > heightfieldModel = hf::ConvertHeightfield().convert(overview, 0, 0, overview->getSize(), std::max(64 * overview->getSize() / size, 1));
 	if (!heightfieldModel)
 		return nullptr;
 

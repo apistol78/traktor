@@ -14,7 +14,8 @@
 #include "Core/Serialization/AttributeUnit.h"
 #include "Core/Serialization/ISerializer.h"
 #include "Core/Serialization/Member.h"
-#include "Heightfield/Editor/TileStorage.h"
+#include "Heightfield/Editor/LayerMask.h"
+#include "Heightfield/Editor/VirtualHeightfield.h"
 #include "Heightfield/Heightfield.h"
 
 #include <algorithm>
@@ -69,31 +70,24 @@ float noise(float x, float z)
 
 T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.hf.TerraceLayer", 1, TerraceLayer, HeightfieldAssetLayer)
 
-bool TerraceLayer::apply(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, Heightfield* inoutTile) const
+void TerraceLayer::apply(VirtualHeightfield* inoutHeightfield) const
 {
 	if (m_stepHeight <= 0.0f || m_sharpness <= 0.0f)
-		return true;
-
-	const int32_t size = inoutTile->getSize();
-	AlignedVector< uint16_t > mask;
-	if (!storage->readStoredMask(layer, tileX, tileZ, size, mask))
-	{
-		mask.resize(0);
-		mask.resize((size_t)size * size, 65535);
-	}
+		return;
 
 	const float exponent = 1.0f / std::max(1.0f - m_sharpness, 0.01f);
-
-	for (int32_t z = 0; z < size; ++z)
+	const LayerMask mask(inoutHeightfield, getId());
+	const VirtualHeightfield::Region& region = inoutHeightfield->getRegion();
+	for (int32_t z = region.z0; z < region.z1; ++z)
 	{
-		for (int32_t x = 0; x < size; ++x)
+		for (int32_t x = region.x0; x < region.x1; ++x)
 		{
-			const uint16_t m = mask[x + (size_t)z * size];
+			const uint16_t m = mask.get(x, z);
 			if (m == 0)
 				continue;
 
 			// Active within range of heights, faded out over one step outside of range.
-			const float height = inoutTile->unitToWorld(inoutTile->getGridHeightNearestUnsafe(x, z));
+			const float height = inoutHeightfield->unitToWorld(inoutHeightfield->getGridHeightNearest(x, z));
 			const float inside = clamp(1.0f - std::max(m_minHeight - height, height - m_maxHeight) / m_stepHeight, 0.0f, 1.0f);
 			if (inside <= 0.0f)
 				continue;
@@ -103,7 +97,7 @@ bool TerraceLayer::apply(const TileStorage* storage, int32_t layer, const Vector
 			if (m_noise > 0.0f && m_noiseScale > 0.0f)
 			{
 				float worldX, worldZ;
-				inoutTile->gridToWorld(x, z, worldX, worldZ);
+				inoutHeightfield->gridToWorld(x, z, worldX, worldZ);
 				shift = m_noise * noise(worldX / m_noiseScale, worldZ / m_noiseScale);
 			}
 
@@ -112,33 +106,9 @@ bool TerraceLayer::apply(const TileStorage* storage, int32_t layer, const Vector
 			const float level = std::floor(step);
 			const float terraced = m_offset + (level + gain(step - level, exponent)) * m_stepHeight - shift;
 			const float weight = inside * inside * (3.0f - 2.0f * inside) * m / 65535.0f;
-			inoutTile->setGridHeight(x, z, inoutTile->worldToUnit(lerp(height, terraced, weight)));
+			inoutHeightfield->setGridHeight(x, z, inoutHeightfield->worldToUnit(lerp(height, terraced, weight)));
 		}
 	}
-
-	return true;
-}
-
-Ref< Heightfield > TerraceLayer::read(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, AlignedVector< uint16_t >* outMask) const
-{
-	// Terraces depend on layers below, thus layer alone is an empty tile.
-	Ref< Heightfield > tile = storage->createTile(worldExtent, tileX, tileZ);
-	if (!tile)
-		return nullptr;
-
-	const int32_t size = tile->getSize();
-	if (outMask && !storage->readStoredMask(layer, tileX, tileZ, size, *outMask))
-	{
-		outMask->resize(0);
-		outMask->resize((size_t)size * size, 65535);
-	}
-
-	return tile;
-}
-
-bool TerraceLayer::haveMask() const
-{
-	return true;
 }
 
 void TerraceLayer::serialize(ISerializer& s)

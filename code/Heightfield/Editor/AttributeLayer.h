@@ -23,16 +23,16 @@
 namespace traktor::hf
 {
 
-/*! Layer which rewrite attributes of layer below from its heights and slopes, where its mask cover.
+/*! Layer which rewrite attributes of layer below from its heights and slopes.
  * \ingroup Heightfield
  *
  * Each rule weights an attribute by how well height and slope fit its ranges; density of
  * an attribute is the largest weight of its rules, attributes without rules are kept.
- * Shapes of SVG file with "traktor:setAttributes" or "traktor:clearAttributes", arrays of attributes, are drawn last regardless
- * of mask, in document order; filled shapes as areas and stroked shapes as paths, fading out over falloff.
+ * Shapes of SVG file with "traktor:setAttributes" or "traktor:clearAttributes", arrays of attributes, are drawn last,
+ * in document order; filled shapes as areas and stroked shapes as paths, fading out over falloff.
  * Shapes with "traktor:maskAttribute" limit where attribute is written, by rules and shapes, to inside of shapes; fading
  * out over "traktor:maskAttributeFalloff" metres, or falloff of layer.
- * Mask is stored in heightfield instance and cover entire heightfield unless stored.
+ * Mask is a data channel of layer in instance, and cover entire heightfield unless stored.
  */
 class T_DLLCLASS AttributeLayer : public HeightfieldAssetLayer
 {
@@ -72,11 +72,7 @@ public:
 		void serialize(ISerializer& s);
 	};
 
-	virtual bool apply(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, Heightfield* inoutTile) const override final;
-
-	virtual Ref< Heightfield > read(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, AlignedVector< uint16_t >* outMask) const override final;
-
-	virtual bool haveMask() const override final;
+	virtual void apply(VirtualHeightfield* inoutHeightfield) const override final;
 
 	virtual void serialize(ISerializer& s) override final;
 

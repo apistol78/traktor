@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -8,6 +8,7 @@
  */
 #pragma once
 
+#include "Core/Containers/AlignedVector.h"
 #include "Core/Io/Path.h"
 #include "Database/Local/Action.h"
 
@@ -22,7 +23,10 @@ class IStream;
 namespace traktor::db
 {
 
-/*! Transaction write object action.
+/*! Transaction write data action.
+ *
+ * Writes any number of data blobs, instance meta is only updated once.
+ *
  * \ingroup Database
  */
 class ActionWriteData : public Action
@@ -30,7 +34,7 @@ class ActionWriteData : public Action
 	T_RTTI_CLASS;
 
 public:
-	explicit ActionWriteData(const Path& instancePath, const std::wstring& dataName);
+	explicit ActionWriteData(const Path& instancePath);
 
 	virtual bool execute(Context& context) override final;
 
@@ -40,19 +44,26 @@ public:
 
 	virtual bool redundant(const Action* action) const override final;
 
-	const std::wstring& getName() const { return m_dataName; }
+	/*! Add data; earlier data with same name must have been removed. */
+	Ref< IStream > getWriteStream(const std::wstring& dataName);
 
-	Ref< IStream > getWriteStream() const;
+	/*! Get data, null if no data added with name. */
+	Ref< IStream > getReadStream(const std::wstring& dataName) const;
 
-	Ref< IStream > getReadStream() const;
+	void removeData(const std::wstring& dataName);
 
 private:
+	struct Data
+	{
+		std::wstring name;
+		Ref< ChunkMemory > memory;
+		bool existing = false;
+		bool edit = false;
+	};
+
 	Path m_instancePath;
-	std::wstring m_dataName;
-	Ref< ChunkMemory > m_dataMemory;
-	bool m_existingBlob;
-	bool m_editData;
-	bool m_editMeta;
+	AlignedVector< Data > m_data;
+	bool m_editMeta = false;
 };
 
 }

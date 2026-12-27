@@ -19,7 +19,7 @@
 #include "Editor/IPipelineDepends.h"
 #include "Heightfield/Editor/ConvertHeightfield.h"
 #include "Heightfield/Editor/HeightfieldAsset.h"
-#include "Heightfield/Editor/TileStorage.h"
+#include "Heightfield/Editor/VirtualHeightfield.h"
 #include "Model/Model.h"
 #include "Model/Operations/Transform.h"
 #include "Physics/BoxShapeDesc.h"
@@ -257,11 +257,12 @@ Ref< const model::Model > PhysicsEntityReplicator::createModel(
 		if (!heightfieldAsset)
 			return nullptr;
 
-		Ref< hf::Heightfield > heightfield = hf::TileStorage(heightfieldAssetInstance, heightfieldAsset, pipelineCommon->getPersistentCache()).readHeightfieldOverview(heightfieldAsset->getWorldExtent());
-		if (!heightfield)
+		const hf::VirtualHeightfield virtualHeightfield(heightfieldAssetInstance, heightfieldAsset);
+		const hf::VirtualHeightfield* overview = virtualHeightfield.getOverview();
+		if (overview->getSize() <= 0)
 			return nullptr;
 
-		Ref< model::Model > m = hf::ConvertHeightfield().convert(heightfield, 1, c_heightfieldMaxError);
+		Ref< model::Model > m = hf::ConvertHeightfield().convert(overview, 0, 0, overview->getSize(), 1, c_heightfieldMaxError);
 		if (!m)
 			return nullptr;
 

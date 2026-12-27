@@ -29,7 +29,7 @@
 #include "Heightfield/Editor/HeightfieldAsset.h"
 #include "Heightfield/Editor/HeightfieldTextureAsset.h"
 #include "Heightfield/Editor/HeightfieldTileAsset.h"
-#include "Heightfield/Editor/TileStorage.h"
+#include "Heightfield/Editor/VirtualHeightfield.h"
 #include "Heightfield/Heightfield.h"
 #include "Render/Editor/Shader/External.h"
 #include "Render/Editor/Shader/FragmentLinker.h"
@@ -193,11 +193,7 @@ Ref< drawing::Image > resampleEdgeAligned(const drawing::Image* image, int32_t w
 void addTileDependencies(
 	editor::IPipelineDepends* pipelineDepends,
 	const db::Instance* heightfieldInstance,
-	const hf::HeightfieldAsset* heightfieldAsset,
-	const hf::TileStorage* tileStorage,
-	bool haveSplat,
 	bool haveSplat1,
-	bool haveColor,
 	const std::wstring& outputPath,
 	const Guid& outputGuid,
 	int32_t tileX,
@@ -205,24 +201,13 @@ void addTileDependencies(
 	int32_t overviewSize)
 {
 	const uint32_t flags = editor::PdfBuild | editor::PdfResource;
-	const int32_t tileCount = heightfieldAsset->getTileCount();
 	const std::wstring path = (tileX >= 0) ? outputPath + L"/Tiles/" + toString(tileX) + L"_" + toString(tileZ) : outputPath + L"/Overview";
-	const uint32_t assetHash = DeepHash(heightfieldAsset).get();
-
-	// Tiles read one row and column of their +X/+Z neighbours, normals also a border of samples; overview read every tile.
-	const int32_t x0 = (tileX >= 0) ? tileX : 0;
-	const int32_t z0 = (tileX >= 0) ? tileZ : 0;
-	const int32_t x1 = (tileX >= 0) ? tileX + 1 : tileCount - 1;
-	const int32_t z1 = (tileX >= 0) ? tileZ + 1 : tileCount - 1;
-	const uint32_t stamp = assetHash + tileStorage->readStamp(x0, z0, x1, z1);
-	const uint32_t normalStamp = (tileX >= 0) ? assetHash + tileStorage->readStamp(tileX - 1, tileZ - 1, tileX + 1, tileZ + 1) : stamp;
 
 	Ref< hf::HeightfieldTileAsset > heightfieldTile = new hf::HeightfieldTileAsset();
 	heightfieldTile->m_heightfield = resource::Id< hf::Heightfield >(heightfieldInstance->getGuid());
 	heightfieldTile->m_tileX = tileX;
 	heightfieldTile->m_tileZ = tileZ;
 	heightfieldTile->m_overviewSize = overviewSize;
-	heightfieldTile->m_stamp = stamp;
 	pipelineDepends->addDependency(heightfieldTile, path + L"/Heightfield", tileGuid(c_guidTileHeightfieldSeed, outputGuid, tileX, tileZ), flags);
 
 	const hf::HeightfieldTextureAsset::OutputType outputs[] = { hf::HeightfieldTextureAsset::OtHeights, hf::HeightfieldTextureAsset::OtNormals, hf::HeightfieldTextureAsset::OtCuts };
@@ -237,12 +222,11 @@ void addTileDependencies(
 		textureAsset->m_tileX = tileX;
 		textureAsset->m_tileZ = tileZ;
 		textureAsset->m_overviewSize = overviewSize;
-		textureAsset->m_stamp = (outputs[i] == hf::HeightfieldTextureAsset::OtNormals) ? normalStamp : stamp;
 		pipelineDepends->addDependency(textureAsset, path + outputNames[i], tileGuid(outputSeeds[i], outputGuid, tileX, tileZ), flags);
 	}
 
 	const wchar_t* images[] = { L"Splat", L"Splat1", L"Color" };
-	const bool haveImages[] = { haveSplat, haveSplat1, haveColor };
+	const bool haveImages[] = { true, haveSplat1, true };
 	const Guid imageSeeds[] = { c_guidTileSplatMapSeed, c_guidTileSplatMap1Seed, c_guidTileColorMapSeed };
 	const wchar_t* imageNames[] = { L"/Splat", L"/Splat1", L"/Colors" };
 
@@ -257,29 +241,27 @@ void addTileDependencies(
 		imageAsset->m_tileX = tileX;
 		imageAsset->m_tileZ = tileZ;
 		imageAsset->m_overviewSize = overviewSize;
-		imageAsset->m_stamp = stamp;
 		pipelineDepends->addDependency(imageAsset, path + imageNames[i], tileGuid(imageSeeds[i], outputGuid, tileX, tileZ), flags);
 	}
 }
 
-//! Resources of a tile, or overview if tile is -1, -1; tiles without splat images use default splat maps.
-TerrainResource::Tile createTile(const Guid& outputGuid, int32_t tileX, int32_t tileZ, bool haveSplat, bool haveSplat1, bool haveColor, const Guid& defaultSplatMapGuid, const Guid& defaultSplatMap1Guid)
+//! Resources of a tile, or overview if tile is -1, -1; tiles without second splat image use default splat map.
+TerrainResource::Tile createTile(const Guid& outputGuid, int32_t tileX, int32_t tileZ, bool haveSplat1, const Guid& defaultSplatMap1Guid)
 {
 	TerrainResource::Tile tile;
 	tile.heightfield = resource::Id< hf::Heightfield >(tileGuid(c_guidTileHeightfieldSeed, outputGuid, tileX, tileZ));
 	tile.heightMap = resource::Id< render::ITexture >(tileGuid(c_guidTileHeightMapSeed, outputGuid, tileX, tileZ));
 	tile.normalMap = resource::Id< render::ITexture >(tileGuid(c_guidTileNormalMapSeed, outputGuid, tileX, tileZ));
 	tile.cutMap = resource::Id< render::ITexture >(tileGuid(c_guidTileCutMapSeed, outputGuid, tileX, tileZ));
-	tile.splatMap = resource::Id< render::ITexture >(haveSplat ? tileGuid(c_guidTileSplatMapSeed, outputGuid, tileX, tileZ) : defaultSplatMapGuid);
+	tile.splatMap = resource::Id< render::ITexture >(tileGuid(c_guidTileSplatMapSeed, outputGuid, tileX, tileZ));
 	tile.splatMap1 = resource::Id< render::ITexture >(haveSplat1 ? tileGuid(c_guidTileSplatMap1Seed, outputGuid, tileX, tileZ) : defaultSplatMap1Guid);
-	if (haveColor)
-		tile.colorMap = resource::Id< render::ITexture >(tileGuid(c_guidTileColorMapSeed, outputGuid, tileX, tileZ));
+	tile.colorMap = resource::Id< render::ITexture >(tileGuid(c_guidTileColorMapSeed, outputGuid, tileX, tileZ));
 	return tile;
 }
 
 }
 
-T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.terrain.TerrainPipeline", 21, TerrainPipeline, editor::DefaultPipeline)
+T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.terrain.TerrainPipeline", 22, TerrainPipeline, editor::DefaultPipeline)
 
 bool TerrainPipeline::create(const editor::IPipelineSettings* settings, db::Database* database)
 {
@@ -304,8 +286,9 @@ bool TerrainPipeline::buildDependencies(
 	const std::wstring& outputPath,
 	const Guid& outputGuid) const
 {
-	if (is_a< TerrainImageAsset >(sourceAsset))
+	if (auto imageAsset = dynamic_type_cast< const TerrainImageAsset* >(sourceAsset))
 	{
+		pipelineDepends->addDependency(imageAsset->m_heightfield, editor::PdfUse);
 		pipelineDepends->addDependency< render::TextureOutput >();
 		return true;
 	}
@@ -329,24 +312,19 @@ bool TerrainPipeline::buildDependencies(
 		const int32_t tileCount = heightfieldAsset->getTileCount();
 
 		Ref< db::Instance > heightfieldInstance = pipelineDepends->getSourceDatabase()->getInstance(terrainAsset->getHeightfield());
-		Ref< const hf::TileStorage > tileStorage = heightfieldInstance ? hf::TileStorage::getShared(heightfieldInstance, heightfieldAsset, pipelineDepends->getPersistentCache()) : nullptr;
-		const int32_t size = tileStorage ? tileStorage->readSize() : 0;
-		if (size <= 0)
+		if (!heightfieldInstance)
 		{
-			log::error << L"Terrain pipeline failed; unable to read size of heightfield." << Endl;
+			log::error << L"Terrain pipeline failed; unable to get heightfield instance." << Endl;
 			return false;
 		}
 
-		const uint32_t layers = tileStorage->readChannels();
-		const bool haveSplat = (layers & hf::Heightfield::LySplat) != 0;
-		const bool haveSplat1 = haveSplat && terrainAsset->getSurfaceShaders().size() > 4;
-		const bool haveColor = (layers & hf::Heightfield::LyColor) != 0;
-
+		// Splat image of materials beyond first four is only built for terrains which have them.
+		const bool haveSplat1 = terrainAsset->getSurfaceShaders().size() > 4;
 		for (int32_t tz = 0; tz < tileCount; ++tz)
 			for (int32_t tx = 0; tx < tileCount; ++tx)
-				addTileDependencies(pipelineDepends, heightfieldInstance, heightfieldAsset, tileStorage, haveSplat, haveSplat1, haveColor, outputPath, outputGuid, tx, tz, 0);
+				addTileDependencies(pipelineDepends, heightfieldInstance, haveSplat1, outputPath, outputGuid, tx, tz, 0);
 
-		addTileDependencies(pipelineDepends, heightfieldInstance, heightfieldAsset, tileStorage, haveSplat, haveSplat1, haveColor, outputPath, outputGuid, -1, -1, hf::TileStorage::calculateOverviewSize(size, heightfieldAsset->getWorldExtent().x()));
+		addTileDependencies(pipelineDepends, heightfieldInstance, haveSplat1, outputPath, outputGuid, -1, -1, hf::VirtualHeightfield(heightfieldInstance, heightfieldAsset).getOverview()->getSize());
 	}
 
 	pipelineDepends->addDependency< render::ShaderGraph >();
@@ -374,36 +352,35 @@ bool TerrainPipeline::buildOutput(
 			return false;
 		}
 
-		const bool color = (imageAsset->m_name == L"Color");
-		const uint32_t layer = color ? hf::Heightfield::LyColor : hf::Heightfield::LySplat;
-		Ref< const hf::TileStorage > tileStorage = hf::TileStorage::getShared(heightfieldInstance, heightfieldAsset, pipelineBuilder->getPersistentCache());
-
-		Ref< hf::Heightfield > heightfield = (imageAsset->m_tileX >= 0) ? tileStorage->readHeightfieldTile(heightfieldAsset->getWorldExtent(), imageAsset->m_tileX, imageAsset->m_tileZ, 0, layer) : tileStorage->readHeightfieldOverview(heightfieldAsset->getWorldExtent(), imageAsset->m_overviewSize, layer);
-		const uint8_t* data = heightfield ? (color ? heightfield->getColors() : heightfield->getSplats()) : nullptr;
-		if (!data)
+		// A tile share its last row and column with tiles next to it.
+		const hf::VirtualHeightfield virtualHeightfield(heightfieldInstance, heightfieldAsset);
+		const hf::VirtualHeightfield* heightfield = (imageAsset->m_tileX >= 0) ? &virtualHeightfield : virtualHeightfield.getOverview();
+		const int32_t tileSize = virtualHeightfield.getSize() / heightfieldAsset->getTileCount();
+		const int32_t x0 = (imageAsset->m_tileX >= 0) ? imageAsset->m_tileX * tileSize : 0;
+		const int32_t z0 = (imageAsset->m_tileX >= 0) ? imageAsset->m_tileZ * tileSize : 0;
+		const int32_t size = (imageAsset->m_tileX >= 0) ? tileSize + 1 : heightfield->getSize();
+		if (size <= 0)
 		{
 			log::error << L"Terrain pipeline failed; unable to read tile of \"" << imageAsset->m_name << L"\" layer." << Endl;
 			return false;
 		}
 
-		const int32_t size = heightfield->getSize();
+		// Each splat image hold weights of four materials.
+		const bool color = (imageAsset->m_name == L"Color");
+		const int32_t first = (imageAsset->m_name == L"Splat1") ? 4 : 0;
 		Ref< drawing::Image > image = new drawing::Image(drawing::PixelFormat::getA8B8G8R8(), size, size);
-		if (color)
-			std::memcpy(image->getData(), data, (size_t)size * size * 4);
-		else
+		uint8_t* pixels = (uint8_t*)image->getData();
+		for (int32_t z = 0; z < size; ++z)
 		{
-			// Each splat image hold weights of four materials.
-			const int32_t first = (imageAsset->m_name == L"Splat1") ? 4 : 0;
-			uint8_t* pixels = (uint8_t*)image->getData();
-			float weights[hf::Heightfield::MaxMaterials];
-			for (int32_t z = 0; z < size; ++z)
+			for (int32_t x = 0; x < size; ++x)
 			{
-				for (int32_t x = 0; x < size; ++x)
-				{
-					heightfield->getGridMaterials(x, z, weights);
-					for (int32_t i = 0; i < 4; ++i)
-						pixels[((size_t)x + (size_t)z * size) * 4 + i] = (uint8_t)(clamp(weights[first + i], 0.0f, 1.0f) * 255.0f + 0.5f);
-				}
+				float values[hf::Heightfield::MaxMaterials];
+				if (color)
+					heightfield->getGridColor(x0 + x, z0 + z).storeUnaligned(values);
+				else
+					heightfield->getGridMaterials(x0 + x, z0 + z, values);
+				for (int32_t i = 0; i < 4; ++i)
+					pixels[((size_t)x + (size_t)z * size) * 4 + i] = (uint8_t)(clamp(values[color ? i : first + i], 0.0f, 1.0f) * 255.0f + 0.5f);
 			}
 		}
 
@@ -433,12 +410,12 @@ bool TerrainPipeline::buildOutput(
 			return false;
 		}
 
-		Ref< const hf::TileStorage > tileStorage = hf::TileStorage::getShared(heightfieldAssetInstance, heightfieldAsset, pipelineBuilder->getPersistentCache());
+		const hf::VirtualHeightfield virtualHeightfield(heightfieldAssetInstance, heightfieldAsset);
 
-		const int32_t size = tileStorage->readSize();
+		const int32_t size = virtualHeightfield.getSize();
 		if (size <= 0)
 		{
-			log::error << L"Terrain pipeline failed; unable to read size of heightfield." << Endl;
+			log::error << L"Terrain pipeline failed; layers of heightfield must first be evaluated in heightfield editor." << Endl;
 			return false;
 		}
 
@@ -450,18 +427,12 @@ bool TerrainPipeline::buildOutput(
 		}
 
 		// Generate uids.
-		const Guid splatMapGuid = combineGuids(c_guidSplatMapSeed, outputGuid);
 		const Guid splatMap1Guid = combineGuids(c_guidSplatMap1Seed, outputGuid);
 		const Guid terrainShaderGuid = combineGuids(c_guidTerrainShaderSeed, outputGuid);
 		const Guid surfaceShaderGuid = combineGuids(c_guidSurfaceShaderSeed, outputGuid);
 
-		// Splat and color layers are built as tiles; terrains without splat, or with four materials or less, use simple defaults.
-		const uint32_t layers = tileStorage->readChannels();
-		const bool haveSplat = (layers & hf::Heightfield::LySplat) != 0;
-		const bool haveSplat1 = haveSplat && surfaceShaders.size() > 4;
-		const bool haveColor = (layers & hf::Heightfield::LyColor) != 0;
-		if (!haveSplat && !buildDefaultImage(pipelineBuilder, outputPath + L"/Splat", splatMapGuid, Color4f(1.0f, 0.0f, 0.0f, 0.0f)))
-			return false;
+		// Splat and color images are built as tiles; terrains with four materials or less use a default second splat image.
+		const bool haveSplat1 = surfaceShaders.size() > 4;
 		if (!haveSplat1 && !buildDefaultImage(pipelineBuilder, outputPath + L"/Splat1", splatMap1Guid, Color4f(0.0f, 0.0f, 0.0f, 0.0f)))
 			return false;
 
@@ -545,8 +516,8 @@ bool TerrainPipeline::buildOutput(
 		terrainResource->m_tileSize = size / tileCount;
 		for (int32_t tz = 0; tz < tileCount; ++tz)
 			for (int32_t tx = 0; tx < tileCount; ++tx)
-				terrainResource->m_tiles.push_back(createTile(outputGuid, tx, tz, haveSplat, haveSplat1, haveColor, splatMapGuid, splatMap1Guid));
-		terrainResource->m_overview = createTile(outputGuid, -1, -1, haveSplat, haveSplat1, haveColor, splatMapGuid, splatMap1Guid);
+				terrainResource->m_tiles.push_back(createTile(outputGuid, tx, tz, haveSplat1, splatMap1Guid));
+		terrainResource->m_overview = createTile(outputGuid, -1, -1, haveSplat1, splatMap1Guid);
 
 		Ref< db::Instance > outputInstance = pipelineBuilder->createOutputInstance(outputPath, outputGuid);
 		if (!outputInstance)

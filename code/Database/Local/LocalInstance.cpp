@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstring>
 #include "Core/Io/FileSystem.h"
+#include "Core/Io/IMappedFile.h"
 #include "Core/Io/MemoryStream.h"
 #include "Core/Log/Log.h"
 #include "Core/Serialization/BinarySerializer.h"
@@ -271,15 +272,20 @@ bool LocalInstance::removeAllData()
 
 Ref< IStream > LocalInstance::readData(const std::wstring& dataName) const
 {
-	// Read data from transaction if pending.
+	// Read data from transaction if pending; nothing is left if all data is pending removal.
 	if (m_transaction)
 	{
-		RefArray< ActionWriteData > actions;
-		m_transaction->get< ActionWriteData >(actions);
+		RefArray< Action > actions;
+		m_transaction->get< Action >(actions);
 		for (int32_t i = (int32_t)actions.size() - 1; i >= 0; --i)
 		{
-			if (actions[i]->getName() == dataName)
-				return actions[i]->getReadStream();
+			if (is_a< ActionRemoveAllData >(actions[i]))
+				return nullptr;
+
+			const ActionWriteData* writeData = dynamic_type_cast< const ActionWriteData* >(actions[i]);
+			Ref< IStream > dataStream = writeData ? writeData->getReadStream(dataName) : nullptr;
+			if (dataStream)
+				return dataStream;
 		}
 	}
 
@@ -287,14 +293,48 @@ Ref< IStream > LocalInstance::readData(const std::wstring& dataName) const
 	return FileSystem::getInstance().open(instanceDataPath, File::FmRead | File::FmMapped);
 }
 
+Ref< IMappedFile > LocalInstance::mapData(const std::wstring& dataName) const
+{
+	// Pending data isn't in a file yet.
+	if (m_transaction)
+	{
+		RefArray< Action > actions;
+		m_transaction->get< Action >(actions);
+		for (auto action : actions)
+		{
+			const ActionWriteData* writeData = dynamic_type_cast< const ActionWriteData* >(action);
+			if (is_a< ActionRemoveAllData >(action) || (writeData && writeData->getReadStream(dataName)))
+				return nullptr;
+		}
+	}
+
+	return FileSystem::getInstance().map(getInstanceDataPath(m_instancePath, dataName));
+}
+
 Ref< IStream > LocalInstance::writeData(const std::wstring& dataName)
 {
 	if (!m_transaction)
 		return nullptr;
 
-	Ref< ActionWriteData > action = new ActionWriteData(m_instancePath, dataName);
-	m_transaction->add(action);
-	return action->getWriteStream();
+	RefArray< Action > actions;
+	m_transaction->get< Action >(actions);
+
+	// Discard earlier write of same data.
+	for (auto action : actions)
+	{
+		ActionWriteData* writeData = dynamic_type_cast< ActionWriteData* >(action);
+		if (writeData)
+			writeData->removeData(dataName);
+	}
+
+	// Share action with preceding writes.
+	Ref< ActionWriteData > action = !actions.empty() ? dynamic_type_cast< ActionWriteData* >(actions.back()) : nullptr;
+	if (!action)
+	{
+		action = new ActionWriteData(m_instancePath);
+		m_transaction->add(action);
+	}
+	return action->getWriteStream(dataName);
 }
 
 }

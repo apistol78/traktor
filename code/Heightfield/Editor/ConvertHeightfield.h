@@ -29,25 +29,27 @@ class Model;
 namespace traktor::hf
 {
 
-class Heightfield;
+class VirtualHeightfield;
 
 class T_DLLCLASS ConvertHeightfield : public Object
 {
     T_RTTI_CLASS;
 
 public:
-    /*! Convert heightfield into model.
+    /*! Convert square of samples of heightfield into model.
      *
      * When a maximum error is given the heightfield is adaptively tessellated;
      * flat areas are covered by large triangles while no heightfield sample
      * deviate more than the maximum error from the model.
      *
      * \param heightfield Heightfield to convert.
+     * \param x First sample of square.
+     * \param size Samples along each side of square.
      * \param step Step size, sample heightfield every N step.
      * \param maxError Maximum vertical error in world units, 0 produce a regular grid.
      * \return Converted model.
      */
-    Ref< model::Model > convert(const Heightfield* heightfield, int32_t step, float maxError = 0.0f) const;
+    Ref< model::Model > convert(const VirtualHeightfield* heightfield, int32_t x, int32_t z, int32_t size, int32_t step, float maxError = 0.0f) const;
 };
 
 }

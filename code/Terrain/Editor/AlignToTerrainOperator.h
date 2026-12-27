@@ -14,7 +14,6 @@
 #include "Core/Math/Aabb3.h"
 #include "Core/Math/Transform.h"
 #include "Core/Ref.h"
-#include "Core/Thread/Semaphore.h"
 #include "Scene/Editor/ISceneOperator.h"
 
 // import/export mechanism.
@@ -29,13 +28,6 @@ namespace traktor::editor
 {
 
 class IPipelineCommon;
-
-}
-
-namespace traktor::hf
-{
-
-class Heightfield;
 
 }
 
@@ -67,9 +59,6 @@ namespace traktor::terrain
  * Terrain is sampled across the entity's bounding box projected onto the XZ
  * plane, not only at the entity origin, so that entities which are large
  * compared to the terrain slope are not left partially floating.
- *
- * Aligned entities are kept per operation and reused by next transform
- * as long as entity, footprint and terrain under it are the same.
  *
  * \ingroup Terrain
  */
@@ -117,24 +106,7 @@ private:
 	/*! Contact bounding boxes of already resolved external entities, keyed by their instance id. */
 	typedef SmallMap< Guid, Aabb3 > boundingBoxCache_t;
 
-	/*! Aligned transform of an entity, keyed by everything alignment depends on. */
-	struct Aligned
-	{
-		uint64_t key;
-		Transform transform;
-	};
-
-	/*! Aligned transforms, sorted by key, of last transform of an operation. */
-	struct Memo
-	{
-		AlignedVector< Aligned > aligned;
-		uint32_t lastUsed = 0;
-	};
-
 	Ref< world::EntityReplicatorCache > m_entityReplicatorCache;
-	mutable Semaphore m_memosLock;
-	mutable SmallMap< uint32_t, Memo > m_memos;						//!< Keyed by operation and heightfield.
-	mutable uint32_t m_memoCounter = 0;
 
 	/*! Collect geometry, through entity replicators, of an entity in it's own local space.
 	 * External entities are resolved into their cached contact bounding box instead of their models.

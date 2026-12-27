@@ -23,27 +23,23 @@
 namespace traktor::hf
 {
 
-/*! Procedural layer which add ridged mountains onto heights of layer below where its mask cover.
+/*! Procedural layer which add ridged mountains onto heights of layer below.
  * \ingroup Heightfield
  *
  * Mountains are ridged noise squared, scaled by height and by coverage; coverage is
  * low frequency noise which vary how tall mountains are across heightfield.
  * Heights above cap height are compressed asymptotically toward cap height plus cap softness.
- * Mask is stored in heightfield instance and cover entire heightfield unless stored.
  * Footprint, shapes of kind "mountain" in SVG map design, limit coverage unless no footprint file.
  * In flow mode distance into footprint is a third dimension of ridges, which thus run along outline of footprint,
  * and mountains rise over falloff inside of footprint.
+ * Mask is a data channel of layer in instance, and cover entire heightfield unless stored.
  */
 class T_DLLCLASS MountainLayer : public HeightfieldAssetLayer
 {
 	T_RTTI_CLASS;
 
 public:
-	virtual bool apply(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, Heightfield* inoutTile) const override final;
-
-	virtual Ref< Heightfield > read(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, AlignedVector< uint16_t >* outMask) const override final;
-
-	virtual bool haveMask() const override final;
+	virtual void apply(VirtualHeightfield* inoutHeightfield) const override final;
 
 	virtual void serialize(ISerializer& s) override final;
 

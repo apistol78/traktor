@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022-2023 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -27,6 +27,7 @@
 namespace traktor
 {
 
+class IMappedFile;
 class ISerializable;
 class IStream;
 class Thread;
@@ -83,6 +84,9 @@ public:
 	virtual bool getDataLastWriteTime(const std::wstring& dataName, DateTime& outLastWriteTime) const;
 
 	virtual Ref< IStream > readData(const std::wstring& dataName) const;
+
+	//! Map data blob into memory; null if data doesn't exist or can't be mapped, then it must be read instead.
+	Ref< IMappedFile > mapData(const std::wstring& dataName) const;
 
 	template < typename T >
 	Ref< T > getObject() const

@@ -11,10 +11,11 @@
 #include "Core/Log/Log.h"
 #include "Database/Group.h"
 #include "Database/Instance.h"
+#include "Heightfield/Editor/EditLayerData.h"
 #include "Heightfield/Editor/HeightfieldAsset.h"
+#include "Heightfield/Editor/HeightfieldAssetLayer.h"
 #include "Heightfield/Editor/NewHeightfieldDialog.h"
-#include "Heightfield/Editor/TileStorage.h"
-#include "Heightfield/Heightfield.h"
+#include "Heightfield/Editor/VirtualHeightfield.h"
 #include "I18N/Text.h"
 
 namespace traktor::hf
@@ -60,31 +61,34 @@ bool NewHeightfieldWizardTool::launch(ui::Widget* parent, editor::IEditor* edito
 	if (!heightfieldInstance)
 		return false;
 
-	Ref< Heightfield > heightfield = new Heightfield(gridSize, worldExtent, Vector4::zero());
+	Ref< HeightfieldAsset > heightfieldAsset = new HeightfieldAsset(worldExtent);
+	VirtualHeightfield heightfield(heightfieldInstance, heightfieldAsset, 1, gridSize);
+	EditLayerData base(&heightfield, heightfieldAsset->getLayers().front()->getId());
 
 	for (int32_t z = 0; z < gridSize; ++z)
 	{
 		for (int32_t x = 0; x < gridSize; ++x)
 		{
 			float wx, wz;
-			heightfield->gridToWorld(x, z, wx, wz);
+			heightfield.gridToWorld(x, z, wx, wz);
 
 			Scalar k;
 			Vector4 p = Vector4::zero();
 
 			worldPlane.intersectRay(Vector4(wx, -1e8f, wz, 1.0f), Vector4(0.0f, 1.0f, 0.0f, 0.0f), k, p);
 
-			const float h = heightfield->worldToUnit(p.y());
-
-			heightfield->setGridHeight(x, z, clamp(h, 0.0f, 1.0f));
-			heightfield->setGridCut(x, z, true);
+			base.setMask(x, z, 65535);
+			base.paint(x, z)->setGridHeight(x, z, clamp(heightfield.worldToUnit(p.y()), 0.0f, 1.0f));
 		}
 	}
 
-	heightfield->updateCellBounds();
-
-	Ref< HeightfieldAsset > heightfieldAsset = new HeightfieldAsset(worldExtent);
-	if (!TileStorage(heightfieldInstance, heightfieldAsset).writeLayerHeightfield(0, heightfield))
+	bool result = base.save();
+	if (result)
+	{
+		heightfieldAsset->evaluate(&heightfield);
+		result = heightfield.save();
+	}
+	if (!result)
 	{
 		heightfieldInstance->revert();
 		return false;

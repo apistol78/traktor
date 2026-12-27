@@ -22,33 +22,25 @@
 namespace traktor::hf
 {
 
-/*! Layer which erode heights of layer below where its mask cover.
+/*! Layer which erode heights of layer below.
  * \ingroup Heightfield
  *
- * Erosion is calculated over entire heightfield at once, at resolution of layer.
- * Mask is stored in heightfield instance and cover entire heightfield unless stored.
+ * Region is eroded at once, with a margin around it, at resolution of layer; thus erosion of
+ * a part of heightfield differ slightly from erosion of whole heightfield.
+ * Mask is a data channel of layer in instance, and cover entire heightfield unless stored.
  */
 class T_DLLCLASS ErosionLayer : public HeightfieldAssetLayer
 {
 	T_RTTI_CLASS;
 
 public:
-	virtual bool apply(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, Heightfield* inoutTile) const override final;
-
-	virtual Ref< Heightfield > read(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, AlignedVector< uint16_t >* outMask) const override final;
-
-	virtual bool isGlobal() const override final;
-
-	virtual bool haveMask() const override final;
+	virtual void apply(VirtualHeightfield* inoutHeightfield) const override final;
 
 	virtual void serialize(ISerializer& s) override final;
 
 private:
 	ErosionFilter::Parameters m_parameters;
 	float m_resolution = 4.0f; //!< Distance, in metres, between erosion samples; zero to erode at resolution of heightfield.
-
-	//! Read entire heightfield, of layers below merged, at resolution of layer, both before and after it's eroded; cached.
-	bool readEroded(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, Ref< const Heightfield >& outBelow, Ref< const Heightfield >& outEroded) const;
 };
 
 }

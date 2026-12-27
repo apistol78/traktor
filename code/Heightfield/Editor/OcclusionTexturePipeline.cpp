@@ -16,6 +16,8 @@
 #include "Core/Reflection/RfmObject.h"
 #include "Core/Settings/PropertyBoolean.h"
 #include "Core/Settings/PropertyString.h"
+#include "Core/Thread/Semaphore.h"
+#include "Core/Thread/Acquire.h"
 #include "Core/Thread/Job.h"
 #include "Core/Thread/JobManager.h"
 #include "Core/Thread/Thread.h"
@@ -32,7 +34,7 @@
 #include "Heightfield/Editor/HeightfieldAsset.h"
 #include "Heightfield/Editor/OcclusionTextureAsset.h"
 #include "Heightfield/Editor/OcclusionTexturePipeline.h"
-#include "Heightfield/Editor/TileStorage.h"
+#include "Heightfield/Editor/VirtualHeightfield.h"
 #include "Mesh/MeshComponentData.h"
 #include "Mesh/Editor/MeshAsset.h"
 #include "Model/Model.h"
@@ -87,7 +89,7 @@ void collectMeshes(const ISerializable* object, AlignedVector< MeshAndTransform 
 	}
 }
 
-Vector4 normalAt(const Heightfield* heightfield, int32_t u, int32_t v)
+Vector4 normalAt(const VirtualHeightfield* heightfield, int32_t u, int32_t v)
 {
 	const float c_distance = 0.5f;
 	const float directions[][2] =
@@ -144,7 +146,8 @@ struct TraceTask : public Object
 	float maxTraceDistance;
 	Vector4 worldExtent;
 	Transform transform;
-	Ref< const Heightfield > heightfield;
+	const VirtualHeightfield* heightfield;
+	Semaphore* heightfieldLock;
 	Ref< const SahTree > tree;
 	Ref< drawing::Image > occlusion;
 	int32_t x;
@@ -193,14 +196,21 @@ struct TraceTask : public Object
 				const float fz = (iz + 0.5f) / float(resolution);
 				const float gz = fz * heightfield->getSize();
 
-				const float gh = heightfield->getGridHeightBilinear(gx, gz);
+				// Heightfield is shared by all tasks.
+				float gh;
+				Vector4 normal;
+				{
+					T_ANONYMOUS_VAR(Acquire< Semaphore >)(*heightfieldLock);
+					gh = heightfield->getGridHeightBilinear(gx, gz);
+					normal = normalAt(heightfield, (int32_t)gx, (int32_t)gz);
+				}
 				const float wy = heightfield->unitToWorld(gh);
 
 				float wx, wz;
 				heightfield->gridToWorld(gx, gz, wx, wz);
 
 				const Vector4 origin = Tinv * Vector4(wx, wy, wz, 1.0f);
-				const Vector4 direction = Tinv * normalAt(heightfield, (int32_t)gx, (int32_t)gz);
+				const Vector4 direction = Tinv * normal;
 				const Vector4 directionHalf = direction * Scalar(0.5f);
 
 				int32_t occluded = 0;
@@ -310,8 +320,10 @@ bool OcclusionTexturePipeline::buildOutput(
 		return false;
 	}
 
-	Ref< Heightfield > heightfield = TileStorage::getShared(heightfieldAssetInstance, heightfieldAsset, pipelineBuilder->getPersistentCache())->readHeightfield(heightfieldAsset->getWorldExtent());
-	if (!heightfield)
+	const VirtualHeightfield virtualHeightfield(heightfieldAssetInstance, heightfieldAsset);
+	const VirtualHeightfield* heightfield = &virtualHeightfield;
+	Semaphore heightfieldLock;
+	if (heightfield->getSize() <= 0)
 	{
 		log::error << L"Heightfield pipeline failed; unable to read heights" << Endl;
 		return false;
@@ -404,6 +416,7 @@ bool OcclusionTexturePipeline::buildOutput(
 		task->worldExtent = heightfieldAsset->getWorldExtent();
 		task->transform = i->transform;
 		task->heightfield = heightfield;
+		task->heightfieldLock = &heightfieldLock;
 		task->tree = tree;
 		task->x = 0;
 		task->y = 0;

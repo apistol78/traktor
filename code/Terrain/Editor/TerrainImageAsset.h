@@ -37,7 +37,6 @@ public:
 	int32_t m_tileX = -1;			//!< Tile, including +X/+Z seam; -1 for overview.
 	int32_t m_tileZ = -1;
 	int32_t m_overviewSize = 0;		//!< Size of overview of whole image.
-	uint32_t m_stamp = 0;			//!< Stamp of tiles read; output depend on stamp instead of terrain instance.
 
 	virtual void serialize(ISerializer& s) override final;
 };

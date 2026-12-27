@@ -21,24 +21,20 @@
 namespace traktor::hf
 {
 
-/*! Layer which terrace heights of layer below where its mask cover.
+/*! Layer which terrace heights of layer below.
  * \ingroup Heightfield
  *
  * Heights are shaped into steps, flat treads at each terrace level with risers between;
  * noise vary height of terrace levels across heightfield. Terraces are only within range
  * of heights, faded out over one step outside of range.
- * Mask is stored in heightfield instance and cover entire heightfield unless stored.
+ * Mask is a data channel of layer in instance, and cover entire heightfield unless stored.
  */
 class T_DLLCLASS TerraceLayer : public HeightfieldAssetLayer
 {
 	T_RTTI_CLASS;
 
 public:
-	virtual bool apply(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, Heightfield* inoutTile) const override final;
-
-	virtual Ref< Heightfield > read(const TileStorage* storage, int32_t layer, const Vector4& worldExtent, int32_t tileX, int32_t tileZ, AlignedVector< uint16_t >* outMask) const override final;
-
-	virtual bool haveMask() const override final;
+	virtual void apply(VirtualHeightfield* inoutHeightfield) const override final;
 
 	virtual void serialize(ISerializer& s) override final;
 

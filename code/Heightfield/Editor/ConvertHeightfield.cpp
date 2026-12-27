@@ -8,12 +8,15 @@
  */
 #include "Core/Containers/AlignedVector.h"
 #include "Core/Math/Const.h"
-#include "Heightfield/Heightfield.h"
+#include "Core/Math/MathUtils.h"
+#include "Core/Thread/JobManager.h"
 #include "Heightfield/Editor/ConvertHeightfield.h"
+#include "Heightfield/Editor/VirtualHeightfield.h"
 #include "Model/Model.h"
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <limits>
 
 namespace traktor::hf
@@ -22,6 +25,32 @@ namespace traktor::hf
 	{
 
 const float c_forceSplit = std::numeric_limits< float >::max();
+const int32_t c_rowsPerTask = 64;	//!< Rows of squares per forked task.
+
+//! Square of samples of a heightfield; coordinates are relative to its first sample, heights outside repeat its edge.
+struct Region
+{
+	const VirtualHeightfield* heightfield;
+	int32_t x;
+	int32_t z;
+	int32_t size;
+
+	int32_t getSize() const { return size; }
+
+	const Vector4& getWorldExtent() const { return heightfield->getWorldExtent(); }
+
+	float getGridHeightNearest(int32_t gridX, int32_t gridZ) const { return heightfield->getGridHeightNearest(x + clamp(gridX, 0, size - 1), z + clamp(gridZ, 0, size - 1)); }
+
+	bool getGridCut(int32_t gridX, int32_t gridZ) const { return heightfield->getGridCut(x + gridX, z + gridZ); }
+
+	float getWorldHeight(float worldX, float worldZ) const { return heightfield->getWorldHeight(worldX, worldZ); }
+
+	Vector4 normalAt(float gridX, float gridZ) const { return heightfield->normalAt(x + gridX, z + gridZ); }
+
+	void gridToWorld(float gridX, float gridZ, float& outWorldX, float& outWorldZ) const { heightfield->gridToWorld(x + gridX, z + gridZ, outWorldX, outWorldZ); }
+
+	float unitToWorld(float unitY) const { return heightfield->unitToWorld(unitY); }
+};
 
 int64_t floorDiv(int64_t a, int64_t b)
 {
@@ -41,14 +70,11 @@ int64_t ceilDiv(int64_t a, int64_t b)
  * Corners are in grid coordinates and may lie outside of the heightfield, in which
  * case the corner height is clamped and samples outside are ignored.
  */
-float calculateTriangleError(const Heightfield* heightfield, int32_t ax, int32_t az, int32_t bx, int32_t bz, int32_t cx, int32_t cz)
+float calculateTriangleError(const float* heights, int32_t size, int32_t ax, int32_t az, int32_t bx, int32_t bz, int32_t cx, int32_t cz)
 {
-	const int32_t size = heightfield->getSize();
-	const height_t* heights = heightfield->getHeights();
-
-	const float ha = heightfield->getGridHeightNearest(ax, az);
-	const float hb = heightfield->getGridHeightNearest(bx, bz);
-	const float hc = heightfield->getGridHeightNearest(cx, cz);
+	const float ha = heights[clamp(ax, 0, size - 1) + clamp(az, 0, size - 1) * size];
+	const float hb = heights[clamp(bx, 0, size - 1) + clamp(bz, 0, size - 1) * size];
+	const float hc = heights[clamp(cx, 0, size - 1) + clamp(cz, 0, size - 1) * size];
 
 	const int64_t e1x = bx - ax, e1z = bz - az;
 	const int64_t e2x = cx - ax, e2z = cz - az;
@@ -94,11 +120,10 @@ float calculateTriangleError(const Heightfield* heightfield, int32_t ax, int32_t
 		}
 
 		const float rowHeight = ha + dhdz * float(z - az);
-		const height_t* row = heights + z * size;
 		for (int64_t x = x0; x <= x1; ++x)
 		{
 			const float h = rowHeight + dhdx * float(x - ax);
-			maxError = std::max(maxError, std::abs(row[x] / 65535.0f - h));
+			maxError = std::max(maxError, std::abs(heights[x + z * size] - h));
 		}
 	}
 	return maxError;
@@ -114,7 +139,8 @@ float calculateTriangleError(const Heightfield* heightfield, int32_t ax, int32_t
  */
 struct Lattice
 {
-	const Heightfield* heightfield;
+	AlignedVector< float > heights;	//!< Heights of all samples in heightfield.
+	int32_t size;	//!< Number of samples along each side of heightfield.
 	int32_t step;
 	int32_t dim;	//!< Number of lattice cells along each axis, power of two.
 	AlignedVector< float > errors;
@@ -124,9 +150,24 @@ struct Lattice
 
 	float triangleError(int32_t ax, int32_t az, int32_t bx, int32_t bz, int32_t cx, int32_t cz) const
 	{
-		return calculateTriangleError(heightfield, ax * step, az * step, bx * step, bz * step, cx * step, cz * step);
+		return calculateTriangleError(heights.c_ptr(), size, ax * step, az * step, bx * step, bz * step, cx * step, cz * step);
 	}
 };
+
+//! Process rows in parallel, except neighbour rows since they share samples.
+void forkRows(int32_t rows, const std::function< void(int32_t row) >& fn)
+{
+	for (int32_t first = 0; first < 2; ++first)
+	{
+		AlignedVector< Job::task_t > tasks;
+		for (int32_t i = first; i < rows; i += c_rowsPerTask)
+			tasks.push_back([&, i]() {
+				for (int32_t row = i; row < std::min(i + c_rowsPerTask, rows); row += 2)
+					fn(row);
+			});
+		JobManager::getInstance().fork(tasks.c_ptr(), tasks.size());
+	}
+}
 
 void calculateLatticeErrors(Lattice& lattice)
 {
@@ -163,8 +204,8 @@ void calculateLatticeErrors(Lattice& lattice)
 		const int32_t h = s >> 1;
 
 		// Triangles with hypotenuse along the sides of each square, right angle at square center.
-		for (int32_t z = 0; z < dim; z += s)
-		{
+		forkRows(dim / s, [&](int32_t row) {
+			const int32_t z = row * s;
 			for (int32_t x = 0; x < dim; x += s)
 			{
 				const int32_t mx = x + h;
@@ -188,12 +229,12 @@ void calculateLatticeErrors(Lattice& lattice)
 					}
 				}
 			}
-		}
+		});
 
 		// Triangles with hypotenuse along the diagonal of each square, alternating diagonal
 		// direction such that every diagonal pass through the center of the parent square.
-		for (int32_t z = 0; z < dim; z += s)
-		{
+		forkRows(dim / s, [&](int32_t row) {
+			const int32_t z = row * s;
 			for (int32_t x = 0; x < dim; x += s)
 			{
 				const int32_t mx = x + h;
@@ -217,7 +258,7 @@ void calculateLatticeErrors(Lattice& lattice)
 				error = std::max(error, errors[lattice.index(mx, z + s)]);
 				error = std::max(error, errors[lattice.index(x, mz)]);
 			}
-		}
+		});
 	}
 }
 
@@ -255,7 +296,7 @@ void extractLatticeTriangles(const Lattice& lattice, float maxError, int32_t ax,
 	}
 }
 
-void tessellateAdaptive(const Heightfield* heightfield, int32_t step, float maxError, model::Model* model, uint32_t baseChannel, uint32_t lightmapChannel)
+void tessellateAdaptive(const Region* heightfield, int32_t step, float maxError, model::Model* model, uint32_t baseChannel, uint32_t lightmapChannel)
 {
 	const int32_t size = heightfield->getSize();
 	if (size < 2)
@@ -267,7 +308,13 @@ void tessellateAdaptive(const Heightfield* heightfield, int32_t step, float maxE
 	int32_t cells = (size - 1 + step - 1) / step;
 
 	Lattice lattice;
-	lattice.heightfield = heightfield;
+	lattice.heights.resize((size_t)size * size);
+	for (int32_t z = 0; z < size; ++z)
+	{
+		for (int32_t x = 0; x < size; ++x)
+			lattice.heights[x + z * size] = heightfield->getGridHeightNearest(x, z);
+	}
+	lattice.size = size;
 	lattice.step = step;
 	lattice.dim = 1;
 	while (lattice.dim < cells)
@@ -347,7 +394,7 @@ void tessellateAdaptive(const Heightfield* heightfield, int32_t step, float maxE
 	}
 }
 
-void tessellateRegular(const Heightfield* heightfield, int32_t step, model::Model* model, uint32_t baseChannel, uint32_t lightmapChannel)
+void tessellateRegular(const Region* heightfield, int32_t step, model::Model* model, uint32_t baseChannel, uint32_t lightmapChannel)
 {
 	int32_t size = heightfield->getSize();
 
@@ -488,8 +535,9 @@ void tessellateRegular(const Heightfield* heightfield, int32_t step, model::Mode
 
 T_IMPLEMENT_RTTI_CLASS(L"traktor.hf.ConvertHeightfield", ConvertHeightfield, Object)
 
-Ref< model::Model > ConvertHeightfield::convert(const Heightfield* heightfield, int32_t step, float maxError) const
+Ref< model::Model > ConvertHeightfield::convert(const VirtualHeightfield* heightfield, int32_t x, int32_t z, int32_t size, int32_t step, float maxError) const
 {
+	const Region region = { heightfield, x, z, size };
 	Ref< model::Model > model = new model::Model();
 
 	// Add texcoord channels.
@@ -502,9 +550,9 @@ Ref< model::Model > ConvertHeightfield::convert(const Heightfield* heightfield, 
 	model->addMaterial(material);
 
 	if (maxError > 0.0f)
-		tessellateAdaptive(heightfield, step, maxError, model, baseChannel, lightmapChannel);
+		tessellateAdaptive(&region, step, maxError, model, baseChannel, lightmapChannel);
 	else
-		tessellateRegular(heightfield, step, model, baseChannel, lightmapChannel);
+		tessellateRegular(&region, step, model, baseChannel, lightmapChannel);
 
 	return model;
 }

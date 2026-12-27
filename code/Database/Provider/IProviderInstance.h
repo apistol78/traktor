@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022-2023 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -25,6 +25,7 @@
 namespace traktor
 {
 
+class IMappedFile;
 class ISerializable;
 class IStream;
 
@@ -167,6 +168,16 @@ public:
 	 * \return Stream to data blob.
 	 */
 	virtual Ref< IStream > readData(const std::wstring& dataName) const = 0;
+
+	/*! Map data blob contained within instance into memory.
+	 *
+	 * \note
+	 * Mapping isn't updated when data is written.
+	 *
+	 * \param dataName Name of data blob.
+	 * \return Mapped data blob, null if data doesn't exist or can't be mapped.
+	 */
+	virtual Ref< IMappedFile > mapData(const std::wstring& dataName) const = 0;
 
 	/*! Write data to blob contained within instance.
 	 *
