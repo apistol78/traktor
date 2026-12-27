@@ -153,19 +153,21 @@ Ref< model::Model > createEntityModel(editor::IPipelineCommon* pipelineCommon, E
 	return nullptr;
 }
 
-/*! Depth maps of the model as seen from the sky; alpha tested so light pass through gaps in foliage. */
-bool createOcclusionMaps(const model::Model* model, const Vector4& center, float radius, const model::ModelRasterizer::Options& options, AlignedVector< OcclusionMap >& outOcclusionMaps)
+/*! Depth maps of the model as seen from the sky, or from every side if not upright; alpha tested so light pass through gaps in foliage. */
+bool createOcclusionMaps(const model::Model* model, const Vector4& center, float radius, bool upright, const model::ModelRasterizer::Options& options, AlignedVector< OcclusionMap >& outOcclusionMaps)
 {
 	Ref< drawing::Image > color = new drawing::Image(drawing::PixelFormat::getR8G8B8A8(), c_occlusionSize, c_occlusionSize);
 	const Matrix44 projection = orthoLh(2.0f * radius, 2.0f * radius, 0.0f, 4.0f * radius);
 
 	for (int32_t i = 0; i < c_occlusionDirections; ++i)
 	{
-		// Golden angle spiral on a disc, lifted onto the hemisphere, give cosine distributed directions.
-		const float r = std::sqrt((i + 0.5f) / c_occlusionDirections);
+		// Golden angle spiral; cosine distributed over the hemisphere if upright, else uniform over the sphere.
+		const float t = (i + 0.5f) / c_occlusionDirections;
+		const float y = upright ? std::sqrt(1.0f - t) : 1.0f - 2.0f * t;
+		const float r = std::sqrt(1.0f - y * y);
 		const float phi = i * 2.39996323f;
-		const Vector4 direction(r * std::cos(phi), std::sqrt(1.0f - r * r), r * std::sin(phi), 0.0f);
-		const Vector4 up = (direction.y() < 0.9f) ? Vector4(0.0f, 1.0f, 0.0f, 0.0f) : Vector4(1.0f, 0.0f, 0.0f, 0.0f);
+		const Vector4 direction(r * std::cos(phi), y, r * std::sin(phi), 0.0f);
+		const Vector4 up = (std::abs(y) < 0.9f) ? Vector4(0.0f, 1.0f, 0.0f, 0.0f) : Vector4(1.0f, 0.0f, 0.0f, 0.0f);
 		const Matrix44 modelView = lookAt(center + direction * Scalar(2.0f * radius), center, up);
 
 		Ref< drawing::Image > depth = new drawing::Image(drawing::PixelFormat::getR32F(), c_occlusionSize, c_occlusionSize);
@@ -322,7 +324,7 @@ void resolveSamples(const drawing::Image* albedoSamples, const drawing::Image* n
 
 }
 
-T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.world.BillboardTexturePipeline", 8, BillboardTexturePipeline, editor::DefaultPipeline)
+T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.world.BillboardTexturePipeline", 9, BillboardTexturePipeline, editor::DefaultPipeline)
 
 bool BillboardTexturePipeline::create(const editor::IPipelineSettings* settings, db::Database* database)
 {
@@ -517,8 +519,10 @@ bool BillboardTexturePipeline::buildOutput(
 	options.unlit = true;
 
 	// Self occlusion is baked into albedo; a flat billboard cannot shadow itself.
+	// Views from below imply entity is placed in any orientation, thus sky can be in any direction.
+	const bool upright = (asset->m_elevationFrom >= 0.0f && asset->m_elevationTo >= 0.0f);
 	AlignedVector< OcclusionMap > occlusionMaps;
-	if (!normals && !createOcclusionMaps(mergedModel, center, (float)radius, options, occlusionMaps))
+	if (!normals && !createOcclusionMaps(mergedModel, center, (float)radius, upright, options, occlusionMaps))
 	{
 		log::error << L"Billboard texture pipeline failed; unable to rasterize occlusion of entity \"" << rootEntityData->getName() << L"\"." << Endl;
 		return false;

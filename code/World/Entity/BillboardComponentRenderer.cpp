@@ -36,8 +36,7 @@ struct BillboardVertex
 };
 #pragma pack()
 
-// Most quads addressable with 16-bit indices.
-const uint32_t c_maxBillboards = 16384;
+const uint32_t c_maxBillboards = 131072;
 
 const render::Handle s_handleBillboardAlbedo(L"Billboard_Albedo");
 const render::Handle s_handleBillboardNormals(L"Billboard_Normals");
@@ -186,7 +185,7 @@ void BillboardComponentRenderer::build(
 		renderBlock->program = sp.program;
 		renderBlock->programParams = renderContext->alloc< render::ProgramParameters >();
 		renderBlock->indexBuffer = m_indexBuffer->getBufferView();
-		renderBlock->indexType = render::IndexType::UInt16;
+		renderBlock->indexType = render::IndexType::UInt32;
 		renderBlock->vertexBuffer = viewState.vertexBufferView;
 		renderBlock->vertexLayout = m_vertexLayout;
 		renderBlock->primitive = render::PrimitiveType::Triangles;
@@ -228,18 +227,18 @@ bool BillboardComponentRenderer::initialize(render::IRenderSystem* renderSystem)
 	if (!m_vertexBuffer)
 		return false;
 
-	m_indexBuffer = renderSystem->createBuffer(render::BuIndex, c_maxBillboards * 6 * sizeof(uint16_t), false, T_FILE_LINE_W);
+	m_indexBuffer = renderSystem->createBuffer(render::BuIndex, c_maxBillboards * 6 * sizeof(uint32_t), false, T_FILE_LINE_W);
 	if (!m_indexBuffer)
 		return false;
 
-	uint16_t* index = static_cast< uint16_t* >(m_indexBuffer->lock());
+	uint32_t* index = static_cast< uint32_t* >(m_indexBuffer->lock());
 	if (!index)
 		return false;
 
 	// Counter clockwise as seen from the front.
 	for (uint32_t i = 0; i < c_maxBillboards; ++i)
 	{
-		const uint16_t base = (uint16_t)(i * 4);
+		const uint32_t base = (uint32_t)(i * 4);
 		*index++ = base + 0;
 		*index++ = base + 2;
 		*index++ = base + 1;
