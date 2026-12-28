@@ -13,11 +13,13 @@
 #include "Core/Math/Const.h"
 #include "Core/Math/MathUtils.h"
 #include "Core/Math/Quaternion.h"
-#include "Core/Math/Random.h"
 #include "Core/Math/Transform.h"
 #include "Core/Math/Vector4.h"
+#include "Core/Misc/Murmur3.h"
 #include "Core/Misc/SafeDestroy.h"
+#include "Core/Serialization/DeepHash.h"
 #include "Core/Settings/PropertyString.h"
+#include "Core/Thread/Acquire.h"
 #include "Database/Database.h"
 #include "Database/Instance.h"
 #include "Editor/IPipelineSettings.h"
@@ -59,10 +61,20 @@ constexpr int32_t c_maxEntityDepth = 8;
 /*! Entity to align, and tile of heightfield it's placed in. */
 struct Visit
 {
-	Quaternion randomRotation;
 	world::EntityData* entityData;
+	uint32_t geometryHash; //!< Zero if geometry isn't shared with other entities.
 	int32_t tile;
 };
+
+/*! Random value in [0, 1) of channel of entity; doesn't depend on other entities. */
+float entityRandom(const Guid& id, uint32_t channel)
+{
+	Murmur3 hash(channel);
+	hash.begin();
+	hash.feedBuffer((const uint8_t*)id, 16);
+	hash.end();
+	return (float)(hash.get() >> 8) * (1.0f / 16777216.0f);
+}
 
 /*! Project rotated bounding box onto XZ plane; out min and max are relative to entity origin. */
 void projectFootprint(const Aabb3& boundingBox, const Quaternion& rotation, Vector4& outMin, Vector4& outMax)
@@ -407,7 +419,7 @@ Aabb3 AlignToTerrainOperator::calculateRotatedContactBoundingBox(
 bool AlignToTerrainOperator::transform(
 	const scene::ISceneOperator::TransformContext& context,
 	const ISerializable* operatorData,
-	scene::SceneAsset* inoutSceneAsset) const
+	scene::SceneAsset* inoutSceneAsset)
 {
 	const AlignToTerrainOperationData* data = mandatory_non_null_type_cast< const AlignToTerrainOperationData* >(operatorData);
 
@@ -442,16 +454,25 @@ bool AlignToTerrainOperator::transform(
 	const Vector4 up(0.0f, 1.0f, 0.0f, 0.0f);
 	const int32_t tileSize = virtualHeightfield.getSize() / virtualHeightfield.getTileCount();
 
+	Murmur3 hash;
+	hash.begin();
+	for (const uint32_t value : { virtualHeightfield.calculateHash(), DeepHash(data).get() })
+		hash.feedBuffer(&value, sizeof(value));
+	hash.end();
+
 	TransformContextPipelineCommon pipelineCommon(context);
 	boundingBoxCache_t boundingBoxCache;
 
-	// Geometry of external entities in their own local space, shared by every placement of an entity.
-	SmallMap< Guid, AlignedVector< GeometryPlacement > > geometryCache;
+	// Geometry of external entities, shared by every placement of an entity.
+	SmallMap< Guid, Geometry > geometryCache;
+
+	T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_lock);
 
 	Vector4 samplePositions[c_maxFootprintSamplesTotal];
 	Vector4 sampleNormals[c_maxFootprintSamplesTotal];
 
 	uint32_t aligned = 0;
+	uint32_t reused = 0;
 	for (auto layer : inoutSceneAsset->getLayers())
 	{
 		if (!layer)
@@ -464,8 +485,14 @@ bool AlignToTerrainOperator::transform(
 		if (!group)
 			continue;
 
-		// Random rotations are drawn in order of entities in layer.
-		Random rndm;
+		LayerAlignments& layerAlignments = m_layerAlignments[layer->getName()];
+		if (layerAlignments.hash != hash.get())
+			layerAlignments.alignments.clear();
+		layerAlignments.hash = hash.get();
+
+		AlignedVector< Alignment > alignments;
+		alignments.reserve(group->getEntityData().size());
+
 		AlignedVector< Visit > visits;
 		for (auto entityData : group->getEntityData())
 		{
@@ -475,20 +502,36 @@ bool AlignToTerrainOperator::transform(
 			if (entityData->getComponent< TerrainComponentData >() != nullptr)
 				continue;
 
-			Quaternion randomRotation = Quaternion::identity();
-			if (orientation == AlignToTerrainOperationData::Orientation::AlignRandomHeading || orientation == AlignToTerrainOperationData::Orientation::RandomHeading)
-				randomRotation = Quaternion::fromEulerAngles(rndm.nextFloat() * TWO_PI, 0.0f, 0.0f);
-			else if (orientation == AlignToTerrainOperationData::Orientation::Random)
+			// Placements of external entities are kept aligned as long as neither placement nor geometry change.
+			uint32_t geometryHash = 0;
+			auto externalEntityData = dynamic_type_cast< const world::ExternalEntityData* >(entityData);
+			if (externalEntityData && (entityData->getComponents().empty() || orientation == AlignToTerrainOperationData::Orientation::Random))
 			{
-				// Uniformly distributed rotation (Shoemake).
-				const float u = rndm.nextFloat();
-				const float a = rndm.nextFloat() * TWO_PI;
-				const float b = rndm.nextFloat() * TWO_PI;
-				randomRotation = Quaternion(
-					std::sqrt(1.0f - u) * std::sin(a),
-					std::sqrt(1.0f - u) * std::cos(a),
-					std::sqrt(u) * std::sin(b),
-					std::sqrt(u) * std::cos(b));
+				const Guid& externalId = externalEntityData->getEntityData();
+				auto it = geometryCache.find(externalId);
+				if (it == geometryCache.end())
+				{
+					Geometry geometry;
+					measureGeometry(&pipelineCommon, entityData, data, boundingBoxCache, geometry);
+					geometryCache[externalId] = geometry;
+					it = geometryCache.find(externalId);
+				}
+				geometryHash = it->second.hash;
+
+				const auto alignment = std::lower_bound(layerAlignments.alignments.begin(), layerAlignments.alignments.end(), entityData->getId(), [](const Alignment& lh, const Guid& rh) {
+					return lh.id < rh;
+				});
+				if (
+					alignment != layerAlignments.alignments.end() &&
+					alignment->id == entityData->getId() &&
+					alignment->geometryHash == geometryHash &&
+					alignment->authored == entityData->getTransform())
+				{
+					entityData->setTransform(alignment->aligned);
+					alignments.push_back(*alignment);
+					++reused;
+					continue;
+				}
 			}
 
 			float gridX, gridZ;
@@ -496,7 +539,7 @@ bool AlignToTerrainOperator::transform(
 			virtualHeightfield.worldToGrid(position.x(), position.z(), gridX, gridZ);
 			const int32_t tileX = clamp((int32_t)gridX, 0, virtualHeightfield.getSize() - 1) / tileSize;
 			const int32_t tileZ = clamp((int32_t)gridZ, 0, virtualHeightfield.getSize() - 1) / tileSize;
-			visits.push_back({ randomRotation, entityData, tileX + tileZ * virtualHeightfield.getTileCount() });
+			visits.push_back({ entityData, geometryHash, tileX + tileZ * virtualHeightfield.getTileCount() });
 		}
 
 		// Entities of same tile are aligned together, so each tile is only loaded once.
@@ -507,37 +550,34 @@ bool AlignToTerrainOperator::transform(
 		for (const auto& visit : visits)
 		{
 			world::EntityData* entityData = visit.entityData;
-			const Quaternion& randomRotation = visit.randomRotation;
 			const Transform current = entityData->getTransform();
 			const Vector4 position = current.translation();
 			const float worldX = position.x();
 			const float worldZ = position.z();
 
-			// Measure part of entity resting on ground; without measurable geometry, or when fit at center, it collapse to a point.
-			// Random orientation may turn any side down, thus entire geometry is kept and measured once rotated.
-			AlignedVector< GeometryPlacement > entityPlacements;
-			const AlignedVector< GeometryPlacement >* placements = &entityPlacements;
-			Aabb3 boundingBox;
-			if (orientation == AlignToTerrainOperationData::Orientation::Random)
-			{
-				if (auto externalEntityData = dynamic_type_cast< const world::ExternalEntityData* >(entityData))
-				{
-					const Guid& externalId = externalEntityData->getEntityData();
-					if (geometryCache.find(externalId) == geometryCache.end())
-					{
-						const Ref< const world::EntityData > referencedEntityData = context.getObjectReadOnly< world::EntityData >(externalId);
-						gatherGeometry(&pipelineCommon, referencedEntityData, Transform::identity(), data->getContactRatio(), geometryCache[externalId], boundingBoxCache, 1);
-					}
-					placements = &geometryCache[externalId];
-				}
-				else
-					gatherGeometry(&pipelineCommon, entityData, Transform::identity(), data->getContactRatio(), entityPlacements, boundingBoxCache, 0);
+			Geometry entityGeometry;
+			const Geometry* geometry = &entityGeometry;
+			if (visit.geometryHash != 0)
+				geometry = &geometryCache.find(static_cast< const world::ExternalEntityData* >(entityData)->getEntityData())->second;
+			else
+				measureGeometry(&pipelineCommon, entityData, data, boundingBoxCache, entityGeometry);
+			const Aabb3& boundingBox = geometry->boundingBox;
 
-				for (const auto& placement : *placements)
-					boundingBox.contain(placement.boundingBox);
+			Quaternion randomRotation = Quaternion::identity();
+			if (orientation == AlignToTerrainOperationData::Orientation::AlignRandomHeading || orientation == AlignToTerrainOperationData::Orientation::RandomHeading)
+				randomRotation = Quaternion::fromEulerAngles(entityRandom(entityData->getId(), 0) * TWO_PI, 0.0f, 0.0f);
+			else if (orientation == AlignToTerrainOperationData::Orientation::Random)
+			{
+				// Uniformly distributed rotation (Shoemake).
+				const float u = entityRandom(entityData->getId(), 0);
+				const float a = entityRandom(entityData->getId(), 1) * TWO_PI;
+				const float b = entityRandom(entityData->getId(), 2) * TWO_PI;
+				randomRotation = Quaternion(
+					std::sqrt(1.0f - u) * std::sin(a),
+					std::sqrt(1.0f - u) * std::cos(a),
+					std::sqrt(u) * std::sin(b),
+					std::sqrt(u) * std::cos(b));
 			}
-			else if (groundFit != AlignToTerrainOperationData::GroundFit::Center)
-				boundingBox = calculateContactBoundingBox(&pipelineCommon, entityData, data->getContactRatio(), boundingBoxCache, 0);
 
 			Vector4 footprintMin = Vector4::zero();
 			Vector4 footprintMax = Vector4::zero();
@@ -587,7 +627,7 @@ bool AlignToTerrainOperator::transform(
 			}
 			else
 			{
-				const Aabb3 contactBoundingBox = calculateRotatedContactBoundingBox(*placements, rotation, data->getContactRatio());
+				const Aabb3 contactBoundingBox = calculateRotatedContactBoundingBox(geometry->placements, rotation, data->getContactRatio());
 				if (!contactBoundingBox.empty())
 				{
 					if (groundFit != AlignToTerrainOperationData::GroundFit::Center)
@@ -620,11 +660,18 @@ bool AlignToTerrainOperator::transform(
 
 			const Transform transform(Vector4(worldX, worldY, worldZ, 1.0f), rotation);
 			entityData->setTransform(transform);
+			if (visit.geometryHash != 0)
+				alignments.push_back({ entityData->getId(), visit.geometryHash, current, transform });
 			++aligned;
 		}
+
+		std::sort(alignments.begin(), alignments.end(), [](const Alignment& lh, const Alignment& rh) {
+			return lh.id < rh.id;
+		});
+		layerAlignments.alignments.swap(alignments);
 	}
 
-	log::debug << L"AlignToTerrain; aligned " << aligned << L" entities to terrain." << Endl;
+	log::debug << L"AlignToTerrain; aligned " << aligned << L" entities to terrain, " << reused << L" already aligned." << Endl;
 	return true;
 }
 
@@ -637,6 +684,46 @@ bool AlignToTerrainOperator::build(
 {
 	// All alignment happens in transform(); nothing to build here.
 	return true;
+}
+
+void AlignToTerrainOperator::measureGeometry(
+	editor::IPipelineCommon* pipelineCommon,
+	const world::EntityData* entityData,
+	const AlignToTerrainOperationData* data,
+	boundingBoxCache_t& inoutCache,
+	Geometry& outGeometry) const
+{
+	// Only part of entity resting on ground is measured; without measurable geometry, or when fit at center, it collapse to a point.
+	// Random orientation may turn any side down, thus entire geometry is kept and measured once rotated.
+	if (data->getOrientation() == AlignToTerrainOperationData::Orientation::Random)
+	{
+		if (auto externalEntityData = dynamic_type_cast< const world::ExternalEntityData* >(entityData))
+		{
+			const Ref< const world::EntityData > referencedEntityData = pipelineCommon->getObjectReadOnly< world::EntityData >(externalEntityData->getEntityData());
+			gatherGeometry(pipelineCommon, referencedEntityData, Transform::identity(), data->getContactRatio(), outGeometry.placements, inoutCache, 1);
+		}
+		else
+			gatherGeometry(pipelineCommon, entityData, Transform::identity(), data->getContactRatio(), outGeometry.placements, inoutCache, 0);
+
+		for (const auto& placement : outGeometry.placements)
+			outGeometry.boundingBox.contain(placement.boundingBox);
+	}
+	else if (data->getGroundFit() != AlignToTerrainOperationData::GroundFit::Center)
+		outGeometry.boundingBox = calculateContactBoundingBox(pipelineCommon, entityData, data->getContactRatio(), inoutCache, 0);
+
+	// Models are kept by replicator cache, thus same model has same address.
+	Murmur3 hash;
+	hash.begin();
+	hash.feedBuffer(&outGeometry.boundingBox, sizeof(outGeometry.boundingBox));
+	for (const auto& placement : outGeometry.placements)
+	{
+		const model::Model* model = placement.model;
+		hash.feedBuffer(&model, sizeof(model));
+		hash.feedBuffer(&placement.transform, sizeof(placement.transform));
+		hash.feedBuffer(&placement.boundingBox, sizeof(placement.boundingBox));
+	}
+	hash.end();
+	outGeometry.hash = std::max(hash.get(), 1u);
 }
 
 }

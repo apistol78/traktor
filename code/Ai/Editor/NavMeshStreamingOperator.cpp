@@ -64,7 +64,7 @@ void NavMeshStreamingOperator::addDependencies(editor::IPipelineDepends* pipelin
 {
 }
 
-bool NavMeshStreamingOperator::transform(const scene::ISceneOperator::TransformContext& context, const ISerializable* operatorData, scene::SceneAsset* inoutSceneAsset) const
+bool NavMeshStreamingOperator::transform(const scene::ISceneOperator::TransformContext& context, const ISerializable* operatorData, scene::SceneAsset* inoutSceneAsset)
 {
 	return true;
 }

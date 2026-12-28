@@ -14,7 +14,10 @@
 #include "Core/Math/Aabb3.h"
 #include "Core/Math/Transform.h"
 #include "Core/Ref.h"
+#include "Core/Thread/Semaphore.h"
 #include "Scene/Editor/ISceneOperator.h"
+
+#include <string>
 
 // import/export mechanism.
 #undef T_DLLCLASS
@@ -49,6 +52,8 @@ class EntityReplicatorCache;
 namespace traktor::terrain
 {
 
+class AlignToTerrainOperationData;
+
 /*! Scene operator which vertically aligns entities to the terrain surface.
  *
  * A geometric transform: it snaps the position (and, optionally, the
@@ -59,6 +64,8 @@ namespace traktor::terrain
  * Terrain is sampled across the entity's bounding box projected onto the XZ
  * plane, not only at the entity origin, so that entities which are large
  * compared to the terrain slope are not left partially floating.
+ *
+ * Alignments are kept between transforms, so only entities which have changed are aligned again.
  *
  * \ingroup Terrain
  */
@@ -84,7 +91,7 @@ public:
 		const scene::ISceneOperator::TransformContext& context,
 		const ISerializable* operatorData,
 		scene::SceneAsset* inoutSceneAsset
-	) const override final;
+	) override final;
 
 	virtual bool build(
 		editor::IPipelineBuilder* pipelineBuilder,
@@ -103,10 +110,36 @@ private:
 		Aabb3 boundingBox;					//!< Model bounds in entity local space.
 	};
 
+	/*! Geometry an entity is aligned by, in it's own local space. */
+	struct Geometry
+	{
+		AlignedVector< GeometryPlacement > placements;	//!< Only if orientation is random, since any side may be turned down.
+		Aabb3 boundingBox;								//!< Empty if entity collapse to a point.
+		uint32_t hash = 0;
+	};
+
+	/*! Alignment of an entity, and what it was aligned from. */
+	struct Alignment
+	{
+		Guid id;
+		uint32_t geometryHash;
+		Transform authored;
+		Transform aligned;
+	};
+
+	/*! Alignments of entities in a layer, sorted by id. */
+	struct LayerAlignments
+	{
+		uint32_t hash = 0; //!< Hash of heightfield and operation data which entities were aligned by.
+		AlignedVector< Alignment > alignments;
+	};
+
 	/*! Contact bounding boxes of already resolved external entities, keyed by their instance id. */
 	typedef SmallMap< Guid, Aabb3 > boundingBoxCache_t;
 
 	Ref< world::EntityReplicatorCache > m_entityReplicatorCache;
+	Semaphore m_lock;
+	SmallMap< std::wstring, LayerAlignments > m_layerAlignments; //!< From last transform, by name of layer.
 
 	/*! Collect geometry, through entity replicators, of an entity in it's own local space.
 	 * External entities are resolved into their cached contact bounding box instead of their models.
@@ -139,6 +172,15 @@ private:
 		const AlignedVector< GeometryPlacement >& placements,
 		const Quaternion& rotation,
 		float contactRatio
+	) const;
+
+	/*! Measure geometry which entity is aligned by. */
+	void measureGeometry(
+		editor::IPipelineCommon* pipelineCommon,
+		const world::EntityData* entityData,
+		const AlignToTerrainOperationData* data,
+		boundingBoxCache_t& inoutCache,
+		Geometry& outGeometry
 	) const;
 };
 

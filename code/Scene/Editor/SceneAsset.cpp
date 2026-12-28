@@ -95,6 +95,16 @@ const RefArray< ISceneOperationData >& SceneAsset::getOperationData() const
 	return m_operationData;
 }
 
+ISceneOperationData* SceneAsset::getOperationData(const TypeInfo& operationDataType) const
+{
+	for (auto operationData : m_operationData)
+	{
+		if (is_type_a(operationDataType, type_of(operationData)))
+			return operationData;
+	}
+	return nullptr;	
+}
+
 void SceneAsset::serialize(ISerializer& s)
 {
 	T_FATAL_ASSERT (s.getVersion< SceneAsset >() >= 10);

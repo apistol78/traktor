@@ -104,12 +104,13 @@ public:
 	/*! Whether transform performs a geometric scene mutation. */
 	virtual bool isGeometricTransform() const { return false; }
 
-	/*! Transform scene asset. */
+	/*! Transform scene asset.
+	 * Operators may keep data between calls to speed up following transforms; must be safe to call from several threads. */
 	virtual bool transform(
 		const TransformContext& context,
 		const ISerializable* operatorData,
 		SceneAsset* inoutSceneAsset
-	) const = 0;
+	) = 0;
 
 	/*! */
 	virtual bool build(

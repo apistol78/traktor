@@ -78,6 +78,14 @@ public:
 
 	const RefArray< ISceneOperationData >& getOperationData() const;
 
+	ISceneOperationData* getOperationData(const TypeInfo& operationDataType) const;
+
+	template< typename OperationDataType >
+	OperationDataType* getOperationData() const
+	{
+		return checked_type_cast< OperationDataType* >(getOperationData(type_of< OperationDataType >()));
+	}
+
 	virtual void serialize(ISerializer& s) override final;
 
 private:

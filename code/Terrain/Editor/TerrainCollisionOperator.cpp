@@ -87,7 +87,7 @@ void TerrainCollisionOperator::addDependencies(
 bool TerrainCollisionOperator::transform(
 	const scene::ISceneOperator::TransformContext& context,
 	const ISerializable* operatorData,
-	scene::SceneAsset* inoutSceneAsset) const
+	scene::SceneAsset* inoutSceneAsset)
 {
 	return true;
 }

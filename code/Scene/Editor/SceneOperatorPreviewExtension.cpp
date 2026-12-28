@@ -57,7 +57,6 @@ namespace
 {
 
 const Scalar c_positionEpsilon(1e-4f);
-const uint32_t c_maxCachedStates = 8;
 
 /*! Editor-side transform context; reads source objects from the source database and exposes the editor's world. */
 class EditorTransformContext : public ISceneOperator::TransformContext
@@ -186,7 +185,7 @@ bool SceneOperatorPreviewExtension::handleCommand(const ui::Command& command)
 void SceneOperatorPreviewExtension::handleDatabaseEvent(db::Database* database, const Guid& eventId)
 {
 	// Operators might read what changed, thus state is derived again.
-	m_cache.clear();
+	m_derivedHash = 0;
 	m_restream = true;
 	m_pending = true;
 	m_context->enqueueRedraw(nullptr);
@@ -199,6 +198,7 @@ void SceneOperatorPreviewExtension::apply(bool run)
 	{
 		m_pending = false;
 		m_derived = nullptr;
+		m_derivedHash = 0;
 		updateStreaming();
 		return;
 	}
@@ -212,9 +212,9 @@ void SceneOperatorPreviewExtension::apply(bool run)
 
 	m_pending = false;
 
-	// Running the chain is expensive while hashing the scene is not; keep what it derive per state.
+	// Running the chain is expensive while hashing the scene is not; only run if scene has changed.
 	const uint32_t hash = DeepHash(authored).get();
-	if (!useCachedState(hash))
+	if (hash != m_derivedHash)
 	{
 		// Until operators run again, what they derived last is kept for entities not moved since.
 		if (!run)
@@ -247,7 +247,7 @@ void SceneOperatorPreviewExtension::apply(bool run)
 			collectEntities(layer, !layer->getState().visible, authoredTransforms, derived);
 
 		m_derived = createDerived(authored, derived);
-		cacheState(hash);
+		m_derivedHash = hash;
 	}
 
 	// Streamed entities are kept as long as operators derive same entities.
@@ -257,41 +257,6 @@ void SceneOperatorPreviewExtension::apply(bool run)
 
 	updateEntities();
 	updateStreaming();
-}
-
-bool SceneOperatorPreviewExtension::useCachedState(uint32_t hash)
-{
-	for (uint32_t i = 0; i < (uint32_t)m_cache.size(); ++i)
-	{
-		if (m_cache[i].hash != hash)
-			continue;
-
-		m_transforms = m_cache[i].transforms;
-		m_derived = m_cache[i].derived;
-
-		// Keep the most recently used state first; the last is dropped as the cache fill up.
-		if (i > 0)
-		{
-			const CachedState cached = m_cache[i];
-			m_cache.erase(m_cache.begin() + i);
-			m_cache.insert(m_cache.begin(), cached);
-		}
-
-		return true;
-	}
-	return false;
-}
-
-void SceneOperatorPreviewExtension::cacheState(uint32_t hash)
-{
-	while (m_cache.size() >= c_maxCachedStates)
-		m_cache.pop_back();
-
-	CachedState cached;
-	cached.hash = hash;
-	cached.transforms = m_transforms;
-	cached.derived = m_derived;
-	m_cache.insert(m_cache.begin(), cached);
 }
 
 void SceneOperatorPreviewExtension::collectEntities(const world::EntityData* parent, bool hidden, const SmallMap< Guid, Transform >& authoredTransforms, RefArray< world::EntityData >& outDerived)
@@ -331,15 +296,7 @@ Ref< world::EntityStreamingComponentData > SceneOperatorPreviewExtension::create
 	if (entityData.empty())
 		return nullptr;
 
-	Ref< const EntityStreamingOperationData > operationData = new EntityStreamingOperationData();
-	for (auto op : sceneAsset->getOperationData())
-	{
-		if (auto streamingOperationData = dynamic_type_cast< const EntityStreamingOperationData* >(op))
-		{
-			operationData = streamingOperationData;
-			break;
-		}
-	}
+	const EntityStreamingOperationData* operationData = sceneAsset->getOperationData< EntityStreamingOperationData >();
 
 	// Entities sorted by cell; each run of entities in same cell become a cell.
 	const float cellSize = std::max(operationData->getCellSize(), 1.0f);
@@ -415,7 +372,6 @@ void SceneOperatorPreviewExtension::updateEntities()
 
 void SceneOperatorPreviewExtension::updateStreamed()
 {
-	// Streamed and derived entities swap transform and state, thus cached states keep theirs.
 	AlignedVector< std::pair< Guid, const world::EntityData* > > changed;
 	const auto& streamedCells = m_streamed->getCells();
 	const auto& derivedCells = m_derived->getCells();
@@ -424,28 +380,17 @@ void SceneOperatorPreviewExtension::updateStreamed()
 		for (size_t j = 0; j < streamedCells[i].entityData.size(); ++j)
 		{
 			world::EntityData* streamed = streamedCells[i].entityData[j];
-			world::EntityData* derived = derivedCells[i].entityData[j];
+			const world::EntityData* derived = derivedCells[i].entityData[j];
 
-			const Transform transform = streamed->getTransform();
-			const world::EntityState state = streamed->getState();
-			if (transform == derived->getTransform() && state.visible == derived->getState().visible)
+			if (streamed->getTransform() == derived->getTransform() && streamed->getState().visible == derived->getState().visible)
 				continue;
 
 			streamed->setTransform(derived->getTransform());
 			streamed->setState(derived->getState(), world::EntityState::All);
-			derived->setTransform(transform);
-			derived->setState(state, world::EntityState::All);
 			changed.push_back({ streamed->getId(), streamed });
 		}
 	}
 
-	for (auto& cached : m_cache)
-	{
-		if (cached.derived == m_derived)
-			cached.derived = m_streamed;
-		else if (cached.derived == m_streamed)
-			cached.derived = m_derived;
-	}
 	m_derived = m_streamed;
 
 	Scene* scene = m_context->getScene();

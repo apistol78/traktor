@@ -15,7 +15,9 @@
 #include "Core/Math/Quaternion.h"
 #include "Core/Math/Transform.h"
 #include "Core/Math/Vector4.h"
+#include "Core/Thread/Semaphore.h"
 #include "Scene/Editor/ISceneOperator.h"
+#include "Terrain/Editor/ScatterOnTerrainOperationData.h"
 
 #include <string>
 
@@ -52,8 +54,6 @@ class EntityReplicatorCache;
 namespace traktor::terrain
 {
 
-class ScatterOnTerrainOperationData;
-
 /*! Scene operator which scatter instances of entities over terrain, by density of heightfield attributes.
  * \ingroup Terrain
  *
@@ -63,6 +63,7 @@ class ScatterOnTerrainOperationData;
  * thus density of one scatter entities as dense as spacing allow and lower density proportionally fewer.
  * Layers of same target layer are picked together, in one random order, so their entities mix.
  * Nothing is scattered within half spacing of bounding boxes of entities in avoid layers.
+ * Candidates only depend on heightfield and layer, thus they are kept between transforms.
  */
 class T_DLLCLASS ScatterOnTerrainOperator : public scene::ISceneOperator
 {
@@ -86,7 +87,7 @@ public:
 		const scene::ISceneOperator::TransformContext& context,
 		const ISerializable* operatorData,
 		scene::SceneAsset* inoutSceneAsset
-	) const override final;
+	) override final;
 
 	virtual bool build(
 		editor::IPipelineBuilder* pipelineBuilder,
@@ -105,6 +106,15 @@ private:
 		int32_t cellX;
 		int32_t cellZ;
 		bool scattered; //!< Entity is scattered by probability of density, otherwise candidate only keep its space.
+	};
+
+	//! Candidates of a layer, in order they are picked.
+	struct LayerCandidates
+	{
+		uint32_t hash = 0; //!< Hash of heightfield and layer which candidates were sampled from.
+		AlignedVector< Candidate > candidates;
+		size_t next = 0;	   //!< Next candidate to pick.
+		bool complete = false; //!< False if not sampled, or if only first candidates are kept.
 	};
 
 	//! Entity scattered by a layer.
@@ -128,6 +138,8 @@ private:
 	typedef SmallMap< Guid, Aabb3 > boundingBoxCache_t;
 
 	Ref< world::EntityReplicatorCache > m_entityReplicatorCache;
+	Semaphore m_lock;
+	AlignedVector< LayerCandidates > m_layerCandidates; //!< Candidates of each layer, from last transform.
 
 	//! Areas of every entity in avoid layers.
 	void getAvoidAreas(
@@ -145,11 +157,11 @@ private:
 		int32_t depth
 	) const;
 
-	//! Every candidate of each layer, in order they are picked.
+	//! Every candidate of layer, in order they are picked.
 	void getCandidates(
 		const hf::VirtualHeightfield& virtualHeightfield,
-		const ScatterOnTerrainOperationData* data,
-		AlignedVector< AlignedVector< Candidate > >& outCandidates
+		const ScatterOnTerrainOperationData::Layer& layer,
+		AlignedVector< Candidate >& outCandidates
 	) const;
 };
 

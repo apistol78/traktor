@@ -178,7 +178,7 @@ void EntityStreamingOperator::addDependencies(
 bool EntityStreamingOperator::transform(
 	const TransformContext& context,
 	const ISerializable* operatorData,
-	SceneAsset* inoutSceneAsset) const
+	SceneAsset* inoutSceneAsset)
 {
 	return true;
 }

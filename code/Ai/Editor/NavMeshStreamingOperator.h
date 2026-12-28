@@ -37,7 +37,7 @@ public:
 
 	virtual void addDependencies(editor::IPipelineDepends* pipelineDepends, const ISerializable* operatorData) const override final;
 
-	virtual bool transform(const scene::ISceneOperator::TransformContext& context, const ISerializable* operatorData, scene::SceneAsset* inoutSceneAsset) const override final;
+	virtual bool transform(const scene::ISceneOperator::TransformContext& context, const ISerializable* operatorData, scene::SceneAsset* inoutSceneAsset) override final;
 
 	virtual bool build(editor::IPipelineBuilder* pipelineBuilder, const ISerializable* operatorData, const db::Instance* sourceInstance, scene::SceneAsset* inoutSceneAsset, bool rebuild) const override final;
 

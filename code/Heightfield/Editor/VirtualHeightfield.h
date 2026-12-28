@@ -82,6 +82,9 @@ public:
 
 	const Vector4& getWorldExtent() const { return m_worldExtent; }
 
+	//! Hash of extent and when samples were last saved; differ if samples might have changed.
+	uint32_t calculateHash() const;
+
 	//! Limit region, clamped to heightfield, which layers modify; whole heightfield by default.
 	void setRegion(const Region& region);
 

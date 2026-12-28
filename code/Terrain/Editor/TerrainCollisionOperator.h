@@ -53,7 +53,7 @@ public:
 		const scene::ISceneOperator::TransformContext& context,
 		const ISerializable* operatorData,
 		scene::SceneAsset* inoutSceneAsset
-	) const override final;
+	) override final;
 
 	virtual bool build(
 		editor::IPipelineBuilder* pipelineBuilder,

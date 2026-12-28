@@ -61,7 +61,7 @@ public:
 private:
 	RefArray< ISceneOperator > m_operators;
 
-	const ISceneOperator* findOperator(const TypeInfo& operationType) const;
+	ISceneOperator* findOperator(const TypeInfo& operationType) const;
 };
 
 }

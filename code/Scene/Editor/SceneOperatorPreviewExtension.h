@@ -11,7 +11,6 @@
 #include "Core/Guid.h"
 #include "Core/Ref.h"
 #include "Core/RefArray.h"
-#include "Core/Containers/AlignedVector.h"
 #include "Core/Containers/SmallMap.h"
 #include "Core/Math/Transform.h"
 #include "Scene/Editor/ISceneEditorUIExtension.h"
@@ -64,14 +63,6 @@ private:
 		Transform derived;
 	};
 
-	/*! Transforms, and entities, the operators derived for one state of the scene. */
-	struct CachedState
-	{
-		uint32_t hash;
-		SmallMap< Guid, DerivedTransform > transforms;
-		Ref< world::EntityStreamingComponentData > derived;
-	};
-
 	SceneEditorContext* m_context;
 	Ref< ui::ToolBar > m_toolBar;
 	Ref< ui::ToolBarButton > m_toolRunOperators;
@@ -80,19 +71,13 @@ private:
 	Ref< world::EntityStreamingComponentData > m_derived;	//!< Cells of entities which only operators create; null if none.
 	Ref< world::EntityStreamingComponentData > m_streamed;	//!< Cells which streaming were created from.
 	Ref< world::EntityStreamingComponent > m_streaming;
-	AlignedVector< CachedState > m_cache;
+	uint32_t m_derivedHash = 0;	//!< Hash of scene which operators derived from last; zero if they must run again.
 	bool m_pending = false;
 	bool m_restream = false;	//!< Streamed entities are created again even if same are derived, since what they're created from might have changed.
 	bool m_autoUpdate = true;	//!< Operators run as scene is edited, else only when requested.
 
-	/*! Apply what operators derive for current state of scene; unless run, only a state derived earlier is used. */
+	/*! Apply what operators derive for current state of scene; unless run, only what they derived last is used. */
 	void apply(bool run);
-
-	/*! Take the state derived for a state of the scene into use; false if there is none. */
-	bool useCachedState(uint32_t hash);
-
-	/*! Keep the state derived for a state of the scene. */
-	void cacheState(uint32_t hash);
 
 	/*! Collect transforms of authored entities, and entities which only operators create, from children of parent; derived entities of hidden parents are hidden. */
 	void collectEntities(const world::EntityData* parent, bool hidden, const SmallMap< Guid, Transform >& authoredTransforms, RefArray< world::EntityData >& outDerived);

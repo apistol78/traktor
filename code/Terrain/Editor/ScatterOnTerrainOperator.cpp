@@ -17,6 +17,8 @@
 #include "Core/Math/Vector4.h"
 #include "Core/Misc/Murmur3.h"
 #include "Core/Settings/PropertyString.h"
+#include "Core/Thread/Acquire.h"
+#include "Core/Thread/JobManager.h"
 #include "Database/Database.h"
 #include "Database/Instance.h"
 #include "Editor/IPipelineDepends.h"
@@ -167,7 +169,7 @@ bool ScatterOnTerrainOperator::isGeometricTransform() const
 bool ScatterOnTerrainOperator::transform(
 	const scene::ISceneOperator::TransformContext& context,
 	const ISerializable* operatorData,
-	scene::SceneAsset* inoutSceneAsset) const
+	scene::SceneAsset* inoutSceneAsset)
 {
 	const ScatterOnTerrainOperationData* data = mandatory_non_null_type_cast< const ScatterOnTerrainOperationData* >(operatorData);
 	if (data->getLayers().empty())
@@ -205,8 +207,39 @@ bool ScatterOnTerrainOperator::transform(
 		return false;
 	}
 
-	AlignedVector< AlignedVector< Candidate > > candidates;
-	getCandidates(virtualHeightfield, data, candidates);
+	T_ANONYMOUS_VAR(Acquire< Semaphore >)(m_lock);
+
+	// Only layers whose candidates aren't kept since last transform are sampled.
+	const uint32_t heightfieldHash = virtualHeightfield.calculateHash();
+	AlignedVector< Job::task_t > tasks;
+	m_layerCandidates.resize(data->getLayers().size());
+	for (size_t i = 0; i < m_layerCandidates.size(); ++i)
+	{
+		const auto& layer = data->getLayers()[i];
+		LayerCandidates& layerCandidates = m_layerCandidates[i];
+		layerCandidates.next = 0;
+		if (layer.entity.isNull() || layer.count <= 0)
+			continue;
+
+		const Guid& entityId = layer.entity;
+		Murmur3 hash;
+		hash.begin();
+		hash.feedBuffer(&heightfieldHash, sizeof(heightfieldHash));
+		hash.feedBuffer((const uint8_t*)entityId, 16);
+		hash.feedBuffer(&layer.attribute, sizeof(layer.attribute));
+		hash.feedBuffer(&layer.spacing, sizeof(layer.spacing));
+		hash.end();
+		if (layerCandidates.hash == hash.get() && (layerCandidates.complete || !layerCandidates.candidates.empty()))
+			continue;
+
+		layerCandidates.hash = hash.get();
+		layerCandidates.complete = true;
+		tasks.push_back([&]() {
+			// Heightfield must only be used by one thread.
+			getCandidates(hf::VirtualHeightfield(heightfieldInstance, heightfieldAsset), layer, layerCandidates.candidates);
+		});
+	}
+	JobManager::getInstance().fork(tasks.c_ptr(), tasks.size());
 
 	AlignedVector< AvoidArea > avoidAreas;
 	getAvoidAreas(context, data, inoutSceneAsset, avoidAreas);
@@ -223,11 +256,10 @@ bool ScatterOnTerrainOperator::transform(
 		int32_t cellsX = 0;
 		int32_t cellsZ = 0;
 		uint32_t seed = 0;
-		AlignedVector< Candidate > candidates;
-		size_t next = 0;							//!< Next candidate to pick.
 		int32_t count = 0;							//!< Number of entities scattered.
 		AlignedVector< Occupant > occupants;		//!< Entities of earlier target layers and entities already in target layer, keyed by cell.
 		int32_t reach = 0;							//!< Cells which occupants can be within spacing from.
+		AlignedVector< uint32_t > occupied;			//!< Cells with occupants, one bit each.
 		AlignedVector< uint32_t > picked;			//!< Cells of picked candidates, one bit each.
 		AlignedVector< uint32_t > avoided;			//!< Cells of candidates within avoid areas, one bit each.
 	};
@@ -272,7 +304,6 @@ bool ScatterOnTerrainOperator::transform(
 			scattering.cellsX = (int32_t)std::ceil(worldExtent.x() / scattering.spacing);
 			scattering.cellsZ = (int32_t)std::ceil(worldExtent.z() / scattering.spacing);
 			scattering.seed = candidateSeed(entityId, scattering.attribute);
-			scattering.candidates.swap(candidates[layerIndex]);
 		}
 		if (scatterings.empty())
 			continue;
@@ -344,6 +375,9 @@ bool ScatterOnTerrainOperator::transform(
 			scattering.reach = (int32_t)std::ceil((scattering.spacing + maxSpacing) * 0.5f / scattering.spacing);
 			scattering.picked.resize(((size_t)scattering.cellsX * scattering.cellsZ + 31) / 32, 0);
 			scattering.avoided.resize(scattering.picked.size(), 0);
+			scattering.occupied.resize(scattering.picked.size(), 0);
+			for (const auto& occupant : occupants)
+				scattering.occupied[occupant.cell >> 5] |= 1u << (occupant.cell & 31);
 
 			// Mark candidates within avoid areas, extended by half spacing so entities don't reach into them.
 			for (const auto& area : avoidAreas)
@@ -383,8 +417,18 @@ bool ScatterOnTerrainOperator::transform(
 				if (scattering.count >= maxCount)
 					continue;
 
-				if (scattering.next >= scattering.candidates.size())
-					continue;
+				LayerCandidates& layerCandidates = m_layerCandidates[scattering.layer];
+				if (layerCandidates.next >= layerCandidates.candidates.size())
+				{
+					if (layerCandidates.complete)
+						continue;
+
+					// Kept candidates are first of all candidates, thus picking continue where it was.
+					getCandidates(virtualHeightfield, data->getLayers()[scattering.layer], layerCandidates.candidates);
+					layerCandidates.complete = true;
+					if (layerCandidates.next >= layerCandidates.candidates.size())
+						continue;
+				}
 
 				if (!picking || (int64_t)scattering.count * data->getLayers()[picking->layer].count < (int64_t)picking->count * maxCount)
 					picking = &scattering;
@@ -392,7 +436,8 @@ bool ScatterOnTerrainOperator::transform(
 			if (!picking)
 				break;
 
-			const Candidate& candidate = picking->candidates[picking->next++];
+			LayerCandidates& pickingCandidates = m_layerCandidates[picking->layer];
+			const Candidate& candidate = pickingCandidates.candidates[pickingCandidates.next++];
 			const float spacing = picking->spacing;
 
 			const int64_t cell = candidate.cellX + (int64_t)candidate.cellZ * picking->cellsX;
@@ -414,6 +459,9 @@ bool ScatterOnTerrainOperator::transform(
 						continue;
 
 					const int64_t cell = nx + (int64_t)nz * picking->cellsX;
+					if ((picking->occupied[cell >> 5] & (1u << (cell & 31))) == 0)
+						continue;
+
 					auto it = std::lower_bound(picking->occupants.begin(), picking->occupants.end(), cell, [](const Occupant& lh, int64_t rh) {
 						return lh.cell < rh;
 					});
@@ -487,6 +535,18 @@ bool ScatterOnTerrainOperator::transform(
 
 		for (const auto& scattering : scatterings)
 			log::info << L"ScatterOnTerrain; scattered " << scattering.count << L" of at most " << data->getLayers()[scattering.layer].count << L" \"" << scattering.entityData->getName() << L"\" into layer \"" << targetLayerName << L"\"." << Endl;
+	}
+
+	// Few candidates are picked; keep twice as many so picking a few more doesn't sample again.
+	for (auto& layerCandidates : m_layerCandidates)
+	{
+		const size_t keep = layerCandidates.next * 2;
+		if (keep == 0 || keep >= layerCandidates.candidates.size())
+			continue;
+
+		AlignedVector< Candidate > candidates(layerCandidates.candidates.begin(), layerCandidates.candidates.begin() + keep);
+		layerCandidates.candidates.swap(candidates);
+		layerCandidates.complete = false;
 	}
 
 	return true;
@@ -594,65 +654,55 @@ Aabb3 ScatterOnTerrainOperator::calculateBoundingBox(
 
 void ScatterOnTerrainOperator::getCandidates(
 	const hf::VirtualHeightfield& virtualHeightfield,
-	const ScatterOnTerrainOperationData* data,
-	AlignedVector< AlignedVector< Candidate > >& outCandidates) const
+	const ScatterOnTerrainOperationData::Layer& layer,
+	AlignedVector< Candidate >& outCandidates) const
 {
 	const Vector4& worldExtent = virtualHeightfield.getWorldExtent();
 	const float originX = -worldExtent.x() * 0.5f;
 	const float originZ = -worldExtent.z() * 0.5f;
 	const int32_t tileCount = virtualHeightfield.getTileCount();
+	const uint8_t attribute = (uint8_t)clamp(layer.attribute, 0, hf::Heightfield::MaxAttributes - 1);
+	const uint32_t seed = candidateSeed(layer.entity, attribute);
+	const float spacing = std::max(layer.spacing, 1.0f);
+	const int32_t cellsX = (int32_t)std::ceil(worldExtent.x() / spacing);
+	const int32_t cellsZ = (int32_t)std::ceil(worldExtent.z() / spacing);
 
-	// All layers are sampled one tile at a time, so each tile is only loaded once.
-	outCandidates.resize(data->getLayers().size());
+	// Sampled one tile at a time, so each tile is only loaded once.
+	outCandidates.clear();
 	for (int32_t tile = 0; tile < tileCount * tileCount; ++tile)
 	{
 		const int64_t tileX = tile % tileCount;
 		const int64_t tileZ = tile / tileCount;
-		for (size_t i = 0; i < outCandidates.size(); ++i)
+		const int32_t x0 = (int32_t)(cellsX * tileX / tileCount);
+		const int32_t x1 = (int32_t)(cellsX * (tileX + 1) / tileCount);
+		const int32_t z0 = (int32_t)(cellsZ * tileZ / tileCount);
+		const int32_t z1 = (int32_t)(cellsZ * (tileZ + 1) / tileCount);
+
+		for (int32_t cz = z0; cz < z1; ++cz)
 		{
-			const auto& layer = data->getLayers()[i];
-			if (layer.entity.isNull() || layer.count <= 0)
-				continue;
-
-			const uint8_t attribute = (uint8_t)clamp(layer.attribute, 0, hf::Heightfield::MaxAttributes - 1);
-			const uint32_t seed = candidateSeed(layer.entity, attribute);
-			const float spacing = std::max(layer.spacing, 1.0f);
-			const int32_t cellsX = (int32_t)std::ceil(worldExtent.x() / spacing);
-			const int32_t cellsZ = (int32_t)std::ceil(worldExtent.z() / spacing);
-			const int32_t x0 = (int32_t)(cellsX * tileX / tileCount);
-			const int32_t x1 = (int32_t)(cellsX * (tileX + 1) / tileCount);
-			const int32_t z0 = (int32_t)(cellsZ * tileZ / tileCount);
-			const int32_t z1 = (int32_t)(cellsZ * (tileZ + 1) / tileCount);
-
-			for (int32_t cz = z0; cz < z1; ++cz)
+			for (int32_t cx = x0; cx < x1; ++cx)
 			{
-				for (int32_t cx = x0; cx < x1; ++cx)
-				{
-					float x, z;
-					cellPosition(seed, cx, cz, originX, originZ, spacing, x, z);
-					if (x >= originX + worldExtent.x() || z >= originZ + worldExtent.z())
-						continue;
+				float x, z;
+				cellPosition(seed, cx, cz, originX, originZ, spacing, x, z);
+				if (x >= originX + worldExtent.x() || z >= originZ + worldExtent.z())
+					continue;
 
-					const float density = virtualHeightfield.getWorldAttributeDensity(x, z, attribute);
-					if (density <= 0.0f || !virtualHeightfield.getWorldCut(x, z))
-						continue;
+				const float density = virtualHeightfield.getWorldAttributeDensity(x, z, attribute);
+				if (density <= 0.0f || !virtualHeightfield.getWorldCut(x, z))
+					continue;
 
-					outCandidates[i].push_back({ cellRandom(seed, cx, cz, 2), virtualHeightfield.getWorldHeight(x, z), cx, cz, cellRandom(seed, cx, cz, 4) < density });
-				}
+				outCandidates.push_back({ cellRandom(seed, cx, cz, 2), virtualHeightfield.getWorldHeight(x, z), cx, cz, cellRandom(seed, cx, cz, 4) < density });
 			}
 		}
 	}
 
-	for (auto& candidates : outCandidates)
-	{
-		std::sort(candidates.begin(), candidates.end(), [](const Candidate& lh, const Candidate& rh) {
-			if (lh.key != rh.key)
-				return lh.key < rh.key;
-			if (lh.cellZ != rh.cellZ)
-				return lh.cellZ < rh.cellZ;
-			return lh.cellX < rh.cellX;
-		});
-	}
+	std::sort(outCandidates.begin(), outCandidates.end(), [](const Candidate& lh, const Candidate& rh) {
+		if (lh.key != rh.key)
+			return lh.key < rh.key;
+		if (lh.cellZ != rh.cellZ)
+			return lh.cellZ < rh.cellZ;
+		return lh.cellX < rh.cellX;
+	});
 }
 
 }

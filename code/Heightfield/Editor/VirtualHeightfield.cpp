@@ -8,8 +8,11 @@
  */
 #include "Heightfield/Editor/VirtualHeightfield.h"
 
+#include "Core/Date/DateTime.h"
 #include "Core/Log/Log.h"
 #include "Core/Math/MathUtils.h"
+#include "Core/Misc/Murmur3.h"
+#include "Core/Misc/String.h"
 #include "Database/Instance.h"
 #include "Heightfield/Editor/HeightfieldAsset.h"
 #include "Heightfield/Editor/HeightfieldOverview.h"
@@ -143,6 +146,33 @@ VirtualHeightfield::VirtualHeightfield(const VirtualHeightfield* heightfield, co
 
 VirtualHeightfield::~VirtualHeightfield()
 {
+}
+
+uint32_t VirtualHeightfield::calculateHash() const
+{
+	Murmur3 hash;
+	hash.begin();
+	hash.feedBuffer((const uint8_t*)m_instance->getGuid(), 16);
+
+	const float extent[] = { m_worldExtent.x(), m_worldExtent.y(), m_worldExtent.z() };
+	hash.feedBuffer(extent, sizeof(extent));
+	hash.feedBuffer(&m_size, sizeof(m_size));
+
+	AlignedVector< std::wstring > dataNames;
+	m_instance->getDataNames(dataNames);
+	for (const auto& dataName : dataNames)
+	{
+		DateTime lastWriteTime;
+		if (!startsWith(dataName, c_name) || !m_instance->getDataLastWriteTime(dataName, lastWriteTime))
+			continue;
+
+		const uint64_t seconds = lastWriteTime.getSecondsSinceEpoch();
+		hash.feedBuffer(dataName.c_str(), dataName.length() * sizeof(wchar_t));
+		hash.feedBuffer(&seconds, sizeof(seconds));
+	}
+
+	hash.end();
+	return hash.get();
 }
 
 void VirtualHeightfield::setRegion(const Region& region)

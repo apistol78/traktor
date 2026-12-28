@@ -125,7 +125,7 @@ void collectEntities(
 
 }
 
-T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.scene.ScenePipeline", 23, ScenePipeline, editor::IPipeline)
+T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.scene.ScenePipeline", 24, ScenePipeline, editor::IPipeline)
 
 bool ScenePipeline::create(const editor::IPipelineSettings* settings, db::Database* database)
 {
@@ -199,7 +199,7 @@ bool ScenePipeline::buildDependencies(
 		if (!operationData)
 			return false;
 
-		const ISceneOperator* spo = findOperator(type_of(operationData));
+		ISceneOperator* spo = findOperator(type_of(operationData));
 		if (!spo)
 		{
 			log::error << L"Scene pipeline failed; no operator found supporting data type " << type_name(operationData) << L"." << Endl;
@@ -399,7 +399,7 @@ bool ScenePipeline::validateEntityReferences(const ISerializable* sceneAsset, co
 	return ok;
 }
 
-const ISceneOperator* ScenePipeline::findOperator(const TypeInfo& operationType) const
+ISceneOperator* ScenePipeline::findOperator(const TypeInfo& operationType) const
 {
 	for (const auto sop : m_operators)
 	{
@@ -418,7 +418,7 @@ bool ScenePipeline::applyTransforms(SceneAsset* inoutSceneAsset, const ISceneOpe
 		if (!operationData)
 			return false;
 
-		const ISceneOperator* spo = findOperator(type_of(operationData));
+		ISceneOperator* spo = findOperator(type_of(operationData));
 		if (!spo)
 		{
 			log::error << L"Scene pipeline failed; no operator found supporting data type " << type_name(operationData) << L"." << Endl;

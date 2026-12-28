@@ -61,7 +61,7 @@ bool SceneOperatorChain::apply(SceneAsset* inoutSceneAsset, const ISceneOperator
 		}
 
 		// Skip operation data without a matching geometric operator (e.g. bake configuration).
-		const ISceneOperator* spo = findOperator(type_of(operationData));
+		ISceneOperator* spo = findOperator(type_of(operationData));
 		if (!spo)
 			continue;
 
@@ -74,7 +74,7 @@ bool SceneOperatorChain::apply(SceneAsset* inoutSceneAsset, const ISceneOperator
 	return true;
 }
 
-const ISceneOperator* SceneOperatorChain::findOperator(const TypeInfo& operationType) const
+ISceneOperator* SceneOperatorChain::findOperator(const TypeInfo& operationType) const
 {
 	for (const auto sop : m_operators)
 	{

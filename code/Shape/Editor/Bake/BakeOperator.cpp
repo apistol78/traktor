@@ -421,7 +421,7 @@ void BakeOperator::addDependencies(
 bool BakeOperator::transform(
 	const scene::ISceneOperator::TransformContext& context,
 	const ISerializable* operatorData,
-	scene::SceneAsset* inoutSceneAsset) const
+	scene::SceneAsset* inoutSceneAsset)
 {
 	const auto configuration = mandatory_non_null_type_cast< const BakeOperationData* >(operatorData);
 
