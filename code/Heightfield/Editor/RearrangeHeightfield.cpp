@@ -11,6 +11,7 @@
 #include "Core/Containers/AlignedVector.h"
 #include "Core/Log/Log.h"
 #include "Core/Math/MathUtils.h"
+#include "Core/Math/Float.h"
 #include "Core/RefArray.h"
 #include "Database/Instance.h"
 #include "Heightfield/Editor/EditLayer.h"

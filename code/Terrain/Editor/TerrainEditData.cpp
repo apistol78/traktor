@@ -9,6 +9,7 @@
 #include "Terrain/Editor/TerrainEditData.h"
 
 #include "Core/Log/Log.h"
+#include "Core/Math/Float.h"
 #include "Core/Math/MathUtils.h"
 #include "Database/Instance.h"
 #include "Heightfield/Editor/EditLayer.h"

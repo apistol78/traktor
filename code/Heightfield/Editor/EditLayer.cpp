@@ -8,6 +8,7 @@
  */
 #include "Heightfield/Editor/EditLayer.h"
 
+#include "Core/Math/Float.h"
 #include "Core/Math/MathUtils.h"
 #include "Core/Serialization/ISerializer.h"
 #include "Core/Serialization/Member.h"
