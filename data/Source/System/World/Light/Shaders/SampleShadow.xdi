@@ -69,8 +69,8 @@
 			<id>{3909C49B-22EE-4728-B6A2-E64D739BF3A2}</id>
 			<comment/>
 			<position>
-				<first>230</first>
-				<second>268</second>
+				<first>126</first>
+				<second>103</second>
 			</position>
 			<name>L_AtlasTransform</name>
 		</item>
@@ -78,8 +78,8 @@
 			<id>{8A1BF9A5-3687-4249-A919-7AE114442ECC}</id>
 			<comment/>
 			<position>
-				<first>246</first>
-				<second>378</second>
+				<first>142</first>
+				<second>213</second>
 			</position>
 			<name>L_ViewPosition</name>
 		</item>
@@ -87,8 +87,8 @@
 			<id>{5D4E0786-4C84-4FDB-933E-97694D21F888}</id>
 			<comment/>
 			<position>
-				<first>246</first>
-				<second>416</second>
+				<first>142</first>
+				<second>251</second>
 			</position>
 			<name>L_ViewToLight</name>
 		</item>
@@ -96,8 +96,8 @@
 			<id>{251C4B48-0F6B-4238-B36C-2C38CECD4D44}</id>
 			<comment/>
 			<position>
-				<first>446</first>
-				<second>306</second>
+				<first>342</first>
+				<second>141</second>
 			</position>
 			<fragmentGuid>{98E94923-B934-8E4E-ADDC-A5CF9CD1CB23}</fragmentGuid>
 			<inputPins>
@@ -475,8 +475,8 @@ else
 			<id>{02ACF511-E74F-471E-BF33-8155DB85D2C1}</id>
 			<comment/>
 			<position>
-				<first>256</first>
-				<second>306</second>
+				<first>152</first>
+				<second>141</second>
 			</position>
 			<value>0</value>
 		</item>
@@ -503,8 +503,8 @@ else
 			<id>{2E13AEF6-E63A-419E-BAFF-F8887B74EC43}</id>
 			<comment/>
 			<position>
-				<first>198</first>
-				<second>342</second>
+				<first>94</first>
+				<second>177</second>
 			</position>
 			<parameterDeclaration>{4FAD9362-0B48-CC41-A154-D6806896E9E6}</parameterDeclaration>
 		</item>
@@ -735,8 +735,8 @@ $Output = BlueNoise(seed);
 			<id>{292EBEE8-A214-4026-B046-5BBC3914CE55}</id>
 			<comment/>
 			<position>
-				<first>883</first>
-				<second>127</second>
+				<first>779</first>
+				<second>-38</second>
 			</position>
 			<parameterName>World_RayTracingEnable</parameterName>
 		</item>
@@ -744,8 +744,8 @@ $Output = BlueNoise(seed);
 			<id>{D480766B-C0BA-40F7-9CB4-FD1B3C8EC409}</id>
 			<comment/>
 			<position>
-				<first>247</first>
-				<second>0</second>
+				<first>143</first>
+				<second>-165</second>
 			</position>
 			<name>L_ViewPosition</name>
 		</item>
@@ -753,8 +753,8 @@ $Output = BlueNoise(seed);
 			<id>{9C851C29-E3EB-4871-96D0-6C7DAC74816A}</id>
 			<comment/>
 			<position>
-				<first>446</first>
-				<second>-19</second>
+				<first>342</first>
+				<second>-184</second>
 			</position>
 			<fragmentGuid>{BDB975E9-C995-3948-8615-2124A235B2C4}</fragmentGuid>
 			<inputPins>
@@ -795,8 +795,8 @@ $Output = BlueNoise(seed);
 			<id>{D459A77A-0E63-4B6A-916B-FEA3E0100303}</id>
 			<comment/>
 			<position>
-				<first>-12</first>
-				<second>67</second>
+				<first>-116</first>
+				<second>-98</second>
 			</position>
 			<parameterDeclaration>{46B1D101-2690-4E45-B38B-963CA9440B66}</parameterDeclaration>
 		</item>
@@ -804,8 +804,8 @@ $Output = BlueNoise(seed);
 			<id>{2C980FA3-17BB-4B1F-931B-4FA607C322D3}</id>
 			<comment/>
 			<position>
-				<first>237</first>
-				<second>51</second>
+				<first>133</first>
+				<second>-114</second>
 			</position>
 			<name>Random</name>
 			<technique/>
@@ -843,8 +843,8 @@ $Output = BlueNoise(seed);
 			<id>{DB20B6C0-DD51-4750-A13F-E27CBFE5596D}</id>
 			<comment/>
 			<position>
-				<first>231</first>
-				<second>-51</second>
+				<first>127</first>
+				<second>-216</second>
 			</position>
 			<name>L_LightDirection</name>
 		</item>
@@ -852,8 +852,8 @@ $Output = BlueNoise(seed);
 			<id>{C2D68E97-D7B2-4DB0-9E77-A0543D0C1AE7}</id>
 			<comment/>
 			<position>
-				<first>231</first>
-				<second>124</second>
+				<first>127</first>
+				<second>-41</second>
 			</position>
 			<name>L_SampleCount</name>
 		</item>
@@ -889,8 +889,8 @@ $Output = BlueNoise(seed);
 			<id>{9CD909C6-255B-4E55-88AE-3ACBEF158D2B}</id>
 			<comment/>
 			<position>
-				<first>1240</first>
-				<second>354</second>
+				<first>1434</first>
+				<second>215</second>
 			</position>
 			<name>L_Directional_Shadow</name>
 		</item>
@@ -1131,8 +1131,8 @@ if (lightType.x == 2.0f && lightType.y > 0.0f)
 			<id>{4F7A2C93-8B1E-4D65-A0C7-9E3B5F1D8A26}</id>
 			<comment/>
 			<position>
-				<first>964</first>
-				<second>362</second>
+				<first>860</first>
+				<second>197</second>
 			</position>
 			<name>OutsideCascades</name>
 			<technique/>
@@ -1174,8 +1174,8 @@ $Output = ($ViewPosition.z >= $SlicePositions.w) ? 1.0f : $Shadow;
 			<id>{C29B5039-071F-574F-9823-EA65B15C0EBB}</id>
 			<comment/>
 			<position>
-				<first>761</first>
-				<second>335</second>
+				<first>657</first>
+				<second>170</second>
 			</position>
 			<parameterDeclaration>{C07DE459-F7F5-E342-A08D-9713D548C99D}</parameterDeclaration>
 		</item>
@@ -1183,8 +1183,8 @@ $Output = ($ViewPosition.z >= $SlicePositions.w) ? 1.0f : $Shadow;
 			<id>{1392063B-798F-8341-8A60-F27764E56645}</id>
 			<comment/>
 			<position>
-				<first>791</first>
-				<second>300</second>
+				<first>687</first>
+				<second>135</second>
 			</position>
 			<name>L_ViewPosition</name>
 		</item>
@@ -1196,6 +1196,59 @@ $Output = ($ViewPosition.z >= $SlicePositions.w) ? 1.0f : $Shadow;
 				<second>727</second>
 			</position>
 			<parameterDeclaration>{4FAD9362-0B48-CC41-A154-D6806896E9E6}</parameterDeclaration>
+		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{43827C57-CD18-46F0-9E57-06FB3373E5D0}</id>
+			<comment/>
+			<position>
+				<first>715</first>
+				<second>366</second>
+			</position>
+			<name>L_ViewPosition</name>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{ED6BFCC8-EAB4-4CCD-85AE-2D69499B83B9}</id>
+			<comment/>
+			<position>
+				<first>922</first>
+				<second>316</second>
+			</position>
+			<fragmentGuid>{694AA174-C39D-46FC-BFA8-86DF60EE4666}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{E403B6AA-D7BC-4E5D-86E9-03AE8788367C}</id>
+					<name>LightPosition</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{BFFDC41A-7B81-4704-8289-FDF76402F2A3}</id>
+					<name>ViewPosition</name>
+					<optional>false</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{CC2D946A-1336-4B78-80F6-1F933E657F50}</id>
+					<name>Output</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.Mul" version="traktor.render.Node:1">
+			<id>{909E258E-9816-4904-8370-082AA4527E74}</id>
+			<comment/>
+			<position>
+				<first>1215</first>
+				<second>237</second>
+			</position>
+		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{06932C7C-719C-422A-8684-E3B8ADFA7090}</id>
+			<comment/>
+			<position>
+				<first>714</first>
+				<second>312</second>
+			</position>
+			<name>L_LightPosition</name>
 		</item>
 	</nodes>
 	<edges>
@@ -2091,16 +2144,6 @@ $Output = ($ViewPosition.z >= $SlicePositions.w) ? 1.0f : $Shadow;
 		</item>
 		<item type="traktor.render.Edge" version="1">
 			<source>
-				<node ref="/object/nodes/item[88]"/>
-				<id>{D6B2E837-1C4F-4A95-8E7B-0F3A9D6C2E18}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[72]"/>
-				<id>{11585EBC-914D-4E6D-A10D-D01694FF9840}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
 				<node ref="/object/nodes/item[90]"/>
 				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
 			</source>
@@ -2129,18 +2172,68 @@ $Output = ($ViewPosition.z >= $SlicePositions.w) ? 1.0f : $Shadow;
 				<id>{4020E901-E457-6D4A-9CB8-7A8881B4D794}</id>
 			</destination>
 		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[92]"/>
+				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[93]"/>
+				<id>{BFFDC41A-7B81-4704-8289-FDF76402F2A3}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[88]"/>
+				<id>{D6B2E837-1C4F-4A95-8E7B-0F3A9D6C2E18}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[94]"/>
+				<id>{69997292-C813-490C-910C-620B9AD3A2BB}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[93]"/>
+				<id>{CC2D946A-1336-4B78-80F6-1F933E657F50}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[94]"/>
+				<id>{D2D716D6-C4A1-471F-894A-D718515F6281}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[94]"/>
+				<id>{9E839249-E9B9-4736-8BDD-A95A1C892B42}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[72]"/>
+				<id>{11585EBC-914D-4E6D-A10D-D01694FF9840}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[95]"/>
+				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[93]"/>
+				<id>{E403B6AA-D7BC-4E5D-86E9-03AE8788367C}</id>
+			</destination>
+		</item>
 	</edges>
 	<groups>
 		<item type="traktor.render.Group">
 			<title>Directional</title>
 			<comment/>
 			<position>
-				<first>-81</first>
-				<second>-122</second>
+				<first>-185</first>
+				<second>-287</second>
 			</position>
 			<size>
-				<first>1575</first>
-				<second>659</second>
+				<first>1834</first>
+				<second>814</second>
 			</size>
 		</item>
 		<item type="traktor.render.Group">

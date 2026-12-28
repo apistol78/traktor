@@ -32,7 +32,6 @@ namespace traktor::hf
  * Footprint, shapes of kind "mountain" in SVG map design, limit coverage unless no footprint file.
  * In flow mode distance into footprint is a third dimension of ridges, which thus run along outline of footprint,
  * and mountains rise over falloff inside of footprint.
- * Mask is a data channel of layer in instance, and cover entire heightfield unless stored.
  */
 class T_DLLCLASS MountainLayer : public HeightfieldAssetLayer
 {

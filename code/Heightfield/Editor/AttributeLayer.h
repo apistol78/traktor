@@ -32,7 +32,6 @@ namespace traktor::hf
  * in document order; filled shapes as areas and stroked shapes as paths, fading out over falloff.
  * Shapes with "traktor:maskAttribute" limit where attribute is written, by rules and shapes, to inside of shapes; fading
  * out over "traktor:maskAttributeFalloff" metres, or falloff of layer.
- * Mask is a data channel of layer in instance, and cover entire heightfield unless stored.
  */
 class T_DLLCLASS AttributeLayer : public HeightfieldAssetLayer
 {

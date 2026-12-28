@@ -15,8 +15,8 @@
 			<id>{E21BA63E-1AD7-9F4D-8B48-CB1DDBE6ACEE}</id>
 			<comment/>
 			<position>
-				<first>-3050</first>
-				<second>280</second>
+				<first>-3499</first>
+				<second>233</second>
 			</position>
 			<name>Width</name>
 			<optional>true</optional>
@@ -25,8 +25,8 @@
 			<id>{C1C1DD7D-0311-F54E-A9B3-AA9F8E173261}</id>
 			<comment/>
 			<position>
-				<first>-3050</first>
-				<second>440</second>
+				<first>-3499</first>
+				<second>393</second>
 			</position>
 			<name>Height</name>
 			<optional>true</optional>
@@ -65,8 +65,8 @@
 			<id>{663DA2CC-6B7C-1E4E-973C-1107B86FA785}</id>
 			<comment/>
 			<position>
-				<first>-3050</first>
-				<second>350</second>
+				<first>-3499</first>
+				<second>303</second>
 			</position>
 			<value>0.03</value>
 		</item>
@@ -74,8 +74,8 @@
 			<id>{CD7F8E9D-B855-8746-929C-91FD47115191}</id>
 			<comment/>
 			<position>
-				<first>-3050</first>
-				<second>510</second>
+				<first>-3499</first>
+				<second>463</second>
 			</position>
 			<value>0.5</value>
 		</item>
@@ -110,16 +110,16 @@
 			<id>{210385FA-E3CD-9B45-8821-23446CDF007A}</id>
 			<comment/>
 			<position>
-				<first>-2800</first>
-				<second>280</second>
+				<first>-3249</first>
+				<second>233</second>
 			</position>
 		</item>
 		<item type="traktor.render.Connected" version="traktor.render.Node:1">
 			<id>{9F571078-BE1F-0148-8A11-B2023BD5541A}</id>
 			<comment/>
 			<position>
-				<first>-2800</first>
-				<second>440</second>
+				<first>-3249</first>
+				<second>393</second>
 			</position>
 		</item>
 		<item type="traktor.render.Connected" version="traktor.render.Node:1">
@@ -1437,6 +1437,78 @@
 				<second>2362</second>
 			</position>
 		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{7881A73E-6C44-4D81-AF5D-1ED18AF2566C}</id>
+			<comment/>
+			<position>
+				<first>-3577</first>
+				<second>17</second>
+			</position>
+			<name>L_GroundPosition</name>
+		</item>
+		<item type="traktor.render.Script" version="8,traktor.render.Node:1">
+			<id>{7C0ABFAE-AD97-45DA-AA65-E426125342E0}</id>
+			<comment/>
+			<position>
+				<first>-3292</first>
+				<second>50</second>
+			</position>
+			<name>World Random Scale</name>
+			<technique/>
+			<domain>Undefined</domain>
+			<localSize>
+				<X>1</X>
+				<Y>1</Y>
+				<Z>1</Z>
+			</localSize>
+			<useRayTracing>false</useRayTracing>
+			<include>
+				<item>{921BBC45-4C75-624A-AA78-9B5FEC80645B}</item>
+			</include>
+			<inputPins>
+				<item>
+					<id>{239F2855-CD91-4C27-994F-F838ED03F438}</id>
+					<name>Input</name>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{356476D3-AB51-4D82-AA3D-56722067A37A}</id>
+					<name>Output</name>
+					<type>Scalar</type>
+				</item>
+			</outputPins>
+			<script><![CDATA[const float W = 0.7f;
+const float s = Hash12(vec2($Input.xz));
+$Output = s * W + (1.0f - W);
+
+]]></script>
+		</item>
+		<item type="traktor.render.Mul" version="traktor.render.Node:1">
+			<id>{76C415EF-7809-493B-B40E-97B292B58787}</id>
+			<comment/>
+			<position>
+				<first>-2963</first>
+				<second>272</second>
+			</position>
+		</item>
+		<item type="traktor.render.Mul" version="traktor.render.Node:1">
+			<id>{D97783A4-16EC-48AD-9661-083AA7AD1EBF}</id>
+			<comment/>
+			<position>
+				<first>-2964</first>
+				<second>453</second>
+			</position>
+		</item>
+		<item type="traktor.render.Scalar" version="traktor.render.Node:1">
+			<id>{AB4B3E4C-1992-42A1-B62C-7AFADCCD9752}</id>
+			<comment/>
+			<position>
+				<first>-3010</first>
+				<second>167</second>
+			</position>
+			<value>1</value>
+		</item>
 	</nodes>
 	<edges>
 		<item type="traktor.render.Edge" version="1">
@@ -1931,16 +2003,6 @@
 		</item>
 		<item type="traktor.render.Edge" version="1">
 			<source>
-				<node ref="/object/nodes/item[11]"/>
-				<id>{DBDA59DC-83A0-4619-BB51-792A017346DF}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[52]"/>
-				<id>{D2D716D6-C4A1-471F-894A-D718515F6281}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
 				<node ref="/object/nodes/item[53]"/>
 				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
 			</source>
@@ -1967,16 +2029,6 @@
 			<destination>
 				<node ref="/object/nodes/item[55]"/>
 				<id>{69997292-C813-490C-910C-620B9AD3A2BB}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
-				<node ref="/object/nodes/item[12]"/>
-				<id>{DBDA59DC-83A0-4619-BB51-792A017346DF}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[55]"/>
-				<id>{D2D716D6-C4A1-471F-894A-D718515F6281}</id>
 			</destination>
 		</item>
 		<item type="traktor.render.Edge" version="1">
@@ -2907,6 +2959,76 @@
 			<destination>
 				<node ref="/object/nodes/item[118]"/>
 				<id>{5A25771B-894F-4D92-8D1E-FBF8449850E8}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[141]"/>
+				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[142]"/>
+				<id>{239F2855-CD91-4C27-994F-F838ED03F438}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[143]"/>
+				<id>{9E839249-E9B9-4736-8BDD-A95A1C892B42}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[52]"/>
+				<id>{D2D716D6-C4A1-471F-894A-D718515F6281}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[12]"/>
+				<id>{DBDA59DC-83A0-4619-BB51-792A017346DF}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[144]"/>
+				<id>{D2D716D6-C4A1-471F-894A-D718515F6281}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[11]"/>
+				<id>{DBDA59DC-83A0-4619-BB51-792A017346DF}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[143]"/>
+				<id>{D2D716D6-C4A1-471F-894A-D718515F6281}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[142]"/>
+				<id>{356476D3-AB51-4D82-AA3D-56722067A37A}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[144]"/>
+				<id>{69997292-C813-490C-910C-620B9AD3A2BB}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[144]"/>
+				<id>{9E839249-E9B9-4736-8BDD-A95A1C892B42}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[55]"/>
+				<id>{D2D716D6-C4A1-471F-894A-D718515F6281}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[145]"/>
+				<id>{D33F8931-C90C-4EBA-8A04-A31D3E08FAB7}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[143]"/>
+				<id>{69997292-C813-490C-910C-620B9AD3A2BB}</id>
 			</destination>
 		</item>
 	</edges>

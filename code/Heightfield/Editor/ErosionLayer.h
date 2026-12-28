@@ -27,7 +27,6 @@ namespace traktor::hf
  *
  * Region is eroded at once, with a margin around it, at resolution of layer; thus erosion of
  * a part of heightfield differ slightly from erosion of whole heightfield.
- * Mask is a data channel of layer in instance, and cover entire heightfield unless stored.
  */
 class T_DLLCLASS ErosionLayer : public HeightfieldAssetLayer
 {

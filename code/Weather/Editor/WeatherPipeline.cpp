@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022-2024 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -39,12 +39,14 @@ bool WeatherPipeline::buildDependencies(
 		const Guid c_shaderClouds2D(L"{9F52BE0A-0C1A-4928-91D9-9D32296CB8F3}");
 		const Guid c_shaderClouds3D(L"{EF88CE37-0917-4402-B2D1-6E3F2D3CCCCF}");
 		const Guid c_shaderCloudsDome(L"{151F822B-B85F-6349-B536-7663C95C43B8}");
+		const Guid c_shaderCloudsMask(L"{4B0D6A52-93E7-4C1F-A8B4-5D27C61E9F03}");
 
 		pipelineDepends->addDependency(skyComponentData->getShader(), editor::PdfBuild | editor::PdfResource);
 		pipelineDepends->addDependency(skyComponentData->getTexture(), editor::PdfBuild | editor::PdfResource);
 		pipelineDepends->addDependency(c_shaderClouds2D, editor::PdfBuild | editor::PdfResource);
 		pipelineDepends->addDependency(c_shaderClouds3D, editor::PdfBuild | editor::PdfResource);
 		pipelineDepends->addDependency(c_shaderCloudsDome, editor::PdfBuild | editor::PdfResource);
+		pipelineDepends->addDependency(c_shaderCloudsMask, editor::PdfBuild | editor::PdfResource);
 	}
 	return true;
 }

@@ -13,7 +13,6 @@
 #include "Core/Serialization/ISerializer.h"
 #include "Core/Serialization/Member.h"
 #include "Heightfield/Editor/Noise.h"
-#include "Heightfield/Editor/LayerMask.h"
 #include "Heightfield/Editor/VirtualHeightfield.h"
 #include "Heightfield/Heightfield.h"
 
@@ -27,21 +26,16 @@ void NoiseLayer::apply(VirtualHeightfield* inoutHeightfield) const
 	if (m_scale <= 0.0f)
 		return;
 
-	const LayerMask mask(inoutHeightfield, getId());
 	const VirtualHeightfield::Region& region = inoutHeightfield->getRegion();
 	for (int32_t z = region.z0; z < region.z1; ++z)
 	{
 		for (int32_t x = region.x0; x < region.x1; ++x)
 		{
-			const uint16_t m = mask.get(x, z);
-			if (m == 0)
-				continue;
-
 			float worldX, worldZ;
 			inoutHeightfield->gridToWorld(x, z, worldX, worldZ);
 			const float noise = m_offset + m_amplitude * fbmNoise(worldX / m_scale, worldZ / m_scale, m_octaves, (uint32_t)m_seed);
 			const float height = inoutHeightfield->unitToWorld(inoutHeightfield->getGridHeightNearest(x, z));
-			inoutHeightfield->setGridHeight(x, z, inoutHeightfield->worldToUnit(height + noise * m / 65535.0f));
+			inoutHeightfield->setGridHeight(x, z, inoutHeightfield->worldToUnit(height + noise));
 		}
 	}
 }

@@ -9,7 +9,9 @@
 #include "World/Entity/LightComponent.h"
 
 #include "Core/Math/Random.h"
+#include "Render/Context/ProgramParameters.h"
 #include "World/Entity.h"
+#include "World/WorldHandles.h"
 
 #include <algorithm>
 
@@ -49,6 +51,7 @@ LightComponent::LightComponent(
 
 void LightComponent::destroy()
 {
+	m_mask = nullptr;
 }
 
 void LightComponent::setOwner(Entity* owner)
@@ -75,6 +78,20 @@ Aabb3 LightComponent::getBoundingBox() const
 Transform LightComponent::getTransform() const
 {
 	return m_owner->getTransform();
+}
+
+void LightComponent::setupSharedParameters(const LightComponent* maskedLight, const Matrix44& view, render::ITexture* whiteTexture, render::ProgramParameters* parameters)
+{
+	if (maskedLight != nullptr && maskedLight->getMask() != nullptr)
+	{
+		parameters->setMatrixParameter(ShaderParameter::LightMaskTransform, maskedLight->getMaskTransform() * view.inverse());
+		parameters->setTextureParameter(ShaderParameter::LightMaskMap, maskedLight->getMask());
+	}
+	else
+	{
+		parameters->setMatrixParameter(ShaderParameter::LightMaskTransform, Matrix44::identity());
+		parameters->setTextureParameter(ShaderParameter::LightMaskMap, whiteTexture);
+	}
 }
 
 }

@@ -14,7 +14,6 @@
 #include "Core/Serialization/ISerializer.h"
 #include "Core/Serialization/Member.h"
 #include "Heightfield/Editor/ErosionFilter.h"
-#include "Heightfield/Editor/LayerMask.h"
 #include "Heightfield/Editor/VirtualHeightfield.h"
 #include "Heightfield/Heightfield.h"
 
@@ -96,20 +95,15 @@ void ErosionLayer::apply(VirtualHeightfield* inoutHeightfield) const
 	parameters.iterations = (int32_t)(m_parameters.iterations * 1000.0 * erodedSize * erodedSize / ((double)cells * cells));
 	ErosionFilter(parameters).apply(eroded);
 
-	// Change of heights by erosion is upsampled onto region where mask cover.
-	const LayerMask mask(inoutHeightfield, getId());
+	// Change of heights by erosion is upsampled onto region.
 	for (int32_t z = region.z0; z < region.z1; ++z)
 	{
 		for (int32_t x = region.x0; x < region.x1; ++x)
 		{
-			const uint16_t m = mask.get(x, z);
-			if (m == 0)
-				continue;
-
 			float worldX, worldZ, gridX, gridZ;
 			inoutHeightfield->gridToWorld(x, z, worldX, worldZ);
 			source->worldToGrid(worldX, worldZ, gridX, gridZ);
-			inoutHeightfield->setGridHeight(x, z, inoutHeightfield->getGridHeightNearest(x, z) + sampleCubicDifference(eroded, source, gridX, gridZ) * (m / 65535.0f));
+			inoutHeightfield->setGridHeight(x, z, inoutHeightfield->getGridHeightNearest(x, z) + sampleCubicDifference(eroded, source, gridX, gridZ));
 		}
 	}
 }

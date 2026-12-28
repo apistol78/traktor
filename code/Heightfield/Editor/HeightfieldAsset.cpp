@@ -18,23 +18,12 @@
 
 namespace traktor::hf
 {
-namespace
-{
-
-Ref< EditLayer > createBaseLayer()
-{
-	Ref< EditLayer > layer = new EditLayer();
-	layer->setName(L"Base");
-	return layer;
-}
-
-}
 
 T_IMPLEMENT_RTTI_EDIT_CLASS(L"traktor.hf.HeightfieldAsset", 13, HeightfieldAsset, ISerializable)
 
 HeightfieldAsset::HeightfieldAsset()
 {
-	m_layers.push_back(createBaseLayer());
+	m_layers.push_back(new EditLayer(L"Base"));
 }
 
 HeightfieldAsset::HeightfieldAsset(const Vector4& worldExtent)
@@ -52,7 +41,7 @@ void HeightfieldAsset::serialize(ISerializer& s)
 	s >> MemberRefArray< HeightfieldAssetLayer >(L"layers", m_layers, AttributePrivate());
 
 	if (m_layers.empty())
-		m_layers.push_back(createBaseLayer());
+		m_layers.push_back(new EditLayer(L"Base"));
 }
 
 void HeightfieldAsset::addLayer(HeightfieldAssetLayer* layer)

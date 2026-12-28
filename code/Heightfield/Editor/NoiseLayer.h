@@ -25,7 +25,6 @@ namespace traktor::hf
  * \ingroup Heightfield
  *
  * Added height is offset plus amplitude times noise, noise is in [-1, 1].
- * Mask is a data channel of layer in instance, and cover entire heightfield unless stored.
  */
 class T_DLLCLASS NoiseLayer : public HeightfieldAssetLayer
 {

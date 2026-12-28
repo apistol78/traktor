@@ -18,7 +18,6 @@
 #include "Core/Serialization/MemberAlignedVector.h"
 #include "Core/Serialization/MemberComposite.h"
 #include "Heightfield/Editor/Noise.h"
-#include "Heightfield/Editor/LayerMask.h"
 #include "Heightfield/Editor/VirtualHeightfield.h"
 #include "Heightfield/Heightfield.h"
 
@@ -47,7 +46,6 @@ void MountainLayer::apply(VirtualHeightfield* inoutHeightfield) const
 	AlignedVector< float > footprint;
 	AlignedVector< float > distances;
 
-	const LayerMask mask(inoutHeightfield, getId());
 	const VirtualHeightfield::Region& region = inoutHeightfield->getRegion();
 	for (int32_t bz = region.z0; bz < region.z1; bz += ShapeLayer::BlockSize)
 	{
@@ -63,14 +61,13 @@ void MountainLayer::apply(VirtualHeightfield* inoutHeightfield) const
 				for (int32_t x = bx; x < std::min(bx + ShapeLayer::BlockSize, region.x1); ++x)
 				{
 					const size_t i = (x - bx) + (size_t)(z - bz) * ShapeLayer::BlockSize;
-					const uint16_t m = mask.get(x, z);
 					float f = !footprint.empty() ? footprint[i] : 1.0f;
 					if (flow)
 					{
 						const float t = (m_footprintFalloff > 0.0f) ? clamp(distances[i] / m_footprintFalloff, 0.0f, 1.0f) : (distances[i] > 0.0f ? 1.0f : 0.0f);
 						f = t * t * (3.0f - 2.0f * t);
 					}
-					if (m == 0 || f <= 0.0f)
+					if (f <= 0.0f)
 						continue;
 
 					float worldX, worldZ;
@@ -83,7 +80,7 @@ void MountainLayer::apply(VirtualHeightfield* inoutHeightfield) const
 					if (height > m_capHeight)
 						height = (m_capSoftness > 0.0f) ? m_capHeight + m_capSoftness * std::tanh((height - m_capHeight) / m_capSoftness) : m_capHeight;
 
-					inoutHeightfield->setGridHeight(x, z, inoutHeightfield->worldToUnit(lerp(below, height, m / 65535.0f)));
+					inoutHeightfield->setGridHeight(x, z, inoutHeightfield->worldToUnit(height));
 				}
 			}
 		}

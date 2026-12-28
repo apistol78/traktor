@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022-2023 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -8,6 +8,8 @@
  */
 #pragma once
 
+#include "Core/Math/Matrix44.h"
+#include "Render/ITexture.h"
 #include "Resource/Proxy.h"
 #include "World/IEntityComponent.h"
 
@@ -18,6 +20,13 @@
 #else
 #	define T_DLLCLASS T_DLLIMPORT
 #endif
+
+namespace traktor::render
+{
+
+class ProgramParameters;
+
+}
 
 namespace traktor::world
 {
@@ -87,6 +96,16 @@ public:
 
 	Scalar getFlickerCoeff() const { return Scalar(m_flickerCoeff); }
 
+	void setMask(render::ITexture* mask) { m_mask = mask; }
+	
+	void setMaskTransform(const Matrix44& maskTransform) { m_maskTransform = maskTransform; }
+
+	render::ITexture* getMask() const { return m_mask; }
+
+	const Matrix44& getMaskTransform() const { return m_maskTransform; }
+
+	static void setupSharedParameters(const LightComponent* maskedLight, const Matrix44& view, render::ITexture* whiteTexture, render::ProgramParameters* parameters);
+
 private:
 	Entity* m_owner;
 	LightType m_lightType;
@@ -99,6 +118,8 @@ private:
 	float m_flickerFilter;
 	float m_flickerValue;
 	float m_flickerCoeff;
+	Ref< render::ITexture > m_mask;
+	Matrix44 m_maskTransform = Matrix44::identity();
 };
 
 }

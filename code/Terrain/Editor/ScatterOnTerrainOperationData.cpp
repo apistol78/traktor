@@ -21,13 +21,15 @@
 namespace traktor::terrain
 {
 
-T_IMPLEMENT_RTTI_EDIT_CLASS(L"traktor.terrain.ScatterOnTerrainOperationData", 1, ScatterOnTerrainOperationData, scene::ISceneOperationData)
+T_IMPLEMENT_RTTI_EDIT_CLASS(L"traktor.terrain.ScatterOnTerrainOperationData", 2, ScatterOnTerrainOperationData, scene::ISceneOperationData)
 
 void ScatterOnTerrainOperationData::serialize(ISerializer& s)
 {
 	if (s.getVersion< ScatterOnTerrainOperationData >() >= 1)
 	{
 		s >> MemberAlignedVector< Layer, MemberComposite< Layer > >(L"layers", m_layers);
+		if (s.getVersion< ScatterOnTerrainOperationData >() >= 2)
+			s >> MemberAlignedVector< std::wstring >(L"avoidLayers", m_avoidLayers);
 		return;
 	}
 

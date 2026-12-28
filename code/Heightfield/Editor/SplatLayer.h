@@ -30,7 +30,6 @@ namespace traktor::hf
  * all rules are normalized into splats, samples which no rule cover keep their splats.
  * Shapes of SVG file with "traktor:material", index of material, are painted last, in document order;
  * filled shapes as areas and stroked shapes as paths, fading out over falloff.
- * Mask is a data channel of layer in instance, and cover entire heightfield unless stored.
  */
 class T_DLLCLASS SplatLayer : public HeightfieldAssetLayer
 {

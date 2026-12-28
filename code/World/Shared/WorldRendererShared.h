@@ -78,7 +78,7 @@ protected:
 		float shadowDepthScale;	//!< Converts metric bias to shadow map depth, scaled by inverse squared depth.
 		float shadowTexelScale;	//!< World size of a shadow map texel per unit of depth.
 		float rangeRadius[4];
-		float position[4];
+		float position[4];	//!< W is 1 if light mask should be applied to a directional light, otherwise 0.
 		float direction[4];
 		float color[4];
 		float viewToLight0[4];

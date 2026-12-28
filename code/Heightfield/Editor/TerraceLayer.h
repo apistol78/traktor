@@ -27,7 +27,6 @@ namespace traktor::hf
  * Heights are shaped into steps, flat treads at each terrace level with risers between;
  * noise vary height of terrace levels across heightfield. Terraces are only within range
  * of heights, faded out over one step outside of range.
- * Mask is a data channel of layer in instance, and cover entire heightfield unless stored.
  */
 class T_DLLCLASS TerraceLayer : public HeightfieldAssetLayer
 {

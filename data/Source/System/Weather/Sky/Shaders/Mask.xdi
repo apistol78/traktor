@@ -1,0 +1,251 @@
+<?xml version="1.0" encoding="utf-8"?>
+<object type="traktor.render.ShaderGraph" version="traktor.render.Graph:1">
+	<nodes>
+		<item type="traktor.render.ComputeOutput" version="2,traktor.render.Node:1">
+			<id>{8C7DD1A2-7D62-48A5-AB16-93CF6018C8BA}</id>
+			<comment/>
+			<position>
+				<first>500</first>
+				<second>0</second>
+			</position>
+			<technique>Default</technique>
+			<localSize>
+				<X>64</X>
+				<Y>1</Y>
+				<Z>1</Z>
+			</localSize>
+		</item>
+		<item type="traktor.render.DispatchIndex" version="1,traktor.render.Node:1">
+			<id>{9D9C1073-9891-425D-937F-51FB93C9766D}</id>
+			<comment/>
+			<position>
+				<first>-284</first>
+				<second>10</second>
+			</position>
+			<scope>Global</scope>
+		</item>
+		<item type="traktor.render.Script" version="8,traktor.render.Node:1">
+			<id>{6AB79809-C73A-4213-AF31-004BFD39271C}</id>
+			<comment/>
+			<position>
+				<first>100</first>
+				<second>100</second>
+			</position>
+			<name>CloudMask</name>
+			<technique/>
+			<domain>Undefined</domain>
+			<localSize>
+				<X>1</X>
+				<Y>1</Y>
+				<Z>1</Z>
+			</localSize>
+			<useRayTracing>false</useRayTracing>
+			<include>
+				<item>{2103B1F3-97E1-4D94-A8C0-48E7D4C0C6A9}</item>
+			</include>
+			<inputPins>
+				<item>
+					<id>{60E74702-6FFE-4AD8-8B97-177A28093808}</id>
+					<name>Image</name>
+				</item>
+				<item>
+					<id>{D1D674A0-4AB8-48DF-A9B1-8A623D1E67B9}</id>
+					<name>Coord</name>
+				</item>
+				<item>
+					<id>{54986C8F-4E68-4EC7-B732-538DB6F12866}</id>
+					<name>Clouds2D</name>
+				</item>
+				<item>
+					<id>{ACC66FF1-E377-498C-9C6B-046062A57446}</id>
+					<name>Clouds3D</name>
+				</item>
+				<item>
+					<id>{59048333-BF24-4730-8903-D56E9CFBCF55}</id>
+					<name>Time</name>
+				</item>
+				<item>
+					<id>{F232CF6F-9C4F-4C47-805F-2E96D89066D0}</id>
+					<name>SunDirection</name>
+				</item>
+				<item>
+					<id>{33316B25-84AF-4A3B-94C4-21A48D36A334}</id>
+					<name>CloudCoverage</name>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{FB2308A3-19C1-485A-B876-3F1DB5E00D39}</id>
+					<name>Output</name>
+					<type>Vector</type>
+				</item>
+			</outputPins>
+			<script><![CDATA[
+			
+CloudConfig config = GetDefaultCloudConfig();
+config.coverage = $CloudCoverage;
+
+const vec2 uv = ($Coord.xy + vec2(0.5f)) / vec2(imageSize($Image));
+$Output = vec4(RenderCloudMask(config, uv, $Time.x, $SunDirection.xyz, $Clouds2D, $Clouds3D));
+			
+			]]></script>
+		</item>
+		<item type="traktor.render.Parameter" version="traktor.render.Node:1">
+			<id>{3CB79650-6F21-476A-9F8D-47688128198E}</id>
+			<comment/>
+			<position>
+				<first>-318</first>
+				<second>-60</second>
+			</position>
+			<parameterDeclaration>{DC7791F0-97E6-9A48-B152-D61AEC1494D4}</parameterDeclaration>
+		</item>
+		<item type="traktor.render.Parameter" version="traktor.render.Node:1">
+			<id>{2C539848-E787-46E9-BCB5-7CDA5775F961}</id>
+			<comment/>
+			<position>
+				<first>-302</first>
+				<second>80</second>
+			</position>
+			<parameterDeclaration>{2FE9C779-BCBD-7F45-8E6D-22CDDDBABFB7}</parameterDeclaration>
+		</item>
+		<item type="traktor.render.Parameter" version="traktor.render.Node:1">
+			<id>{536DD5FB-2B15-4DCB-B6DE-819F58803142}</id>
+			<comment/>
+			<position>
+				<first>-302</first>
+				<second>150</second>
+			</position>
+			<parameterDeclaration>{3BA38C4D-AFA6-E14D-BF1D-E7B22CEE64F6}</parameterDeclaration>
+		</item>
+		<item type="traktor.render.Parameter" version="traktor.render.Node:1">
+			<id>{6C716F54-E740-4FE1-8A61-DD78A700FBC6}</id>
+			<comment/>
+			<position>
+				<first>-270</first>
+				<second>220</second>
+			</position>
+			<parameterDeclaration>{C5FE5E84-7112-A047-8C1C-10A884ABCF5F}</parameterDeclaration>
+		</item>
+		<item type="traktor.render.Parameter" version="traktor.render.Node:1">
+			<id>{4A23941E-7AAC-4A7F-A6E1-83494E36F51C}</id>
+			<comment/>
+			<position>
+				<first>-334</first>
+				<second>290</second>
+			</position>
+			<parameterDeclaration>{A2DCDD5E-2C52-8B4F-90F0-030A8CDC639D}</parameterDeclaration>
+		</item>
+		<item type="traktor.render.Parameter" version="traktor.render.Node:1">
+			<id>{803F6BE3-FDCC-463A-B5B3-4F3A0079A42C}</id>
+			<comment/>
+			<position>
+				<first>-350</first>
+				<second>360</second>
+			</position>
+			<parameterDeclaration>{E5C93A9E-8DA2-FB42-B817-980B335EDBC9}</parameterDeclaration>
+		</item>
+	</nodes>
+	<edges>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[1]"/>
+				<id>{AAE82FD3-522F-43C6-A594-2E13D126E5DB}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item"/>
+				<id>{0907D535-A1B6-409A-A70A-C250D3CDCD58}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[1]"/>
+				<id>{AAE82FD3-522F-43C6-A594-2E13D126E5DB}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[2]"/>
+				<id>{D1D674A0-4AB8-48DF-A9B1-8A623D1E67B9}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[3]"/>
+				<id>{D101AE9F-E124-4371-8603-15D187427DDA}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item"/>
+				<id>{60D25829-A948-4883-B26F-F2BE12B49891}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[3]"/>
+				<id>{D101AE9F-E124-4371-8603-15D187427DDA}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[2]"/>
+				<id>{60E74702-6FFE-4AD8-8B97-177A28093808}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[2]"/>
+				<id>{FB2308A3-19C1-485A-B876-3F1DB5E00D39}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item"/>
+				<id>{4356E929-19D3-45DD-8143-0168015DB701}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[4]"/>
+				<id>{D101AE9F-E124-4371-8603-15D187427DDA}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[2]"/>
+				<id>{54986C8F-4E68-4EC7-B732-538DB6F12866}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[5]"/>
+				<id>{D101AE9F-E124-4371-8603-15D187427DDA}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[2]"/>
+				<id>{ACC66FF1-E377-498C-9C6B-046062A57446}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[6]"/>
+				<id>{D101AE9F-E124-4371-8603-15D187427DDA}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[2]"/>
+				<id>{59048333-BF24-4730-8903-D56E9CFBCF55}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[7]"/>
+				<id>{D101AE9F-E124-4371-8603-15D187427DDA}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[2]"/>
+				<id>{F232CF6F-9C4F-4C47-805F-2E96D89066D0}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[8]"/>
+				<id>{D101AE9F-E124-4371-8603-15D187427DDA}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[2]"/>
+				<id>{33316B25-84AF-4A3B-94C4-21A48D36A334}</id>
+			</destination>
+		</item>
+	</edges>
+	<groups/>
+</object>

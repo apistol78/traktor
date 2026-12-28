@@ -36,7 +36,6 @@
 #include "Heightfield/Editor/HeightfieldAsset.h"
 #include "Heightfield/Editor/HeightfieldAssetEditor.h"
 #include "Heightfield/Editor/HeightfieldAssetLayer.h"
-#include "Heightfield/Editor/LayerMask.h"
 #include "Heightfield/Editor/MountainLayer.h"
 #include "Heightfield/Editor/RearrangeHeightfield.h"
 #include "Heightfield/Editor/ShapeLayer.h"
@@ -314,17 +313,17 @@ bool HeightfieldAssetEditor::handleCommand(const ui::Command& command)
 
 	const int32_t count = m_asset->getTileCount();
 
-	// Edit layers can be painted, of other layers only their mask.
+	// Only edit layers can be modified, output of other layers are from their settings.
 	const HeightfieldAssetLayer* selectedLayer = (m_layer >= 0) ? m_asset->getLayers()[m_layer].c_ptr() : nullptr;
-	const bool modifyMask =
+	const bool modify =
 		command == L"HeightfieldAssetEditor.ImportRaw" ||
 		command == L"HeightfieldAssetEditor.ImportRawTile" ||
 		command == L"HeightfieldAssetEditor.Clear" ||
-		command == L"HeightfieldAssetEditor.ClearTile";
-	const bool modify = modifyMask || command == L"HeightfieldAssetEditor.RemapHeights";
-	if (modify && !(selectedLayer && (is_a< EditLayer >(selectedLayer) || (modifyMask && getChannel() == ChMask && !is_a< ShapeLayer >(selectedLayer)))))
+		command == L"HeightfieldAssetEditor.ClearTile" ||
+		command == L"HeightfieldAssetEditor.RemapHeights";
+	if (modify && !(selectedLayer && is_a< EditLayer >(selectedLayer)))
 	{
-		log::error << L"Unable to modify heightfield; select an edit layer, or mask of a layer with mask." << Endl;
+		log::error << L"Unable to modify heightfield; select an edit layer." << Endl;
 		return true;
 	}
 
@@ -548,8 +547,7 @@ bool HeightfieldAssetEditor::importRaw(int32_t tileX0, int32_t tileZ0, int32_t t
 		return false;
 
 	const int32_t layerId = m_asset->getLayers()[m_layer]->getId();
-	Ref< EditLayerData > data = is_a< EditLayer >(m_asset->getLayers()[m_layer]) ? new EditLayerData(m_heightfield, layerId) : nullptr;
-	Ref< LayerMask > layerMask = !data ? new LayerMask(m_heightfield, layerId) : nullptr;
+	Ref< EditLayerData > data = new EditLayerData(m_heightfield, layerId);
 
 	// Rows are kept in slots by parity since bilinear sampling reads two adjacent rows.
 	AlignedVector< uint8_t > bytes;
@@ -619,17 +617,11 @@ bool HeightfieldAssetEditor::importRaw(int32_t tileX0, int32_t tileZ0, int32_t t
 			else if (channel == ChColors)
 				data->paint(gridX, gridZ)->setGridColor(gridX, gridZ, Color4f(values[0], values[1], values[2], values[3]));
 			else
-			{
-				const uint16_t mask = (uint16_t)(clamp(values[0], 0.0f, 1.0f) * 65535.0f + 0.5f);
-				if (data)
-					data->setMask(gridX, gridZ, mask);
-				else
-					layerMask->set(gridX, gridZ, mask);
-			}
+				data->setMask(gridX, gridZ, (uint16_t)(clamp(values[0], 0.0f, 1.0f) * 65535.0f + 0.5f));
 		}
 	}
 
-	return (data ? data->save() : layerMask->save()) && evaluate();
+	return data->save() && evaluate();
 }
 
 bool HeightfieldAssetEditor::clear(int32_t tileX0, int32_t tileZ0, int32_t tileX1, int32_t tileZ1)
@@ -643,8 +635,7 @@ bool HeightfieldAssetEditor::clear(int32_t tileX0, int32_t tileZ0, int32_t tileX
 
 	// Only samples which differ are set, thus nothing is painted where nothing is to clear.
 	const int32_t layerId = m_asset->getLayers()[m_layer]->getId();
-	Ref< EditLayerData > data = is_a< EditLayer >(m_asset->getLayers()[m_layer]) ? new EditLayerData(m_heightfield, layerId) : nullptr;
-	Ref< LayerMask > layerMask = !data ? new LayerMask(m_heightfield, layerId) : nullptr;
+	Ref< EditLayerData > data = new EditLayerData(m_heightfield, layerId);
 	for (int32_t z = tileZ0 * m_tileSize; z < (tileZ1 + 1) * m_tileSize; ++z)
 	{
 		for (int32_t x = tileX0 * m_tileSize; x < (tileX1 + 1) * m_tileSize; ++x)
@@ -679,17 +670,12 @@ bool HeightfieldAssetEditor::clear(int32_t tileX0, int32_t tileZ0, int32_t tileX
 				if (data->getSamples()->getGridColor(x, z) != c_clearColor)
 					data->paint(x, z)->setGridColor(x, z, c_clearColor);
 			}
-			else if (data)
-			{
-				if (data->getMask(x, z) != 0)
-					data->setMask(x, z, 0);
-			}
-			else if (layerMask->get(x, z) != 65535)
-				layerMask->set(x, z, 65535);
+			else if (data->getMask(x, z) != 0)
+				data->setMask(x, z, 0);
 		}
 	}
 
-	return (data ? data->save() : layerMask->save()) && evaluate();
+	return data->save() && evaluate();
 }
 
 bool HeightfieldAssetEditor::remapHeights()
@@ -975,10 +961,9 @@ bool HeightfieldAssetEditor::readTilePreview()
 
 void HeightfieldAssetEditor::updatePreview(const VirtualHeightfield* heightfield, int32_t x, int32_t z, int32_t step, int32_t size, Ref< drawing::Image >* images, AlignedVector< float >& outHeights) const
 {
-	// Mask of selected layer; everything if no layer is selected.
+	// Mask of selected edit layer; everything if any other, or no, layer is selected.
 	const HeightfieldAssetLayer* layer = (m_layer >= 0) ? m_asset->getLayers()[m_layer].c_ptr() : nullptr;
 	Ref< const EditLayerData > data = (layer && is_a< EditLayer >(layer)) ? new EditLayerData(m_heightfield, layer->getId()) : nullptr;
-	Ref< const LayerMask > layerMask = (layer && !data) ? new LayerMask(m_heightfield, layer->getId()) : nullptr;
 	const int32_t scale = m_heightfield->getSize() / heightfield->getSize();
 
 	// Previews are seen from above, top row is +Z.
@@ -1005,7 +990,7 @@ void HeightfieldAssetEditor::updatePreview(const VirtualHeightfield* heightfield
 
 			images[ChColors]->setPixel(ix, row, heightfield->getGridColor(gridX, gridZ).rgb1());
 
-			const float mask = (data ? data->getMask(gridX * scale, gridZ * scale) : (layerMask ? layerMask->get(gridX * scale, gridZ * scale) : 65535)) / 65535.0f;
+			const float mask = (data ? data->getMask(gridX * scale, gridZ * scale) : 65535) / 65535.0f;
 			images[ChMask]->setPixel(ix, row, Color4f(mask, mask, mask, 1.0f));
 		}
 	}

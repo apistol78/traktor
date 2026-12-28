@@ -9,6 +9,10 @@
 #pragma once
 
 #include "Core/Containers/AlignedVector.h"
+#include "Core/Containers/SmallMap.h"
+#include "Core/Guid.h"
+#include "Core/Math/Aabb3.h"
+#include "Core/Math/Quaternion.h"
 #include "Core/Math/Transform.h"
 #include "Core/Math/Vector4.h"
 #include "Scene/Editor/ISceneOperator.h"
@@ -23,10 +27,25 @@
 #	define T_DLLCLASS T_DLLIMPORT
 #endif
 
+namespace traktor::editor
+{
+
+class IPipelineCommon;
+
+}
+
 namespace traktor::hf
 {
 
 class VirtualHeightfield;
+
+}
+
+namespace traktor::world
+{
+
+class EntityData;
+class EntityReplicatorCache;
 
 }
 
@@ -43,6 +62,7 @@ class ScatterOnTerrainOperationData;
  * Picked candidates scatter an entity by probability of density, until requested number of entities are scattered,
  * thus density of one scatter entities as dense as spacing allow and lower density proportionally fewer.
  * Layers of same target layer are picked together, in one random order, so their entities mix.
+ * Nothing is scattered within half spacing of bounding boxes of entities in avoid layers.
  */
 class T_DLLCLASS ScatterOnTerrainOperator : public scene::ISceneOperator
 {
@@ -95,6 +115,35 @@ private:
 		int32_t cellX;
 		int32_t cellZ;
 	};
+
+	//! Area on ground covered by bounding box of entity in avoid layer.
+	struct AvoidArea
+	{
+		Vector4 position;
+		Quaternion heading;
+		Aabb3 footprint; //!< Bounding box relative to position and heading.
+	};
+
+	//! Bounding boxes of external entities, keyed by their instance id.
+	typedef SmallMap< Guid, Aabb3 > boundingBoxCache_t;
+
+	Ref< world::EntityReplicatorCache > m_entityReplicatorCache;
+
+	//! Areas of every entity in avoid layers.
+	void getAvoidAreas(
+		const scene::ISceneOperator::TransformContext& context,
+		const ScatterOnTerrainOperationData* data,
+		const scene::SceneAsset* sceneAsset,
+		AlignedVector< AvoidArea >& outAvoidAreas
+	) const;
+
+	//! Bounding box of entity, including its children, in its own local space; empty if entity has no geometry.
+	Aabb3 calculateBoundingBox(
+		editor::IPipelineCommon* pipelineCommon,
+		const world::EntityData* entityData,
+		boundingBoxCache_t& inoutCache,
+		int32_t depth
+	) const;
 
 	//! Every candidate of each layer, in order they are picked.
 	void getCandidates(

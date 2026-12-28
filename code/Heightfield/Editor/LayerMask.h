@@ -34,7 +34,7 @@ namespace traktor::hf
 
 class VirtualHeightfield;
 
-/*! Mask of a layer, a data channel of its own in instance of heightfield.
+/*! Mask of an edit layer, a data channel of its own in instance of heightfield.
  * \ingroup Heightfield
  */
 class T_DLLCLASS LayerMask : public Object
@@ -47,9 +47,6 @@ public:
 	 * \param empty Start without mask, thus nothing is read until saved.
 	 */
 	explicit LayerMask(const VirtualHeightfield* heightfield, int32_t layerId, bool empty = false);
-
-	//! True if mask is stored for sample.
-	bool haveMask(int32_t gridX, int32_t gridZ) const;
 
 	//! Coverage of sample, 0 to 65535; everything is covered where mask isn't stored.
 	uint16_t get(int32_t gridX, int32_t gridZ) const;

@@ -18,6 +18,11 @@ namespace traktor::hf
 
 T_IMPLEMENT_RTTI_CLASS(L"traktor.hf.HeightfieldAssetLayer", HeightfieldAssetLayer, ISerializable)
 
+HeightfieldAssetLayer::HeightfieldAssetLayer(const std::wstring& name)
+:	m_name(name)
+{
+}
+
 void HeightfieldAssetLayer::serialize(ISerializer& s)
 {
 	s >> Member< int32_t >(L"id", m_id, AttributePrivate());

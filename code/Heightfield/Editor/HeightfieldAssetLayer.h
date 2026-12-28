@@ -41,6 +41,10 @@ class T_DLLCLASS HeightfieldAssetLayer : public ISerializable
 	T_RTTI_CLASS;
 
 public:
+	HeightfieldAssetLayer() = default;
+
+	explicit HeightfieldAssetLayer(const std::wstring& name);
+
 	/*! Apply layer.
 	 *
 	 * \param inoutHeightfield Output of layers below this layer; replaced, in its region, by output of this layer.

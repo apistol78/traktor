@@ -35,6 +35,10 @@ class T_DLLCLASS EditLayer : public HeightfieldAssetLayer
 	T_RTTI_CLASS;
 
 public:
+	EditLayer() = default;
+
+	explicit EditLayer(const std::wstring& name);
+
 	//! Stored height, in units, of zero delta; world zero, as on empty tiles.
 	static constexpr uint16_t ZeroDelta = 32768;
 

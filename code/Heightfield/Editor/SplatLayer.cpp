@@ -19,7 +19,6 @@
 #include "Core/Serialization/MemberAlignedVector.h"
 #include "Core/Serialization/MemberComposite.h"
 #include "Heightfield/Editor/LayerRules.h"
-#include "Heightfield/Editor/LayerMask.h"
 #include "Heightfield/Editor/VirtualHeightfield.h"
 #include "Heightfield/Heightfield.h"
 #include "Svg/Shape.h"
@@ -70,7 +69,6 @@ void SplatLayer::apply(VirtualHeightfield* inoutHeightfield) const
 
 	const float spacingX = inoutHeightfield->getWorldExtent().x() / inoutHeightfield->getSize();
 	const float spacingZ = inoutHeightfield->getWorldExtent().z() / inoutHeightfield->getSize();
-	const LayerMask mask(inoutHeightfield, getId());
 	const VirtualHeightfield::Region& region = inoutHeightfield->getRegion();
 	for (int32_t bz = region.z0; bz < region.z1; bz += ShapeLayer::BlockSize)
 	{
@@ -91,16 +89,15 @@ void SplatLayer::apply(VirtualHeightfield* inoutHeightfield) const
 				for (int32_t x = bx; x < std::min(bx + ShapeLayer::BlockSize, region.x1); ++x)
 				{
 					const size_t i = (x - bx) + (size_t)(z - bz) * ShapeLayer::BlockSize;
-					const uint16_t m = mask.get(x, z);
 					const float coverage = !shapeCoverage.empty() ? shapeCoverage[i] : 0.0f;
-					if ((m == 0 || m_rules.empty()) && coverage <= 0.0f)
+					if (m_rules.empty() && coverage <= 0.0f)
 						continue;
 
 					bool modified = false;
 					float weights[Heightfield::MaxMaterials];
 					inoutHeightfield->getGridMaterials(x, z, weights);
 
-					if (m != 0 && !m_rules.empty())
+					if (!m_rules.empty())
 					{
 						const float slope = gridSlope(inoutHeightfield, x, z, spacingX, spacingZ);
 						const float height = gridWorldHeight(inoutHeightfield, x, z);
@@ -114,17 +111,17 @@ void SplatLayer::apply(VirtualHeightfield* inoutHeightfield) const
 							total += w;
 						}
 
-						// Partly covered samples are blended with their splat, as are partly masked.
+						// Partly covered samples are blended with their splat.
 						if (total > 0.0f)
 						{
-							const float blend = std::min(total, 1.0f) * m / 65535.0f;
+							const float blend = std::min(total, 1.0f);
 							for (int32_t j = 0; j < Heightfield::MaxMaterials; ++j)
 								weights[j] = lerp(weights[j], ruleWeights[j] / total, blend);
 							modified = true;
 						}
 					}
 
-					// Shapes are painted last, over rules and regardless of mask.
+					// Shapes are painted last, over rules.
 					if (coverage > 0.0f)
 					{
 						for (int32_t j = 0; j < Heightfield::MaxMaterials; ++j)

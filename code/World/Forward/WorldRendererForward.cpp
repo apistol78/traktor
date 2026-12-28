@@ -320,6 +320,7 @@ void WorldRendererForward::setupVisualPass(
 		sharedParams->setBufferViewParameter(ShaderParameter::LightSBuffer, lightSBuffer->getBufferView());
 		sharedParams->setFloatParameter(ShaderParameter::LightCount, (float)m_gatheredView.lights.size());
 
+		LightComponent::setupSharedParameters(m_gatheredView.maskedDirectionalLight, view, m_whiteTexture, sharedParams);
 		ProbeComponent::setupSharedParameters(probe, m_blackCubeTexture, sharedParams);
 		VolumetricFogPass::setupSharedParameters(m_gatheredView, viewNearZ, viewFarZ, sharedParams);
 

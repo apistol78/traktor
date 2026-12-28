@@ -24,10 +24,13 @@
 #include "Heightfield/Editor/HeightfieldAsset.h"
 #include "Heightfield/Editor/VirtualHeightfield.h"
 #include "Heightfield/Heightfield.h"
+#include "Model/Model.h"
 #include "Scene/Editor/SceneAsset.h"
 #include "Terrain/Editor/ScatterOnTerrainOperationData.h"
 #include "Terrain/Editor/TerrainAsset.h"
+#include "Terrain/Editor/TransformContextPipelineCommon.h"
 #include "Terrain/TerrainComponentData.h"
+#include "World/Editor/EntityReplicatorCache.h"
 #include "World/Editor/Traverser.h"
 #include "World/Entity/ExternalEntityData.h"
 #include "World/Entity/GroupComponentData.h"
@@ -43,6 +46,9 @@ namespace
 
 const Guid c_layerIdSeed(L"{4F2B8C61-7D3E-4A95-B1C8-2E6F9A0D5B37}");
 const Guid c_entityIdSeed(L"{A93D5E07-1C64-4B8F-9E2A-7F0B3C8D6E14}");
+
+//! Maximum entity nesting depth traversed when measuring bounding boxes.
+constexpr int32_t c_maxEntityDepth = 8;
 
 //! Position of entity which scattered entities keep their space from, keyed by its cell.
 struct Occupant
@@ -129,7 +135,9 @@ T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.terrain.ScatterOnTerrainOperator", 0, S
 
 bool ScatterOnTerrainOperator::create(const editor::IPipelineSettings* settings)
 {
-	return true;
+	// Create entity replicators; used to measure entities in avoid layers.
+	m_entityReplicatorCache = new world::EntityReplicatorCache();
+	return m_entityReplicatorCache->create(settings);
 }
 
 void ScatterOnTerrainOperator::destroy()
@@ -200,6 +208,9 @@ bool ScatterOnTerrainOperator::transform(
 	AlignedVector< AlignedVector< Candidate > > candidates;
 	getCandidates(virtualHeightfield, data, candidates);
 
+	AlignedVector< AvoidArea > avoidAreas;
+	getAvoidAreas(context, data, inoutSceneAsset, avoidAreas);
+
 	AlignedVector< Placement > placements;
 
 	//! Layer scattered together with other layers of same target layer.
@@ -218,6 +229,7 @@ bool ScatterOnTerrainOperator::transform(
 		AlignedVector< Occupant > occupants;		//!< Entities of earlier target layers and entities already in target layer, keyed by cell.
 		int32_t reach = 0;							//!< Cells which occupants can be within spacing from.
 		AlignedVector< uint32_t > picked;			//!< Cells of picked candidates, one bit each.
+		AlignedVector< uint32_t > avoided;			//!< Cells of candidates within avoid areas, one bit each.
 	};
 
 	// Entities scattered into earlier target layers.
@@ -331,6 +343,34 @@ bool ScatterOnTerrainOperator::transform(
 			// Occupants with larger spacing than layer can be further away than neighbouring cells.
 			scattering.reach = (int32_t)std::ceil((scattering.spacing + maxSpacing) * 0.5f / scattering.spacing);
 			scattering.picked.resize(((size_t)scattering.cellsX * scattering.cellsZ + 31) / 32, 0);
+			scattering.avoided.resize(scattering.picked.size(), 0);
+
+			// Mark candidates within avoid areas, extended by half spacing so entities don't reach into them.
+			for (const auto& area : avoidAreas)
+			{
+				const Aabb3 footprint = area.footprint.expand(Scalar(scattering.spacing * 0.5f));
+				const Aabb3 bounds = footprint.transform(Transform(area.position, area.heading));
+				const Quaternion inverseHeading = area.heading.inverse();
+				const int32_t x0 = std::max((int32_t)std::floor((bounds.mn.x() - originX) / scattering.spacing), 0);
+				const int32_t x1 = std::min((int32_t)std::floor((bounds.mx.x() - originX) / scattering.spacing), scattering.cellsX - 1);
+				const int32_t z0 = std::max((int32_t)std::floor((bounds.mn.z() - originZ) / scattering.spacing), 0);
+				const int32_t z1 = std::min((int32_t)std::floor((bounds.mx.z() - originZ) / scattering.spacing), scattering.cellsZ - 1);
+				for (int32_t cz = z0; cz <= z1; ++cz)
+				{
+					for (int32_t cx = x0; cx <= x1; ++cx)
+					{
+						float x, z;
+						cellPosition(scattering.seed, cx, cz, originX, originZ, scattering.spacing, x, z);
+
+						const Vector4 p = inverseHeading * Vector4(x - area.position.x(), 0.0f, z - area.position.z(), 0.0f);
+						if (p.x() < footprint.mn.x() || p.x() > footprint.mx.x() || p.z() < footprint.mn.z() || p.z() > footprint.mx.z())
+							continue;
+
+						const int64_t cell = cx + (int64_t)cz * scattering.cellsX;
+						scattering.avoided[cell >> 5] |= 1u << (cell & 31);
+					}
+				}
+			}
 		}
 
 		for (;;)
@@ -354,6 +394,10 @@ bool ScatterOnTerrainOperator::transform(
 
 			const Candidate& candidate = picking->candidates[picking->next++];
 			const float spacing = picking->spacing;
+
+			const int64_t cell = candidate.cellX + (int64_t)candidate.cellZ * picking->cellsX;
+			if ((picking->avoided[cell >> 5] & (1u << (cell & 31))) != 0)
+				continue;
 
 			float x, z;
 			cellPosition(picking->seed, candidate.cellX, candidate.cellZ, originX, originZ, spacing, x, z);
@@ -406,7 +450,6 @@ bool ScatterOnTerrainOperator::transform(
 			if (!free)
 				continue;
 
-			const int64_t cell = candidate.cellX + (int64_t)candidate.cellZ * picking->cellsX;
 			picking->picked[cell >> 5] |= 1u << (cell & 31);
 
 			// Candidates thinned by density still keep their space, so scattered entities are proportional to density.
@@ -457,6 +500,96 @@ bool ScatterOnTerrainOperator::build(
 	bool rebuild) const
 {
 	return true;
+}
+
+void ScatterOnTerrainOperator::getAvoidAreas(
+	const scene::ISceneOperator::TransformContext& context,
+	const ScatterOnTerrainOperationData* data,
+	const scene::SceneAsset* sceneAsset,
+	AlignedVector< AvoidArea >& outAvoidAreas) const
+{
+	const AlignedVector< std::wstring >& avoidLayers = data->getAvoidLayers();
+	TransformContextPipelineCommon pipelineCommon(context);
+	boundingBoxCache_t boundingBoxCache;
+
+	for (auto layer : sceneAsset->getLayers())
+	{
+		if (!layer || std::find(avoidLayers.begin(), avoidLayers.end(), layer->getName()) == avoidLayers.end())
+			continue;
+
+		auto group = layer->getComponent< world::GroupComponentData >();
+		if (!group)
+			continue;
+
+		for (auto entityData : group->getEntityData())
+		{
+			const Aabb3 boundingBox = calculateBoundingBox(&pipelineCommon, entityData, boundingBoxCache, 0);
+			if (boundingBox.empty())
+				continue;
+
+			// Keep heading of entity so footprint is tight also when entity is rotated.
+			const Transform& transform = entityData->getTransform();
+			const Quaternion heading = Quaternion::fromEulerAngles(transform.rotation().toEulerAngles().x(), 0.0f, 0.0f);
+			outAvoidAreas.push_back({ transform.translation(), heading, boundingBox.transform(Transform(heading.inverse() * transform.rotation())) });
+		}
+	}
+}
+
+Aabb3 ScatterOnTerrainOperator::calculateBoundingBox(
+	editor::IPipelineCommon* pipelineCommon,
+	const world::EntityData* entityData,
+	boundingBoxCache_t& inoutCache,
+	int32_t depth) const
+{
+	Aabb3 boundingBox;
+	if (!entityData || depth >= c_maxEntityDepth)
+		return boundingBox;
+
+	// External entities are measured once and reused for every placement.
+	if (auto externalEntityData = dynamic_type_cast< const world::ExternalEntityData* >(entityData))
+	{
+		const Guid& externalId = externalEntityData->getEntityData();
+		const auto it = inoutCache.find(externalId);
+		if (it != inoutCache.end())
+			boundingBox = it->second;
+		else
+		{
+			const Ref< const world::EntityData > referencedEntityData = pipelineCommon->getObjectReadOnly< world::EntityData >(externalId);
+			boundingBox = calculateBoundingBox(pipelineCommon, referencedEntityData, inoutCache, depth + 1);
+			inoutCache[externalId] = boundingBox;
+		}
+	}
+
+	for (auto componentData : entityData->getComponents())
+	{
+		if (!componentData || is_a< TerrainComponentData >(componentData))
+			continue;
+
+		const Ref< const model::Model > model = m_entityReplicatorCache->createModel(
+			pipelineCommon,
+			entityData,
+			componentData,
+			world::IEntityReplicator::Usage::Visual,
+			world::IEntityReplicator::Flags::SkipMaterials);
+		if (!model)
+			continue;
+
+		const Aabb3 modelBoundingBox = model->getBoundingBox();
+		if (!modelBoundingBox.empty())
+			boundingBox.contain(modelBoundingBox);
+	}
+
+	if (auto group = entityData->getComponent< world::GroupComponentData >())
+	{
+		for (auto childEntityData : group->getEntityData())
+		{
+			const Aabb3 childBoundingBox = calculateBoundingBox(pipelineCommon, childEntityData, inoutCache, depth + 1);
+			if (!childBoundingBox.empty())
+				boundingBox.contain(childBoundingBox.transform(childEntityData->getTransform()));
+		}
+	}
+
+	return boundingBox;
 }
 
 void ScatterOnTerrainOperator::getCandidates(

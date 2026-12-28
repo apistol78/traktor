@@ -20,7 +20,6 @@
 #include "Core/Serialization/MemberAlignedVector.h"
 #include "Core/Serialization/MemberComposite.h"
 #include "Heightfield/Editor/LayerRules.h"
-#include "Heightfield/Editor/LayerMask.h"
 #include "Heightfield/Editor/VirtualHeightfield.h"
 #include "Heightfield/Heightfield.h"
 #include "Svg/Shape.h"
@@ -72,7 +71,6 @@ void AttributeLayer::apply(VirtualHeightfield* inoutHeightfield) const
 
 	const float spacingX = inoutHeightfield->getWorldExtent().x() / inoutHeightfield->getSize();
 	const float spacingZ = inoutHeightfield->getWorldExtent().z() / inoutHeightfield->getSize();
-	const LayerMask mask(inoutHeightfield, getId());
 	const VirtualHeightfield::Region& region = inoutHeightfield->getRegion();
 	for (int32_t bz = region.z0; bz < region.z1; bz += ShapeLayer::BlockSize)
 	{
@@ -110,10 +108,9 @@ void AttributeLayer::apply(VirtualHeightfield* inoutHeightfield) const
 				for (int32_t x = bx; x < std::min(bx + ShapeLayer::BlockSize, region.x1); ++x)
 				{
 					const size_t i = (x - bx) + (size_t)(z - bz) * ShapeLayer::BlockSize;
-					// Rules set density of their attributes, partly masked samples are blended with their density.
-					const uint16_t m = mask.get(x, z);
+					// Rules set density of their attributes.
 					float ruleDensities[Heightfield::MaxAttributes] = { 0.0f };
-					if (m != 0 && !m_rules.empty())
+					if (!m_rules.empty())
 					{
 						const float slope = gridSlope(inoutHeightfield, x, z, spacingX, spacingZ);
 						const float height = gridWorldHeight(inoutHeightfield, x, z);
@@ -133,10 +130,10 @@ void AttributeLayer::apply(VirtualHeightfield* inoutHeightfield) const
 						const uint8_t below = inoutHeightfield->getGridAttributeDensity(x, z, (uint8_t)a);
 						uint8_t density = below;
 
-						if (ruled[a] && m != 0)
-							density = (uint8_t)(lerp(density / 255.0f, ruleDensities[a], m / 65535.0f) * 255.0f + 0.5f);
+						if (ruled[a])
+							density = (uint8_t)(ruleDensities[a] * 255.0f + 0.5f);
 
-						// Shapes are drawn last, over rules and regardless of mask.
+						// Shapes are drawn last, over rules.
 						if (!shapeCoverage[a].empty() && shapeCoverage[a][i] > 0.0f)
 							density = (uint8_t)((density / 255.0f * (1.0f - shapeCoverage[a][i]) + shapeDensities[a][i]) * 255.0f + 0.5f);
 

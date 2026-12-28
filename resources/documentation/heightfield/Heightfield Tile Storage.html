@@ -309,7 +309,7 @@ footer .wrap { padding-block: 20px 36px; }
 	<tbody>
 		<tr><td><code>VirtualHeightfield</code></td><td>Tiles and streams, not layers</td><td>A heightfield stored in an instance, accessed a sample at a time.</td></tr>
 		<tr><td><code>HeightfieldAssetLayer</code></td><td><code>VirtualHeightfield</code></td><td>Settings, and <code>apply(VirtualHeightfield* inoutHeightfield)</code>.</td></tr>
-		<tr><td><code>LayerMask</code></td><td>Its own streams</td><td>Mask of a layer.</td></tr>
+		<tr><td><code>LayerMask</code></td><td>Its own streams</td><td>Mask of an edit layer.</td></tr>
 		<tr><td><code>EditLayerData</code></td><td><code>VirtualHeightfield</code>, <code>LayerMask</code></td><td>Samples painted into an edit layer, and their mask.</td></tr>
 		<tr><td><code>HeightfieldAsset</code></td><td>Layers</td><td><code>evaluate</code> applies the layers, bottom first, onto a heightfield.</td></tr>
 		<tr><td><code>TileStorage</code>, <code>MappedTile</code>, <code>HeightfieldOverview</code></td><td>Streams; mapped streams; box filter</td><td>Internal to <code>VirtualHeightfield</code>, not exported.</td></tr>
@@ -345,9 +345,9 @@ footer .wrap { padding-block: 20px 36px; }
 	<thead><tr><th>Layer</th><th>Output</th><th>Own data</th></tr></thead>
 	<tbody>
 		<tr><td><code>EditLayer</code></td><td>Painted samples blended over the layers below by mask; a delta layer adds painted heights.</td><td><code>EditLayerData</code></td></tr>
-		<tr><td><code>NoiseLayer</code>, <code>MountainLayer</code>, <code>TerraceLayer</code></td><td>Heights from settings and world position.</td><td>Mask</td></tr>
-		<tr><td><code>SplatLayer</code>, <code>AttributeLayer</code></td><td>Materials and attributes from rules on height and slope, and from shapes.</td><td>Mask</td></tr>
-		<tr><td><code>ErosionLayer</code></td><td>Heights of the region eroded at once at the resolution of the layer.</td><td>Mask</td></tr>
+		<tr><td><code>NoiseLayer</code>, <code>MountainLayer</code>, <code>TerraceLayer</code></td><td>Heights from settings and world position.</td><td>None</td></tr>
+		<tr><td><code>SplatLayer</code>, <code>AttributeLayer</code></td><td>Materials and attributes from rules on height and slope, and from shapes.</td><td>None</td></tr>
+		<tr><td><code>ErosionLayer</code></td><td>Heights of the region eroded at once at the resolution of the layer.</td><td>None</td></tr>
 		<tr><td><code>ShapeLayer</code></td><td>Heights of shapes; relative paths follow smoothed heights along the whole path.</td><td>None</td></tr>
 	</tbody>
 </table>
@@ -356,7 +356,7 @@ footer .wrap { padding-block: 20px 36px; }
 
 <section id="data">
 <h2><span class="n">4</span>Data of layers</h2>
-<p><code>LayerMask</code> reads and writes the mask of a layer as streams <code>L&lt;id&gt;_Mask_&lt;x&gt;_&lt;z&gt;</code>, itself. Where no mask is stored everything is covered. A layer opens it inside <code>apply</code>; nothing is kept in the layer.</p>
+<p><code>LayerMask</code> reads and writes the mask of an edit layer as streams <code>L&lt;id&gt;_Mask_&lt;x&gt;_&lt;z&gt;</code>, itself. Where no mask is stored everything is covered. Only edit layers have a mask.</p>
 <p><code>EditLayerData</code> pairs a mask with a heightfield named <code>L&lt;id&gt;_</code> of painted samples. Where nothing is painted nothing is covered, and samples stored without a mask, as in a base layer, are covered entirely. <code>paint</code> gives the heightfield to set a sample in and leaves its coverage alone; <code>setMask</code> sets coverage.</p>
 <p>A channel a tile of painted samples doesn't have, such as its colors, leaves the channel of the layers below as it is.</p>
 </section>
@@ -427,7 +427,7 @@ footer .wrap { padding-block: 20px 36px; }
 	<thead><tr><th>Code</th><th>Use</th></tr></thead>
 	<tbody>
 		<tr><td><code>TerrainEditData</code></td><td>Paints into an edit layer; reads output, or output up to the edited layer.</td></tr>
-		<tr><td><code>HeightfieldAssetEditor</code></td><td>Paints edit layers and masks, evaluates, previews the output and the mask of the selected layer.</td></tr>
+		<tr><td><code>HeightfieldAssetEditor</code></td><td>Paints edit layers and their masks, evaluates, previews the output and the mask of the selected edit layer.</td></tr>
 		<tr><td><code>HeightfieldPipeline</code>, <code>HeightfieldTexturePipeline</code>, <code>OcclusionTexturePipeline</code>, <code>TerrainPipeline</code></td><td>Read output, or its overview, into products.</td></tr>
 		<tr><td><code>ConvertHeightfield</code></td><td>Model of a square of output, for navmesh and entity replicators.</td></tr>
 		<tr><td><code>AlignToTerrainOperator</code>, <code>ScatterOnTerrainOperator</code>, <code>HeightfieldQueryTool</code></td><td>Sample output at world positions.</td></tr>

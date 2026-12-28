@@ -20,6 +20,11 @@ namespace traktor::hf
 
 T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.hf.EditLayer", 1, EditLayer, HeightfieldAssetLayer)
 
+EditLayer::EditLayer(const std::wstring& name)
+:	HeightfieldAssetLayer(name)
+{
+}
+
 void EditLayer::apply(VirtualHeightfield* inoutHeightfield) const
 {
 	const EditLayerData data(inoutHeightfield, getId());

@@ -20,7 +20,6 @@
 #include "Core/Settings/PropertyString.h"
 #include "Database/Database.h"
 #include "Database/Instance.h"
-#include "Editor/IPipelineCommon.h"
 #include "Editor/IPipelineSettings.h"
 #include "Heightfield/Editor/HeightfieldAsset.h"
 #include "Heightfield/Editor/HeightfieldAssetLayer.h"
@@ -29,6 +28,7 @@
 #include "Scene/Editor/SceneAsset.h"
 #include "Terrain/Editor/AlignToTerrainOperationData.h"
 #include "Terrain/Editor/TerrainAsset.h"
+#include "Terrain/Editor/TransformContextPipelineCommon.h"
 #include "Terrain/TerrainComponentData.h"
 #include "World/Editor/EntityReplicatorCache.h"
 #include "World/Editor/Traverser.h"
@@ -55,36 +55,6 @@ constexpr float c_minUpY = 0.001f;
 
 /*! Maximum entity nesting depth traversed when measuring bounding boxes. */
 constexpr int32_t c_maxEntityDepth = 8;
-
-/*! Pipeline common interface backed by a scene operator transform context.
- * Lets entity replicators generate models both at pipeline time and from editor preview.
- */
-class TransformContextPipelineCommon : public editor::IPipelineCommon
-{
-public:
-	explicit TransformContextPipelineCommon(const scene::ISceneOperator::TransformContext& context)
-		: m_context(context)
-	{
-	}
-
-	virtual db::Database* getSourceDatabase() const override final
-	{
-		return m_context.getSourceDatabase();
-	}
-
-	virtual Ref< const ISerializable > getObjectReadOnly(const Guid& instanceGuid) override final
-	{
-		return m_context.getObjectReadOnly(instanceGuid);
-	}
-
-	virtual IPersistentCache* getPersistentCache() const override final
-	{
-		return m_context.getPersistentCache();
-	}
-
-private:
-	const scene::ISceneOperator::TransformContext& m_context;
-};
 
 /*! Entity to align, and tile of heightfield it's placed in. */
 struct Visit

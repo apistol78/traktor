@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022-2024 Anders Pistol.
+ * Copyright (c) 2022-2026 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -8,6 +8,7 @@
  */
 #pragma once
 
+#include "Render/Frame/RenderGraphTypes.h"
 #include "Render/ITexture.h"
 #include "Render/Shader.h"
 #include "Resource/Proxy.h"
@@ -26,6 +27,7 @@ namespace traktor::world
 {
 
 class IWorldRenderPass;
+class LightComponent;
 class WorldRenderView;
 class WorldSetupContext;
 
@@ -109,10 +111,13 @@ private:
 	resource::Proxy< render::Shader > m_shaderClouds2D;
 	resource::Proxy< render::Shader > m_shaderClouds3D;
 	resource::Proxy< render::Shader > m_shaderCloudsDome;
+	resource::Proxy< render::Shader > m_shaderCloudsMask;
 	resource::Proxy< render::Shader > m_shader;
 	resource::Proxy< render::ITexture > m_texture;
 	Ref< render::ITexture > m_cloudTextures[2];
 	Ref< render::ITexture > m_cloudDomeTexture[2];
+	Ref< render::ITexture > m_cloudMaskTexture;
+	Ref< world::LightComponent > m_maskedLight;
 	world::World* m_world = nullptr;
 	world::Entity* m_owner = nullptr;
 	Transform m_transform;

@@ -41,8 +41,8 @@
 			<id>{060123FF-067A-934A-9C3F-DDCDCB18576C}</id>
 			<comment/>
 			<position>
-				<first>830</first>
-				<second>789</second>
+				<first>1261</first>
+				<second>830</second>
 			</position>
 			<name>L_Directional_Diffuse</name>
 		</item>
@@ -879,8 +879,8 @@ Check max shadow distance
 			<id>{77EDB702-84F1-744C-88F7-268AA4CA17B2}</id>
 			<comment/>
 			<position>
-				<first>1238</first>
-				<second>803</second>
+				<first>1252</first>
+				<second>1201</second>
 			</position>
 			<name>L_Directional_LightDirection</name>
 		</item>
@@ -888,8 +888,8 @@ Check max shadow distance
 			<id>{924024CD-2EE0-CF43-9836-9D01E6899964}</id>
 			<comment/>
 			<position>
-				<first>1014</first>
-				<second>803</second>
+				<first>1028</first>
+				<second>1201</second>
 			</position>
 			<name>L_LightDirection</name>
 		</item>
@@ -1814,6 +1814,59 @@ $Output = BlueNoise(seed);
 			</position>
 			<parameterDeclaration>{4FAD9362-0B48-CC41-A154-D6806896E9E6}</parameterDeclaration>
 		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{E649D63F-1947-4BAF-AC64-5E74D2EEB53D}</id>
+			<comment/>
+			<position>
+				<first>486</first>
+				<second>930</second>
+			</position>
+			<name>L_ViewPosition</name>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{0B8AC9C9-9EA0-41B5-9FA0-39215629F07C}</id>
+			<comment/>
+			<position>
+				<first>645</first>
+				<second>888</second>
+			</position>
+			<fragmentGuid>{694AA174-C39D-46FC-BFA8-86DF60EE4666}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{E403B6AA-D7BC-4E5D-86E9-03AE8788367C}</id>
+					<name>LightPosition</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{BFFDC41A-7B81-4704-8289-FDF76402F2A3}</id>
+					<name>ViewPosition</name>
+					<optional>false</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{CC2D946A-1336-4B78-80F6-1F933E657F50}</id>
+					<name>Output</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.Mul" version="traktor.render.Node:1">
+			<id>{BA8FFDD2-5BCC-4A5C-AED7-64173FF6103F}</id>
+			<comment/>
+			<position>
+				<first>980</first>
+				<second>830</second>
+			</position>
+		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{9DEFDA29-0B8C-4D7A-8C67-EA4679A50267}</id>
+			<comment/>
+			<position>
+				<first>487</first>
+				<second>885</second>
+			</position>
+			<name>L_LightPosition</name>
+		</item>
 	</nodes>
 	<edges>
 		<item type="traktor.render.Edge" version="1">
@@ -1864,16 +1917,6 @@ $Output = BlueNoise(seed);
 			<destination>
 				<node ref="/object/nodes/item[6]"/>
 				<id>{8C41D88A-1D17-4237-B720-CCC0B7FF71B9}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
-				<node ref="/object/nodes/item[3]"/>
-				<id>{9E839249-E9B9-4736-8BDD-A95A1C892B42}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[4]"/>
-				<id>{11585EBC-914D-4E6D-A10D-D01694FF9840}</id>
 			</destination>
 		</item>
 		<item type="traktor.render.Edge" version="1">
@@ -3324,6 +3367,56 @@ $Output = BlueNoise(seed);
 			<destination>
 				<node ref="/object/nodes/item[134]"/>
 				<id>{4020E901-E457-6D4A-9CB8-7A8881B4D794}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[147]"/>
+				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[148]"/>
+				<id>{BFFDC41A-7B81-4704-8289-FDF76402F2A3}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[3]"/>
+				<id>{9E839249-E9B9-4736-8BDD-A95A1C892B42}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[149]"/>
+				<id>{69997292-C813-490C-910C-620B9AD3A2BB}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[148]"/>
+				<id>{CC2D946A-1336-4B78-80F6-1F933E657F50}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[149]"/>
+				<id>{D2D716D6-C4A1-471F-894A-D718515F6281}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[149]"/>
+				<id>{9E839249-E9B9-4736-8BDD-A95A1C892B42}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[4]"/>
+				<id>{11585EBC-914D-4E6D-A10D-D01694FF9840}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[150]"/>
+				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[148]"/>
+				<id>{E403B6AA-D7BC-4E5D-86E9-03AE8788367C}</id>
 			</destination>
 		</item>
 	</edges>

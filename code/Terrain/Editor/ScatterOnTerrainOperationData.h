@@ -58,10 +58,14 @@ public:
 
 	const AlignedVector< Layer >& getLayers() const { return m_layers; }
 
+	/*! Names of scene layers whose entities' bounding boxes are kept free from scattered entities. */
+	const AlignedVector< std::wstring >& getAvoidLayers() const { return m_avoidLayers; }
+
 	virtual void serialize(ISerializer& s) override final;
 
 private:
 	AlignedVector< Layer > m_layers;
+	AlignedVector< std::wstring > m_avoidLayers;
 };
 
 }

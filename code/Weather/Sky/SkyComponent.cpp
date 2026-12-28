@@ -37,6 +37,7 @@ namespace
 const resource::Id< render::Shader > c_shaderClouds2D(Guid(L"{9F52BE0A-0C1A-4928-91D9-9D32296CB8F3}"));
 const resource::Id< render::Shader > c_shaderClouds3D(Guid(L"{EF88CE37-0917-4402-B2D1-6E3F2D3CCCCF}"));
 const resource::Id< render::Shader > c_shaderCloudsDome(Guid(L"{151F822B-B85F-6349-B536-7663C95C43B8}"));
+const resource::Id< render::Shader > c_shaderCloudsMask(Guid(L"{4B0D6A52-93E7-4C1F-A8B4-5D27C61E9F03}"));
 
 const render::Handle c_handleWeather_CloudsEnable(L"Weather_CloudsEnable");
 
@@ -67,8 +68,11 @@ const int32_t c_latitudes = 24;
 const int32_t c_vertexCount = (c_longitudes + 1) * c_latitudes;
 const int32_t c_triangleCount = ((c_latitudes - 1) * ((c_longitudes + 1) * 2));
 const int32_t c_indexCount = c_triangleCount * 3;
-const int32_t c_cloudDomeWidth = 1024; // 2048;
-const int32_t c_cloudDomeHeight = 256; //512;
+const int32_t c_cloudDomeWidth = 2048;
+const int32_t c_cloudDomeHeight = 512;
+const int32_t c_cloudMaskSize = 512;
+const float c_cloudMaskExtent = 1538.4615f; //!< World size of one repetition of cloud pattern, 1 / (SCENE_SCALE * 0.00005 * CLOUDS_BASE_SCALE) in shader module.
+const float c_cloudMaskMinElevation = 0.1f;
 
 }
 
@@ -179,7 +183,12 @@ bool SkyComponent::create(resource::IResourceManager* resourceManager, render::I
 		m_cloudDomeTexture[0] = renderSystem->createSimpleTexture(stcd, T_FILE_LINE_W);
 		m_cloudDomeTexture[1] = renderSystem->createSimpleTexture(stcd, T_FILE_LINE_W);
 
-		if (!m_cloudTextures[0] || !m_cloudTextures[1] || !m_cloudDomeTexture[0] || !m_cloudDomeTexture[1])
+		stcd.width = c_cloudMaskSize;
+		stcd.height = c_cloudMaskSize;
+		stcd.format = render::TfR32F;
+		m_cloudMaskTexture = renderSystem->createSimpleTexture(stcd, T_FILE_LINE_W);
+
+		if (!m_cloudTextures[0] || !m_cloudTextures[1] || !m_cloudDomeTexture[0] || !m_cloudDomeTexture[1] || !m_cloudMaskTexture)
 			return false;
 
 		if (!resourceManager->bind(c_shaderClouds2D, m_shaderClouds2D))
@@ -187,6 +196,8 @@ bool SkyComponent::create(resource::IResourceManager* resourceManager, render::I
 		if (!resourceManager->bind(c_shaderClouds3D, m_shaderClouds3D))
 			return false;
 		if (!resourceManager->bind(c_shaderCloudsDome, m_shaderCloudsDome))
+			return false;
+		if (!resourceManager->bind(c_shaderCloudsMask, m_shaderCloudsMask))
 			return false;
 	}
 
@@ -200,21 +211,44 @@ SkyComponent::~SkyComponent()
 
 void SkyComponent::destroy()
 {
+	if (m_maskedLight)
+	{
+		m_maskedLight->setMask(nullptr);
+		m_maskedLight = nullptr;
+	}
+
 	safeDestroy(m_indexBuffer);
 	safeDestroy(m_vertexBuffer);
 	safeDestroy(m_cloudTextures[0]);
 	safeDestroy(m_cloudTextures[1]);
 	safeDestroy(m_cloudDomeTexture[0]);
 	safeDestroy(m_cloudDomeTexture[1]);
+	safeDestroy(m_cloudMaskTexture);
+
 	m_shader.clear();
 	m_texture.clear();
 	m_shaderClouds2D.clear();
 	m_shaderClouds3D.clear();
+	m_shaderCloudsMask.clear();
 }
 
 void SkyComponent::setOwner(world::Entity* owner)
 {
-	m_owner = owner;
+	if (m_maskedLight)
+	{
+		m_maskedLight->setMask(nullptr);
+		m_maskedLight = nullptr;
+	}
+
+	if ((m_owner = owner) != nullptr)
+	{
+		world::LightComponent* light = m_owner->getComponent< world::LightComponent >();
+		if (light != nullptr && light->getLightType() == world::LightType::Directional)
+		{
+			m_maskedLight = light;
+			m_maskedLight->setMask(m_cloudMaskTexture);
+		}
+	}
 }
 
 void SkyComponent::setWorld(world::World* world)
@@ -247,6 +281,21 @@ void SkyComponent::setState(const world::EntityState& state, const world::Entity
 void SkyComponent::setTransform(const Transform& transform)
 {
 	m_transform = transform;
+
+	if (m_maskedLight)
+	{
+		const Vector4 sunAxis = m_transform.axisY();
+		const Vector4 sunDirection = Vector4(sunAxis.x(), max(sunAxis.y(), Scalar(c_cloudMaskMinElevation)), sunAxis.z(), 0.0f).normalized();
+
+		const float invExtent = 1.0f / c_cloudMaskExtent;
+		const Matrix44 worldToMask(
+			Vector4(invExtent, 0.0f, 0.0f, 0.0f),
+			Vector4(-invExtent * sunDirection.x() / sunDirection.y(), -invExtent * sunDirection.z() / sunDirection.y(), 0.0f, 0.0f),
+			Vector4(0.0f, invExtent, 0.0f, 0.0f),
+			Vector4(0.0f, 0.0f, 0.0f, 1.0f));
+
+		m_maskedLight->setMaskTransform(worldToMask);
+	}
 }
 
 Aabb3 SkyComponent::getBoundingBox() const
@@ -366,6 +415,31 @@ void SkyComponent::setup(
 				renderContext->compute(renderBlock);
 			});
 			renderGraph.addPass(rp);
+
+			if (m_maskedLight)
+			{
+				Ref< render::RenderPass > rp = new render::RenderPass(L"Sky compute clouds mask");
+				rp->addBuild([=, this](const render::RenderGraph&, render::RenderContext* renderContext) {
+					auto renderBlock = renderContext->allocNamed< render::ComputeRenderBlock >(L"Sky clouds mask");
+					renderBlock->program = m_shaderCloudsMask->getProgram().program;
+					renderBlock->workSize[0] = c_cloudMaskSize;
+					renderBlock->workSize[1] = c_cloudMaskSize;
+					renderBlock->workSize[2] = 1;
+
+					renderBlock->programParams = renderContext->alloc< render::ProgramParameters >();
+					renderBlock->programParams->beginParameters(renderContext);
+					renderBlock->programParams->setImageViewParameter(s_handleWeather_OutputTexture, m_cloudMaskTexture, 0);
+					renderBlock->programParams->setTextureParameter(s_handleWeather_SkyCloud2D, m_cloudTextures[0]);
+					renderBlock->programParams->setTextureParameter(s_handleWeather_SkyCloud3D, m_cloudTextures[1]);
+					renderBlock->programParams->setVectorParameter(s_handleWeather_SkySunDirection, sunDirection);
+					renderBlock->programParams->setFloatParameter(s_handleWeather_SkyCloudCoverage, m_data.m_cloudCoverage);
+					renderBlock->programParams->setFloatParameter(world::ShaderParameter::Time, worldRenderView.getTime());
+					renderBlock->programParams->endParameters(renderContext);
+
+					renderContext->compute(renderBlock);
+				});
+				renderGraph.addPass(rp);
+			}
 
 			m_count++;
 

@@ -16,7 +16,6 @@
 #include "Heightfield/Editor/EditLayer.h"
 #include "Heightfield/Editor/EditLayerData.h"
 #include "Heightfield/Editor/HeightfieldAsset.h"
-#include "Heightfield/Editor/LayerMask.h"
 #include "Heightfield/Editor/VirtualHeightfield.h"
 #include "Heightfield/Heightfield.h"
 
@@ -108,28 +107,6 @@ void copyEditLayer(const EditLayerData* source, int32_t sourceSize, EditLayerDat
 	}
 }
 
-void copyMask(const LayerMask* source, int32_t sourceSize, LayerMask* target, int32_t size, int32_t offsetX, int32_t offsetZ, double scale)
-{
-	for (int32_t z = 0; z < size; ++z)
-	{
-		const Filter fz(z, offsetZ, scale, sourceSize);
-		for (int32_t x = 0; x < size; ++x)
-		{
-			const Filter fx(x, offsetX, scale, sourceSize);
-			if (!source->haveMask(fx.nearest(), fz.nearest()))
-				continue;
-
-			const float v[] = {
-				(float)source->get(fx.s0, fz.s0),
-				(float)source->get(fx.s1, fz.s0),
-				(float)source->get(fx.s0, fz.s1),
-				(float)source->get(fx.s1, fz.s1)
-			};
-			target->set(x, z, (uint16_t)(filter(v, fx, fz) + 0.5f));
-		}
-	}
-}
-
 }
 
 T_IMPLEMENT_RTTI_CLASS(L"traktor.hf.RearrangeHeightfield", RearrangeHeightfield, Object)
@@ -146,7 +123,6 @@ bool RearrangeHeightfield::rearrange(db::Instance* instance, const HeightfieldAs
 
 	// All data is copied before any is written, since both are stored under same names.
 	RefArray< EditLayerData > data;
-	RefArray< LayerMask > masks;
 	for (const HeightfieldAssetLayer* layer : asset->getLayers())
 	{
 		if (is_a< EditLayer >(layer))
@@ -155,20 +131,11 @@ bool RearrangeHeightfield::rearrange(db::Instance* instance, const HeightfieldAs
 			data.push_back(new EditLayerData(&target, layer->getId(), true));
 			copyEditLayer(&sourceData, source.getSize(), data.back(), target.getSize(), offsetX, offsetZ, scale);
 		}
-		else
-		{
-			const LayerMask sourceMask(&source, layer->getId());
-			masks.push_back(new LayerMask(&target, layer->getId(), true));
-			copyMask(&sourceMask, source.getSize(), masks.back(), target.getSize(), offsetX, offsetZ, scale);
-		}
 	}
 
 	if (!instance->removeAllData())
 		return false;
 	for (auto it : data)
-		if (!it->save())
-			return false;
-	for (auto it : masks)
 		if (!it->save())
 			return false;
 

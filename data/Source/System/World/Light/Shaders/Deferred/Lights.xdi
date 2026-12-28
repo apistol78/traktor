@@ -207,8 +207,8 @@
 			<id>{87E006FB-B6AF-3A40-B149-4B02D2BD9081}</id>
 			<comment/>
 			<position>
-				<first>3214</first>
-				<second>-1597</second>
+				<first>3024</first>
+				<second>-1604</second>
 			</position>
 			<name>L_ViewDirection</name>
 		</item>
@@ -216,8 +216,8 @@
 			<id>{23C6739E-572F-8A48-8AF4-A75BB3C3894F}</id>
 			<comment/>
 			<position>
-				<first>3214</first>
-				<second>-1353</second>
+				<first>3024</first>
+				<second>-1360</second>
 			</position>
 			<name>L_Roughness</name>
 		</item>
@@ -225,8 +225,8 @@
 			<id>{ED4DE7CE-1AC0-8F4C-824F-0F852AAD902B}</id>
 			<comment/>
 			<position>
-				<first>3214</first>
-				<second>-1658</second>
+				<first>3024</first>
+				<second>-1665</second>
 			</position>
 			<name>L_ViewNormal</name>
 		</item>
@@ -481,8 +481,8 @@
 			<id>{4A284013-C5AF-4C47-BF9B-5ED56255D084}</id>
 			<comment/>
 			<position>
-				<first>3983</first>
-				<second>-1681</second>
+				<first>4361</first>
+				<second>-1609</second>
 			</position>
 			<name>L_Light_Directional</name>
 		</item>
@@ -490,8 +490,8 @@
 			<id>{15C7C6B1-6472-ED47-B0A5-31DF2CF79B06}</id>
 			<comment/>
 			<position>
-				<first>3214</first>
-				<second>-1536</second>
+				<first>3024</first>
+				<second>-1543</second>
 			</position>
 			<name>L_Direction</name>
 		</item>
@@ -499,8 +499,8 @@
 			<id>{E3A0CA29-6768-414A-B038-621B5B4E2D63}</id>
 			<comment/>
 			<position>
-				<first>3749</first>
-				<second>-1699</second>
+				<first>3665</first>
+				<second>-1764</second>
 			</position>
 		</item>
 		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
@@ -543,8 +543,8 @@
 			<id>{ED46BBB4-7143-1C45-BB50-47BD01BA4CE7}</id>
 			<comment/>
 			<position>
-				<first>3214</first>
-				<second>-1292</second>
+				<first>3024</first>
+				<second>-1299</second>
 			</position>
 			<name>L_Color</name>
 		</item>
@@ -1140,8 +1140,8 @@ else
 			<id>{F5EB0244-AC11-2146-85F4-6A420BC0D973}</id>
 			<comment/>
 			<position>
-				<first>2693</first>
-				<second>-1607</second>
+				<first>2503</first>
+				<second>-1614</second>
 			</position>
 			<value>1</value>
 		</item>
@@ -1153,8 +1153,8 @@ Check max shadow distance
 			
 			]]></comment>
 			<position>
-				<first>2915</first>
-				<second>-1728</second>
+				<first>2725</first>
+				<second>-1735</second>
 			</position>
 			<branch>BrAuto</branch>
 			<operator>CoLess</operator>
@@ -1163,8 +1163,8 @@ Check max shadow distance
 			<id>{CC3FC416-5035-1742-9AFB-B8BD90E14CF6}</id>
 			<comment/>
 			<position>
-				<first>2682</first>
-				<second>-1858</second>
+				<first>2492</first>
+				<second>-1865</second>
 			</position>
 			<swizzle>z</swizzle>
 		</item>
@@ -1172,8 +1172,8 @@ Check max shadow distance
 			<id>{E234EA75-428B-7847-8CCE-40CBB14B7831}</id>
 			<comment/>
 			<position>
-				<first>2682</first>
-				<second>-1794</second>
+				<first>2492</first>
+				<second>-1801</second>
 			</position>
 			<swizzle>w</swizzle>
 		</item>
@@ -1181,8 +1181,8 @@ Check max shadow distance
 			<id>{D38268AE-18D9-D849-AD6B-4544E8E775D5}</id>
 			<comment/>
 			<position>
-				<first>2416</first>
-				<second>-1858</second>
+				<first>2226</first>
+				<second>-1865</second>
 			</position>
 			<name>L_ViewPosition</name>
 		</item>
@@ -1190,8 +1190,8 @@ Check max shadow distance
 			<id>{0FE951E8-049E-2548-8A51-A1C2F778E646}</id>
 			<comment/>
 			<position>
-				<first>2371</first>
-				<second>-1730</second>
+				<first>2181</first>
+				<second>-1737</second>
 			</position>
 			<fragmentGuid>{98E94923-B934-8E4E-ADDC-A5CF9CD1CB23}</fragmentGuid>
 			<inputPins>
@@ -1232,8 +1232,8 @@ Check max shadow distance
 			<id>{45E460A6-B70D-6C48-927A-E8D765DE6FA2}</id>
 			<comment/>
 			<position>
-				<first>2139</first>
-				<second>-1612</second>
+				<first>1949</first>
+				<second>-1619</second>
 			</position>
 			<name>L_ViewToLight</name>
 		</item>
@@ -1241,8 +1241,8 @@ Check max shadow distance
 			<id>{67E8DFE2-011A-C34C-9FDF-9F6B740799F2}</id>
 			<comment/>
 			<position>
-				<first>2139</first>
-				<second>-1676</second>
+				<first>1949</first>
+				<second>-1683</second>
 			</position>
 			<name>L_ViewPosition</name>
 		</item>
@@ -1250,8 +1250,8 @@ Check max shadow distance
 			<id>{BB0C4F1B-A800-F341-BE55-E4FC3B525402}</id>
 			<comment/>
 			<position>
-				<first>2131</first>
-				<second>-1868</second>
+				<first>1941</first>
+				<second>-1875</second>
 			</position>
 			<name>L_AtlasTransform</name>
 		</item>
@@ -1410,8 +1410,8 @@ Eye direction
 			<id>{D7715944-974F-3C49-925D-01298D53CBEF}</id>
 			<comment/>
 			<position>
-				<first>3214</first>
-				<second>-1414</second>
+				<first>3024</first>
+				<second>-1421</second>
 			</position>
 			<name>L_Metalness</name>
 		</item>
@@ -1557,8 +1557,8 @@ Eye direction
 			<id>{C673BC87-9247-204D-A5D4-DD97FEE7475A}</id>
 			<comment/>
 			<position>
-				<first>2951</first>
-				<second>-1823</second>
+				<first>2761</first>
+				<second>-1830</second>
 			</position>
 			<name>L_ShadowEnable</name>
 		</item>
@@ -1570,8 +1570,8 @@ Check max shadow distance
 			
 			]]></comment>
 			<position>
-				<first>3185</first>
-				<second>-1808</second>
+				<first>2995</first>
+				<second>-1815</second>
 			</position>
 			<branch>BrAuto</branch>
 			<operator>CoNotEqual</operator>
@@ -1580,8 +1580,8 @@ Check max shadow distance
 			<id>{E285429C-ECA8-0F49-9C96-35DB30EED8D9}</id>
 			<comment/>
 			<position>
-				<first>2971</first>
-				<second>-1777</second>
+				<first>2781</first>
+				<second>-1784</second>
 			</position>
 			<value>0</value>
 		</item>
@@ -1589,8 +1589,8 @@ Check max shadow distance
 			<id>{63726028-D091-1343-A500-8746F33FB1D2}</id>
 			<comment/>
 			<position>
-				<first>2974</first>
-				<second>-1594</second>
+				<first>2784</first>
+				<second>-1601</second>
 			</position>
 			<value>1</value>
 		</item>
@@ -1658,8 +1658,8 @@ Check max shadow distance
 			<id>{DEC328FC-EB60-5B42-9406-DA7E807EF9CF}</id>
 			<comment/>
 			<position>
-				<first>2123</first>
-				<second>-1548</second>
+				<first>1933</first>
+				<second>-1555</second>
 			</position>
 			<name>L_ContactShadows</name>
 		</item>
@@ -1667,16 +1667,16 @@ Check max shadow distance
 			<id>{E7FDF29D-9520-A04B-B10E-92FE2F7AE2F0}</id>
 			<comment/>
 			<position>
-				<first>2670</first>
-				<second>-1715</second>
+				<first>2480</first>
+				<second>-1722</second>
 			</position>
 		</item>
 		<item type="traktor.render.External" version="3,traktor.render.Node:1">
 			<id>{BB9537DD-EBC4-AE43-AC9F-732DF625EA73}</id>
 			<comment/>
 			<position>
-				<first>2411</first>
-				<second>-1566</second>
+				<first>2221</first>
+				<second>-1573</second>
 			</position>
 			<fragmentGuid>{F94569E5-AAAB-DC4B-BC80-A499121F0295}</fragmentGuid>
 			<inputPins>
@@ -1731,8 +1731,8 @@ Check max shadow distance
 			<id>{A8362D34-C00A-43A4-9862-B2C0E28EBE88}</id>
 			<comment/>
 			<position>
-				<first>2139</first>
-				<second>-1804</second>
+				<first>1949</first>
+				<second>-1811</second>
 			</position>
 			<name>L_ShadowBias</name>
 		</item>
@@ -1740,8 +1740,8 @@ Check max shadow distance
 			<id>{90CA380D-B5AE-EA4B-BB41-B09FFD466273}</id>
 			<comment/>
 			<position>
-				<first>3475</first>
-				<second>-1508</second>
+				<first>3285</first>
+				<second>-1515</second>
 			</position>
 			<name>CalculateLighting</name>
 			<technique/>
@@ -1823,8 +1823,8 @@ $Output = vec4(Lout.xyz, 0.0f);
 			<id>{8B62D0BF-501A-7542-9B0B-832A55CA363E}</id>
 			<comment/>
 			<position>
-				<first>3214</first>
-				<second>-1475</second>
+				<first>3024</first>
+				<second>-1482</second>
 			</position>
 			<name>L_Albedo</name>
 		</item>
@@ -2158,8 +2158,8 @@ $F0 = vec4(CalculateF0(albedo, metallic), 0.0f);
 			<id>{1FFE13E3-E7F4-4108-A5B2-054BCD5EEE7F}</id>
 			<comment/>
 			<position>
-				<first>3214</first>
-				<second>-1231</second>
+				<first>3024</first>
+				<second>-1238</second>
 			</position>
 			<name>L_SpecularG</name>
 		</item>
@@ -2185,8 +2185,8 @@ $F0 = vec4(CalculateF0(albedo, metallic), 0.0f);
 			<id>{39C6545A-9B51-714E-87B2-66BA4C750DFA}</id>
 			<comment/>
 			<position>
-				<first>3169</first>
-				<second>-1942</second>
+				<first>2979</first>
+				<second>-1949</second>
 			</position>
 			<fragmentGuid>{BDB975E9-C995-3948-8615-2124A235B2C4}</fragmentGuid>
 			<inputPins>
@@ -2222,8 +2222,8 @@ $F0 = vec4(CalculateF0(albedo, metallic), 0.0f);
 			<id>{E4480737-8DF2-EE48-AE8E-FE10A90AFCA4}</id>
 			<comment/>
 			<position>
-				<first>2997</first>
-				<second>-1943</second>
+				<first>2807</first>
+				<second>-1950</second>
 			</position>
 			<name>L_Direction</name>
 		</item>
@@ -2231,8 +2231,8 @@ $F0 = vec4(CalculateF0(albedo, metallic), 0.0f);
 			<id>{68ECDAE9-1A5E-EA4D-A310-816363CB8944}</id>
 			<comment/>
 			<position>
-				<first>3006</first>
-				<second>-1897</second>
+				<first>2816</first>
+				<second>-1904</second>
 			</position>
 			<name>L_ViewPosition</name>
 		</item>
@@ -2350,8 +2350,8 @@ $F0 = vec4(CalculateF0(albedo, metallic), 0.0f);
 			<id>{C6B122D2-1CCB-4139-91CF-E6E569BEC000}</id>
 			<comment/>
 			<position>
-				<first>3467</first>
-				<second>-1891</second>
+				<first>3277</first>
+				<second>-1898</second>
 			</position>
 			<parameterName>World_RayTracingEnable</parameterName>
 		</item>
@@ -2940,8 +2940,8 @@ $U = 1.0f - d;
 			<id>{4314C54B-B554-E649-9B0B-FB83DED23B7A}</id>
 			<comment/>
 			<position>
-				<first>2400</first>
-				<second>-1794</second>
+				<first>2210</first>
+				<second>-1801</second>
 			</position>
 			<parameterDeclaration>{C07DE459-F7F5-E342-A08D-9713D548C99D}</parameterDeclaration>
 		</item>
@@ -2949,8 +2949,8 @@ $U = 1.0f - d;
 			<id>{2ABF9573-B972-2D42-B212-64615E3023B1}</id>
 			<comment/>
 			<position>
-				<first>2115</first>
-				<second>-1740</second>
+				<first>1925</first>
+				<second>-1747</second>
 			</position>
 			<parameterDeclaration>{4FAD9362-0B48-CC41-A154-D6806896E9E6}</parameterDeclaration>
 		</item>
@@ -3769,8 +3769,8 @@ $Output = $MetricBias * $ShadowType.z / (depth * depth);
 			<id>{9779780A-AC15-4EBA-A9F5-4F1EB5992A28}</id>
 			<comment/>
 			<position>
-				<first>3214</first>
-				<second>-1170</second>
+				<first>3024</first>
+				<second>-1177</second>
 			</position>
 			<name>L_Translucency</name>
 		</item>
@@ -3778,8 +3778,8 @@ $Output = $MetricBias * $ShadowType.z / (depth * depth);
 			<id>{B9ED4690-2C24-454D-8F11-A76EC1545D84}</id>
 			<comment/>
 			<position>
-				<first>3475</first>
-				<second>-1300</second>
+				<first>3285</first>
+				<second>-1307</second>
 			</position>
 			<name>CalculateTransmission</name>
 			<technique/>
@@ -3837,8 +3837,8 @@ $Output = vec4($Albedo.xyz * $Radiance.xyz * ($Translucency.x * back / PI), 0.0f
 			<id>{CD32B0ED-A164-4D0D-B4E7-C02EF8E486D1}</id>
 			<comment/>
 			<position>
-				<first>3739</first>
-				<second>-1577</second>
+				<first>3623</first>
+				<second>-1377</second>
 			</position>
 		</item>
 		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
@@ -3948,6 +3948,59 @@ $Output = vec4($Albedo.xyz * $Radiance.xyz * ($Translucency.x * back / PI), 0.0f
 				<second>1109</second>
 			</position>
 			<name>L_ViewToLight3</name>
+		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{4166AFA8-B7AC-400B-8752-1C0B700B7FCB}</id>
+			<comment/>
+			<position>
+				<first>3654</first>
+				<second>-1499</second>
+			</position>
+			<name>L_ViewPosition</name>
+		</item>
+		<item type="traktor.render.External" version="3,traktor.render.Node:1">
+			<id>{6211C5DF-7323-40FA-8D96-4AFFF6CF608B}</id>
+			<comment/>
+			<position>
+				<first>3850</first>
+				<second>-1550</second>
+			</position>
+			<fragmentGuid>{694AA174-C39D-46FC-BFA8-86DF60EE4666}</fragmentGuid>
+			<inputPins>
+				<item>
+					<id>{E403B6AA-D7BC-4E5D-86E9-03AE8788367C}</id>
+					<name>LightPosition</name>
+					<optional>false</optional>
+				</item>
+				<item>
+					<id>{BFFDC41A-7B81-4704-8289-FDF76402F2A3}</id>
+					<name>ViewPosition</name>
+					<optional>false</optional>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{CC2D946A-1336-4B78-80F6-1F933E657F50}</id>
+					<name>Output</name>
+				</item>
+			</outputPins>
+		</item>
+		<item type="traktor.render.Mul" version="traktor.render.Node:1">
+			<id>{5586684E-8E26-4751-91C5-FD33A4295E95}</id>
+			<comment/>
+			<position>
+				<first>4141</first>
+				<second>-1609</second>
+			</position>
+		</item>
+		<item type="traktor.render.Variable" version="2,traktor.render.Node:1">
+			<id>{21BF3144-CEA2-4B1D-B843-E4383145E6DA}</id>
+			<comment/>
+			<position>
+				<first>3651</first>
+				<second>-1556</second>
+			</position>
+			<name>L_Position</name>
 		</item>
 	</nodes>
 	<edges>
@@ -7123,12 +7176,52 @@ $Output = vec4($Albedo.xyz * $Radiance.xyz * ($Translucency.x * back / PI), 0.0f
 		</item>
 		<item type="traktor.render.Edge" version="1">
 			<source>
+				<node ref="/object/nodes/item[311]"/>
+				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[312]"/>
+				<id>{BFFDC41A-7B81-4704-8289-FDF76402F2A3}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
 				<node ref="/object/nodes/item[43]"/>
+				<id>{9E839249-E9B9-4736-8BDD-A95A1C892B42}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[313]"/>
+				<id>{69997292-C813-490C-910C-620B9AD3A2BB}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[312]"/>
+				<id>{CC2D946A-1336-4B78-80F6-1F933E657F50}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[313]"/>
+				<id>{D2D716D6-C4A1-471F-894A-D718515F6281}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[313]"/>
 				<id>{9E839249-E9B9-4736-8BDD-A95A1C892B42}</id>
 			</source>
 			<destination>
 				<node ref="/object/nodes/item[41]"/>
 				<id>{11585EBC-914D-4E6D-A10D-D01694FF9840}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[314]"/>
+				<id>{84BF3C26-64A7-4032-B775-1D369052B243}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[312]"/>
+				<id>{E403B6AA-D7BC-4E5D-86E9-03AE8788367C}</id>
 			</destination>
 		</item>
 	</edges>
@@ -7137,12 +7230,12 @@ $Output = vec4($Albedo.xyz * $Radiance.xyz * ($Translucency.x * back / PI), 0.0f
 			<title>Directional</title>
 			<comment/>
 			<position>
-				<first>2051</first>
-				<second>-2038</second>
+				<first>1861</first>
+				<second>-2045</second>
 			</position>
 			<size>
-				<first>2158</first>
-				<second>948</second>
+				<first>2718</first>
+				<second>1011</second>
 			</size>
 		</item>
 		<item type="traktor.render.Group">

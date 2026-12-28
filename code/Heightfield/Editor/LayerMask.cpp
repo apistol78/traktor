@@ -41,11 +41,6 @@ LayerMask::LayerMask(const VirtualHeightfield* heightfield, int32_t layerId, boo
 	m_tiles.resize(m_tileCount * m_tileCount);
 }
 
-bool LayerMask::haveMask(int32_t gridX, int32_t gridZ) const
-{
-	return !getTile(gridX, gridZ).mask.empty();
-}
-
 uint16_t LayerMask::get(int32_t gridX, int32_t gridZ) const
 {
 	const Tile& tile = getTile(gridX, gridZ);

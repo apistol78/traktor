@@ -373,6 +373,17 @@ void WorldRendererShared::gather(const World* world, const WorldRenderView& worl
 	{
 		m_gatheredView.lights.resize(0);
 		m_gatheredView.cascadingDirectionalLight = nullptr;
+		m_gatheredView.maskedDirectionalLight = nullptr;
+
+		// Find masked directional light, only a single mask is supported.
+		for (auto light : lights)
+		{
+			if (light->getLightType() == LightType::Directional && light->getMask() != nullptr)
+			{
+				m_gatheredView.maskedDirectionalLight = light;
+				break;
+			}
+		}
 
 		// Find cascade shadow directional light.
 		const bool shadowsEnable = (bool)(m_shadowsQuality != Quality::Disabled);
@@ -532,6 +543,9 @@ render::RGTargetSet WorldRendererShared::setupLightPass(
 		lightTransform.translation().xyz1().storeUnaligned(lsd->position);
 		lightTransform.axisY().xyz0().storeUnaligned(lsd->direction);
 		(light->getColor() * light->getFlickerCoeff()).storeUnaligned(lsd->color);
+
+		if (light->getLightType() == LightType::Directional)
+			lsd->position[3] = (light == m_gatheredView.maskedDirectionalLight) ? 1.0f : 0.0f;
 
 		Vector4::zero().storeUnaligned(lsd->viewToLight0);
 		Vector4::zero().storeUnaligned(lsd->viewToLight1);

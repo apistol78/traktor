@@ -14,7 +14,6 @@
 #include "Core/Serialization/AttributeUnit.h"
 #include "Core/Serialization/ISerializer.h"
 #include "Core/Serialization/Member.h"
-#include "Heightfield/Editor/LayerMask.h"
 #include "Heightfield/Editor/VirtualHeightfield.h"
 #include "Heightfield/Heightfield.h"
 
@@ -76,16 +75,11 @@ void TerraceLayer::apply(VirtualHeightfield* inoutHeightfield) const
 		return;
 
 	const float exponent = 1.0f / std::max(1.0f - m_sharpness, 0.01f);
-	const LayerMask mask(inoutHeightfield, getId());
 	const VirtualHeightfield::Region& region = inoutHeightfield->getRegion();
 	for (int32_t z = region.z0; z < region.z1; ++z)
 	{
 		for (int32_t x = region.x0; x < region.x1; ++x)
 		{
-			const uint16_t m = mask.get(x, z);
-			if (m == 0)
-				continue;
-
 			// Active within range of heights, faded out over one step outside of range.
 			const float height = inoutHeightfield->unitToWorld(inoutHeightfield->getGridHeightNearest(x, z));
 			const float inside = clamp(1.0f - std::max(m_minHeight - height, height - m_maxHeight) / m_stepHeight, 0.0f, 1.0f);
@@ -105,7 +99,7 @@ void TerraceLayer::apply(VirtualHeightfield* inoutHeightfield) const
 			const float step = (height + shift - m_offset) / m_stepHeight;
 			const float level = std::floor(step);
 			const float terraced = m_offset + (level + gain(step - level, exponent)) * m_stepHeight - shift;
-			const float weight = inside * inside * (3.0f - 2.0f * inside) * m / 65535.0f;
+			const float weight = inside * inside * (3.0f - 2.0f * inside);
 			inoutHeightfield->setGridHeight(x, z, inoutHeightfield->worldToUnit(lerp(height, terraced, weight)));
 		}
 	}

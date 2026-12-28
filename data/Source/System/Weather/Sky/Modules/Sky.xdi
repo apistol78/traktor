@@ -21,8 +21,8 @@ vec3 GetSkyColor(vec3 sunDirection, vec3 sunColor, vec3 overHorizon, vec3 underH
 #define CLOUD_MARCH_STEPS				24
 #define CLOUD_SELF_SHADOW_STEPS			12
 
-#define EARTH_RADIUS   					(70000.0f)
-#define CLOUDS_BOTTOM   				(2000.0f)
+#define EARTH_RADIUS   					(30000.0f)
+#define CLOUDS_BOTTOM   				(1000.0f)
 #define CLOUDS_TOP      				(2500.0f)
 
 #define CLOUDS_COVERAGE					(0.5f)
@@ -45,6 +45,9 @@ vec3 GetSkyColor(vec3 sunDirection, vec3 sunColor, vec3 overHorizon, vec3 underH
 #define CLOUDS_DETAIL_SCALE 			0.4f
 
 #define CLOUDS_OFFSET_SCALE				40.0f
+
+#define CLOUDS_MASK_STEPS				12
+#define CLOUDS_MASK_PERIOD				(1.0f / (0.00005f * CLOUDS_BASE_SCALE))
 
 struct CloudConfig
 {
@@ -235,6 +238,38 @@ vec4 RenderClouds(
 	dist = end;
 
     return vec4(scatteredLight, transmittance);
+}
+
+/*! Calculate transmittance through clouds, along sun direction, from a point on ground.
+ * Coordinate span a single period of the base cloud pattern, so result is tileable.
+ */
+float RenderCloudMask(const CloudConfig config, vec2 uv, float time, vec3 sunDirection, texture2D clouds2D, texture3D clouds3D)
+{
+	// Horizontal detail scale is rounded to a whole number of repetitions in order to tile.
+	const vec3 detailScale = vec3(
+		13.0f / CLOUDS_MASK_PERIOD,
+		0.0016f * CLOUDS_BASE_SCALE * CLOUDS_DETAIL_SCALE,
+		13.0f / CLOUDS_MASK_PERIOD
+	);
+	const float dD = (CLOUDS_TOP - CLOUDS_BOTTOM) / (float(CLOUDS_MASK_STEPS) * sunDirection.y);
+
+	float transmittance = 1.0f;
+	for (int s = 0; s < CLOUDS_MASK_STEPS; s++)
+	{
+		const float norY = (float(s) + 0.5f) / float(CLOUDS_MASK_STEPS);
+		const float height = mix(CLOUDS_BOTTOM, CLOUDS_TOP, norY);
+
+		vec3 p = vec3(uv.x, 0.0f, uv.y) * CLOUDS_MASK_PERIOD + sunDirection * (height / sunDirection.y);
+		p.y += EARTH_RADIUS;
+
+		float m = cloudMapBase(p, norY, time, clouds2D) * cloudGradient(norY);
+		m -= texture(sampler3D(clouds3D, __cloudSampler__), p * detailScale).r * smoothstep(1.0f, 0.5f, m) * CLOUDS_DETAIL_STRENGTH;
+		m = smoothstep(0.0f, CLOUDS_BASE_EDGE_SOFTNESS, m + (config.coverage - 1.0f));
+		m *= linearstep0(CLOUDS_BOTTOM_SOFTNESS, norY);
+
+		transmittance *= exp(-m * CLOUDS_DENSITY * 0.5f * dD);
+	}
+	return max(transmittance, CLOUDS_MIN_TRANSMITTANCE);
 }
 
 //
