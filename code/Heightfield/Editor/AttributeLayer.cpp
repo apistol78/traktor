@@ -52,12 +52,11 @@ void AttributeLayer::Shapes::serialize(ISerializer& s)
 void AttributeLayer::Mask::serialize(ISerializer& s)
 {
 	s >> Member< int32_t >(L"attribute", attribute, AttributeRange(0.0f, (float)(Heightfield::MaxAttributes - 1)));
-	if (s.getVersion< AttributeLayer >() >= 3)
-		s >> Member< float >(L"falloff", falloff, AttributeUnit(UnitType::Metres));
+	s >> Member< float >(L"falloff", falloff, AttributeUnit(UnitType::Metres));
 	s >> MemberAlignedVector< ShapeLayer::Shape, MemberComposite< ShapeLayer::Shape > >(L"shapes", shapes);
 }
 
-void AttributeLayer::apply(VirtualHeightfield* inoutHeightfield) const
+void AttributeLayer::apply(const db::Instance* assetInstance, const HeightfieldAsset* asset, VirtualHeightfield* inoutHeightfield) const
 {
 	if (m_rules.empty() && m_shapes.empty())
 		return;
@@ -71,99 +70,95 @@ void AttributeLayer::apply(VirtualHeightfield* inoutHeightfield) const
 
 	const float spacingX = inoutHeightfield->getWorldExtent().x() / inoutHeightfield->getSize();
 	const float spacingZ = inoutHeightfield->getWorldExtent().z() / inoutHeightfield->getSize();
-	const VirtualHeightfield::Region& region = inoutHeightfield->getRegion();
-	for (int32_t bz = region.z0; bz < region.z1; bz += ShapeLayer::BlockSize)
-	{
-		for (int32_t bx = region.x0; bx < region.x1; bx += ShapeLayer::BlockSize)
+	inoutHeightfield->forEachTile([&](const VirtualHeightfield::Region& region) {
+		for (int32_t bz = region.z0; bz < region.z1; bz += ShapeLayer::BlockSize)
 		{
-			// Density, premultiplied by coverage, and coverage of shapes of each attribute.
-			AlignedVector< float > shapeDensities[Heightfield::MaxAttributes];
-			AlignedVector< float > shapeCoverage[Heightfield::MaxAttributes];
-			for (const Shapes& shapes : m_shapes)
+			for (int32_t bx = region.x0; bx < region.x1; bx += ShapeLayer::BlockSize)
 			{
-				const int32_t attribute = clamp(shapes.attribute, 0, Heightfield::MaxAttributes - 1);
-				ShapeLayer::rasterize(shapes.shapes, m_falloff, inoutHeightfield, bx, bz, shapeDensities[attribute], shapeCoverage[attribute]);
-			}
-
-			// Coverage of masks of written attributes, union of masks of each falloff.
-			AlignedVector< float > maskHeights;
-			AlignedVector< float > coverage;
-			AlignedVector< float > maskCoverage[Heightfield::MaxAttributes];
-			for (const Mask& attributeMask : m_masks)
-			{
-				const int32_t attribute = clamp(attributeMask.attribute, 0, Heightfield::MaxAttributes - 1);
-				if (!written[attribute])
-					continue;
-
-				ShapeLayer::rasterize(attributeMask.shapes, (attributeMask.falloff >= 0.0f) ? attributeMask.falloff : m_falloff, inoutHeightfield, bx, bz, maskHeights, coverage);
-
-				AlignedVector< float >& covered = maskCoverage[attribute];
-				covered.resize(coverage.size(), 0.0f);
-				for (size_t i = 0; i < coverage.size(); ++i)
-					covered[i] += coverage[i] * (1.0f - covered[i]);
-			}
-
-			for (int32_t z = bz; z < std::min(bz + ShapeLayer::BlockSize, region.z1); ++z)
-			{
-				for (int32_t x = bx; x < std::min(bx + ShapeLayer::BlockSize, region.x1); ++x)
+				// Density, premultiplied by coverage, and coverage of shapes of each attribute.
+				AlignedVector< float > shapeDensities[Heightfield::MaxAttributes];
+				AlignedVector< float > shapeCoverage[Heightfield::MaxAttributes];
+				for (const Shapes& shapes : m_shapes)
 				{
-					const size_t i = (x - bx) + (size_t)(z - bz) * ShapeLayer::BlockSize;
-					// Rules set density of their attributes.
-					float ruleDensities[Heightfield::MaxAttributes] = { 0.0f };
-					if (!m_rules.empty())
+					const int32_t attribute = clamp(shapes.attribute, 0, Heightfield::MaxAttributes - 1);
+					ShapeLayer::rasterize(shapes.shapes, m_falloff, inoutHeightfield, bx, bz, shapeDensities[attribute], shapeCoverage[attribute]);
+				}
+
+				// Coverage of masks of written attributes, union of masks of each falloff.
+				AlignedVector< float > maskHeights;
+				AlignedVector< float > coverage;
+				AlignedVector< float > maskCoverage[Heightfield::MaxAttributes];
+				for (const Mask& attributeMask : m_masks)
+				{
+					const int32_t attribute = clamp(attributeMask.attribute, 0, Heightfield::MaxAttributes - 1);
+					if (!written[attribute])
+						continue;
+
+					ShapeLayer::rasterize(attributeMask.shapes, (attributeMask.falloff >= 0.0f) ? attributeMask.falloff : m_falloff, inoutHeightfield, bx, bz, maskHeights, coverage);
+
+					AlignedVector< float >& covered = maskCoverage[attribute];
+					covered.resize(coverage.size(), 0.0f);
+					for (size_t i = 0; i < coverage.size(); ++i)
+						covered[i] += coverage[i] * (1.0f - covered[i]);
+				}
+
+				for (int32_t z = bz; z < std::min(bz + ShapeLayer::BlockSize, region.z1); ++z)
+				{
+					for (int32_t x = bx; x < std::min(bx + ShapeLayer::BlockSize, region.x1); ++x)
 					{
-						const float slope = gridSlope(inoutHeightfield, x, z, spacingX, spacingZ);
-						const float height = gridWorldHeight(inoutHeightfield, x, z);
-						for (const Rule& rule : m_rules)
+						const size_t i = (x - bx) + (size_t)(z - bz) * ShapeLayer::BlockSize;
+						// Rules set density of their attributes.
+						float ruleDensities[Heightfield::MaxAttributes] = { 0.0f };
+						if (!m_rules.empty())
 						{
-							const float w = rangeWeight(height, rule.minHeight, rule.maxHeight, rule.heightBlend) * rangeWeight(slope, rule.minSlope, rule.maxSlope, rule.slopeBlend);
-							float& density = ruleDensities[clamp(rule.attribute, 0, Heightfield::MaxAttributes - 1)];
-							density = std::max(density, w);
+							const float slope = gridSlope(inoutHeightfield, x, z, spacingX, spacingZ);
+							const float height = gridWorldHeight(inoutHeightfield, x, z);
+							for (const Rule& rule : m_rules)
+							{
+								const float w = rangeWeight(height, rule.minHeight, rule.maxHeight, rule.heightBlend) * rangeWeight(slope, rule.minSlope, rule.maxSlope, rule.slopeBlend);
+								float& density = ruleDensities[clamp(rule.attribute, 0, Heightfield::MaxAttributes - 1)];
+								density = std::max(density, w);
+							}
 						}
-					}
 
-					for (int32_t a = 0; a < Heightfield::MaxAttributes; ++a)
-					{
-						if (!written[a])
-							continue;
+						for (int32_t a = 0; a < Heightfield::MaxAttributes; ++a)
+						{
+							if (!written[a])
+								continue;
 
-						const uint8_t below = inoutHeightfield->getGridAttributeDensity(x, z, (uint8_t)a);
-						uint8_t density = below;
+							const uint8_t below = inoutHeightfield->getGridAttributeDensity(x, z, (uint8_t)a);
+							uint8_t density = below;
 
-						if (ruled[a])
-							density = (uint8_t)(ruleDensities[a] * 255.0f + 0.5f);
+							if (ruled[a])
+								density = (uint8_t)(ruleDensities[a] * 255.0f + 0.5f);
 
-						// Shapes are drawn last, over rules.
-						if (!shapeCoverage[a].empty() && shapeCoverage[a][i] > 0.0f)
-							density = (uint8_t)((density / 255.0f * (1.0f - shapeCoverage[a][i]) + shapeDensities[a][i]) * 255.0f + 0.5f);
+							// Shapes are drawn last, over rules.
+							if (!shapeCoverage[a].empty() && shapeCoverage[a][i] > 0.0f)
+								density = (uint8_t)((density / 255.0f * (1.0f - shapeCoverage[a][i]) + shapeDensities[a][i]) * 255.0f + 0.5f);
 
-						// Masked attributes keep their density from below outside of their mask.
-						if (!maskCoverage[a].empty())
-							density = (uint8_t)(lerp(below / 255.0f, density / 255.0f, maskCoverage[a][i]) * 255.0f + 0.5f);
+							// Masked attributes keep their density from below outside of their mask.
+							if (!maskCoverage[a].empty())
+								density = (uint8_t)(lerp(below / 255.0f, density / 255.0f, maskCoverage[a][i]) * 255.0f + 0.5f);
 
-						if (density != below)
-							inoutHeightfield->setGridAttribute(x, z, (uint8_t)a, density);
+							if (density != below)
+								inoutHeightfield->setGridAttribute(x, z, (uint8_t)a, density);
+						}
 					}
 				}
 			}
 		}
-	}
+	});
 }
 
 void AttributeLayer::serialize(ISerializer& s)
 {
+	T_ASSERT(s.getVersion< AttributeLayer >() >= 3);
 	HeightfieldAssetLayer::serialize(s);
 	s >> MemberAlignedVector< Rule, MemberComposite< Rule > >(L"rules", m_rules);
-
-	if (s.getVersion< AttributeLayer >() >= 1)
-	{
-		s >> Member< Path >(L"fileName", m_fileName);
-		s >> Member< float >(L"falloff", m_falloff, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
-		s >> MemberAlignedVector< Shapes, MemberComposite< Shapes > >(L"shapes", m_shapes, AttributePrivate());
-	}
-
-	if (s.getVersion< AttributeLayer >() >= 2)
-		s >> MemberAlignedVector< Mask, MemberComposite< Mask > >(L"masks", m_masks, AttributePrivate());
+	s >> Member< Path >(L"fileName", m_fileName);
+	s >> Member< float >(L"falloff", m_falloff, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
+	s >> MemberAlignedVector< Shapes, MemberComposite< Shapes > >(L"shapes", m_shapes, AttributePrivate());
+	s >> MemberAlignedVector< Mask, MemberComposite< Mask > >(L"masks", m_masks, AttributePrivate());
 }
 
 bool AttributeLayer::importShapes(const Path& assetPath)

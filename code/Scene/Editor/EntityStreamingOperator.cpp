@@ -45,6 +45,7 @@ namespace
 const Guid c_billboardShader(L"{501CF7C5-084D-4294-9F5C-9F94F5017953}");
 const Guid c_billboardAlbedoSeed(L"{3A148E23-378A-4561-BFBD-805D3B571CCA}");
 const Guid c_billboardNormalSeed(L"{05132967-0D7C-4D29-B2AF-93AB0B9A9EFF}");
+const Guid c_billboardDepthSeed(L"{7C0D5A3E-92B4-4F1B-8E66-1B3D0A94C7F2}");
 const Guid c_billboardEntitySeed(L"{62658050-61A0-42DB-B19A-6B86F40EF839}");
 
 /*! Id of generated billboard texture or entity from hash of its source. */
@@ -249,6 +250,7 @@ bool EntityStreamingOperator::build(
 			resource::Id< render::Shader >(c_billboardShader),
 			resource::Id< render::ITexture >(billboard.albedoTexture),
 			resource::Id< render::ITexture >(billboard.normalTexture),
+			resource::Id< render::ITexture >(billboard.depthTexture),
 			billboard.angles,
 			billboard.elevations,
 			billboard.elevationFrom,
@@ -436,6 +438,30 @@ bool EntityStreamingOperator::createBillboard(
 		{
 			log::error << L"Entity streaming; unable to build billboard textures of \"" << entityData->getName() << L"\"." << Endl;
 			return false;
+		}
+
+		if (hlodData->getParallax())
+		{
+			const Guid depthTexture = billboardId(c_billboardDepthSeed, hash);
+
+			Ref< world::BillboardTextureAsset > depthAsset = new world::BillboardTextureAsset(
+				sourceEntityData,
+				world::BillboardTextureAsset::Content::Depth,
+				hlodData->getAngles(),
+				hlodData->getElevations(),
+				hlodData->getElevationFrom(),
+				hlodData->getElevationTo(),
+				hlodData->getTileSize(),
+				size,
+				offset);
+
+			if (!pipelineBuilder->buildAdHocOutput(depthAsset, depthTexture))
+			{
+				log::error << L"Entity streaming; unable to build billboard depth texture of \"" << entityData->getName() << L"\"." << Endl;
+				return false;
+			}
+
+			billboard.depthTexture = depthTexture;
 		}
 
 		billboard.albedoTexture = albedoTexture;

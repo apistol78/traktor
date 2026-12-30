@@ -230,6 +230,10 @@ std::wstring GlslShader::getGeneratedShader(
 		ss << L"#extension GL_EXT_ray_query : enable" << Endl;
 	}
 
+	// Script nodes can be emitted in any stage; let them know when in fragment stage.
+	if (m_shaderType == StFragment)
+		ss << L"#define T_FRAGMENT_SHADER 1" << Endl;
+
 	ss << Endl;
 
 	PrecisionHint precisionHint = PrecisionHint::Undefined;

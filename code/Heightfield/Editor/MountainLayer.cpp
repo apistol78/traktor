@@ -35,60 +35,62 @@ const int32_t c_coverageOctaves = 3;
 
 T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.hf.MountainLayer", 2, MountainLayer, HeightfieldAssetLayer)
 
-void MountainLayer::apply(VirtualHeightfield* inoutHeightfield) const
+void MountainLayer::apply(const db::Instance* assetInstance, const HeightfieldAsset* asset, VirtualHeightfield* inoutHeightfield) const
 {
 	if (m_scale <= 0.0f || m_coverageScale <= 0.0f)
 		return;
 
 	// Coverage of footprint scale coverage of mountains, unless layer has no footprint file; flow mode need distance into footprint.
 	const bool flow = m_flow && !m_footprint.empty() && m_flowSpacing > 0.0f;
-	AlignedVector< float > footprintHeights;
-	AlignedVector< float > footprint;
-	AlignedVector< float > distances;
 
-	const VirtualHeightfield::Region& region = inoutHeightfield->getRegion();
-	for (int32_t bz = region.z0; bz < region.z1; bz += ShapeLayer::BlockSize)
-	{
-		for (int32_t bx = region.x0; bx < region.x1; bx += ShapeLayer::BlockSize)
+	inoutHeightfield->forEachTile([&](const VirtualHeightfield::Region& region) {
+		AlignedVector< float > footprintHeights;
+		AlignedVector< float > footprint;
+		AlignedVector< float > distances;
+		for (int32_t bz = region.z0; bz < region.z1; bz += ShapeLayer::BlockSize)
 		{
-			if (flow)
-				ShapeLayer::signedDistance(m_footprintShapes, inoutHeightfield, bx, bz, distances);
-			else if (!m_footprint.empty())
-				ShapeLayer::rasterize(m_footprintShapes, m_footprintFalloff, inoutHeightfield, bx, bz, footprintHeights, footprint);
-
-			for (int32_t z = bz; z < std::min(bz + ShapeLayer::BlockSize, region.z1); ++z)
+			for (int32_t bx = region.x0; bx < region.x1; bx += ShapeLayer::BlockSize)
 			{
-				for (int32_t x = bx; x < std::min(bx + ShapeLayer::BlockSize, region.x1); ++x)
+				if (flow)
+					ShapeLayer::signedDistance(m_footprintShapes, inoutHeightfield, bx, bz, std::min(ShapeLayer::BlockSize, region.x1 - bx), std::min(ShapeLayer::BlockSize, region.z1 - bz), distances);
+				else if (!m_footprint.empty())
+					ShapeLayer::rasterize(m_footprintShapes, m_footprintFalloff, inoutHeightfield, bx, bz, footprintHeights, footprint);
+
+				for (int32_t z = bz; z < std::min(bz + ShapeLayer::BlockSize, region.z1); ++z)
 				{
-					const size_t i = (x - bx) + (size_t)(z - bz) * ShapeLayer::BlockSize;
-					float f = !footprint.empty() ? footprint[i] : 1.0f;
-					if (flow)
+					for (int32_t x = bx; x < std::min(bx + ShapeLayer::BlockSize, region.x1); ++x)
 					{
-						const float t = (m_footprintFalloff > 0.0f) ? clamp(distances[i] / m_footprintFalloff, 0.0f, 1.0f) : (distances[i] > 0.0f ? 1.0f : 0.0f);
-						f = t * t * (3.0f - 2.0f * t);
+						const size_t i = (x - bx) + (size_t)(z - bz) * ShapeLayer::BlockSize;
+						float f = !footprint.empty() ? footprint[i] : 1.0f;
+						if (flow)
+						{
+							const float t = (m_footprintFalloff > 0.0f) ? clamp(distances[i] / m_footprintFalloff, 0.0f, 1.0f) : (distances[i] > 0.0f ? 1.0f : 0.0f);
+							f = t * t * (3.0f - 2.0f * t);
+						}
+						if (f <= 0.0f)
+							continue;
+
+						float worldX, worldZ;
+						inoutHeightfield->gridToWorld(x, z, worldX, worldZ);
+						const float coverage = clamp(m_coverage + m_coverageVariation * fbmNoise(worldX / m_coverageScale, worldZ / m_coverageScale, c_coverageOctaves, (uint32_t)m_coverageSeed), 0.0f, 1.0f) * f;
+						const float ridge = flow ? ridgedNoise(worldX / m_scale, distances[i] / m_flowSpacing, worldZ / m_scale, m_octaves, (uint32_t)m_seed) : ridgedNoise(worldX / m_scale, worldZ / m_scale, m_octaves, (uint32_t)m_seed);
+						const float below = inoutHeightfield->unitToWorld(inoutHeightfield->getGridHeightNearest(x, z));
+
+						float height = below + m_height * coverage * ridge * ridge;
+						if (height > m_capHeight)
+							height = (m_capSoftness > 0.0f) ? m_capHeight + m_capSoftness * std::tanh((height - m_capHeight) / m_capSoftness) : m_capHeight;
+
+						inoutHeightfield->setGridHeight(x, z, inoutHeightfield->worldToUnit(height));
 					}
-					if (f <= 0.0f)
-						continue;
-
-					float worldX, worldZ;
-					inoutHeightfield->gridToWorld(x, z, worldX, worldZ);
-					const float coverage = clamp(m_coverage + m_coverageVariation * fbmNoise(worldX / m_coverageScale, worldZ / m_coverageScale, c_coverageOctaves, (uint32_t)m_coverageSeed), 0.0f, 1.0f) * f;
-					const float ridge = flow ? ridgedNoise(worldX / m_scale, distances[i] / m_flowSpacing, worldZ / m_scale, m_octaves, (uint32_t)m_seed) : ridgedNoise(worldX / m_scale, worldZ / m_scale, m_octaves, (uint32_t)m_seed);
-					const float below = inoutHeightfield->unitToWorld(inoutHeightfield->getGridHeightNearest(x, z));
-
-					float height = below + m_height * coverage * ridge * ridge;
-					if (height > m_capHeight)
-						height = (m_capSoftness > 0.0f) ? m_capHeight + m_capSoftness * std::tanh((height - m_capHeight) / m_capSoftness) : m_capHeight;
-
-					inoutHeightfield->setGridHeight(x, z, inoutHeightfield->worldToUnit(height));
 				}
 			}
 		}
-	}
+	});
 }
 
 void MountainLayer::serialize(ISerializer& s)
 {
+	T_ASSERT(s.getVersion< MountainLayer >() >= 2);
 	HeightfieldAssetLayer::serialize(s);
 	s >> Member< int32_t >(L"seed", m_seed);
 	s >> Member< float >(L"scale", m_scale, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
@@ -100,19 +102,11 @@ void MountainLayer::serialize(ISerializer& s)
 	s >> Member< float >(L"coverageVariation", m_coverageVariation, AttributeRange(0.0f, 1.0f));
 	s >> Member< float >(L"capHeight", m_capHeight, AttributeUnit(UnitType::Metres));
 	s >> Member< float >(L"capSoftness", m_capSoftness, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
-
-	if (s.getVersion< MountainLayer >() >= 1)
-	{
-		s >> Member< Path >(L"footprint", m_footprint);
-		s >> Member< float >(L"footprintFalloff", m_footprintFalloff, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
-		s >> MemberAlignedVector< ShapeLayer::Shape, MemberComposite< ShapeLayer::Shape > >(L"footprintShapes", m_footprintShapes, AttributePrivate());
-	}
-
-	if (s.getVersion< MountainLayer >() >= 2)
-	{
-		s >> Member< bool >(L"flow", m_flow);
-		s >> Member< float >(L"flowSpacing", m_flowSpacing, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
-	}
+	s >> Member< Path >(L"footprint", m_footprint);
+	s >> Member< float >(L"footprintFalloff", m_footprintFalloff, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
+	s >> MemberAlignedVector< ShapeLayer::Shape, MemberComposite< ShapeLayer::Shape > >(L"footprintShapes", m_footprintShapes, AttributePrivate());
+	s >> Member< bool >(L"flow", m_flow);
+	s >> Member< float >(L"flowSpacing", m_flowSpacing, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
 }
 
 bool MountainLayer::importFootprint(const Path& assetPath)

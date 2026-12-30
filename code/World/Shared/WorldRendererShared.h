@@ -78,7 +78,7 @@ protected:
 		float shadowDepthScale;	//!< Converts metric bias to shadow map depth, scaled by inverse squared depth.
 		float shadowTexelScale;	//!< World size of a shadow map texel per unit of depth.
 		float rangeRadius[4];
-		float position[4];	//!< W is 1 if light mask should be applied to a directional light, otherwise 0.
+		float position[4];
 		float direction[4];
 		float color[4];
 		float viewToLight0[4];
@@ -86,6 +86,10 @@ protected:
 		float viewToLight2[4];
 		float viewToLight3[4];
 		float atlasTransform[4];
+		float maskTransform0[4];	//!< First row of view to mask texture transform.
+		float maskTransform1[4];	//!< Second row of view to mask texture transform.
+		int32_t maskMap;	//!< Bindless index of mask texture, -1 if light isn't masked.
+		int32_t unused[3];
 	};
 
 #pragma pack()

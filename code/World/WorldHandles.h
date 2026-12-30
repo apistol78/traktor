@@ -70,8 +70,6 @@ struct T_DLLCLASS ShaderParameter
 	static const render::Handle LastWorldView;
 	static const render::Handle LightIndexSBuffer;
 	static const render::Handle LightMap;
-	static const render::Handle LightMaskMap;
-	static const render::Handle LightMaskTransform;
 	static const render::Handle LightSBuffer;
 	static const render::Handle LightCount;
 	static const render::Handle MagicCoeffs;

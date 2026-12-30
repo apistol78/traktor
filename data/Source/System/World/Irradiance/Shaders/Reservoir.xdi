@@ -26,6 +26,10 @@ void Reservoir_Update(
 	float rnd01
 )
 {
+	// Discard invalid samples; they would persist and spread through reuse.
+	if (isnan(w) || isinf(w))
+		return;
+
 	if (w <= 0.0f)
 	{
 		reservoir.M += 1.0f;
@@ -55,7 +59,8 @@ vec3 Reservoir_GetRadiance(World_Reservoir_Type r)
 		(P_hat > 0.0f && r.M > 0.0f) ?
 		clamp(1.0f / P_hat, 0.0f, FireflyClamp) * (r.W_sum / r.M) :
 		0.0f;
-	return r.radiance * w;
+	const vec3 radiance = r.radiance * w;
+	return (any(isnan(radiance)) || any(isinf(radiance))) ? vec3(0.0f) : radiance;
 }
 
 ]]></text>

@@ -51,5 +51,20 @@
 			<type>Float4</type>
 			<length>0</length>
 		</item>
+		<item>
+			<name>MaskTransform0</name>
+			<type>Float4</type>
+			<length>0</length>
+		</item>
+		<item>
+			<name>MaskTransform1</name>
+			<type>Float4</type>
+			<length>0</length>
+		</item>
+		<item>
+			<name>MaskMap</name>
+			<type>Integer1</type>
+			<length>0</length>
+		</item>
 	</elements>
 </object>

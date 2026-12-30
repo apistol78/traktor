@@ -26,7 +26,7 @@ EditLayer::EditLayer(const std::wstring& name)
 {
 }
 
-void EditLayer::apply(VirtualHeightfield* inoutHeightfield) const
+void EditLayer::apply(const db::Instance* assetInstance, const HeightfieldAsset* asset, VirtualHeightfield* inoutHeightfield) const
 {
 	const EditLayerData data(inoutHeightfield, getId());
 	const VirtualHeightfield* samples = data.getSamples();
@@ -73,10 +73,9 @@ void EditLayer::apply(VirtualHeightfield* inoutHeightfield) const
 
 void EditLayer::serialize(ISerializer& s)
 {
+	T_ASSERT(s.getVersion< EditLayer >() >= 1);
 	HeightfieldAssetLayer::serialize(s);
-
-	if (s.getVersion< EditLayer >() >= 1)
-		s >> Member< bool >(L"delta", m_delta);
+	s >> Member< bool >(L"delta", m_delta);
 }
 
 }

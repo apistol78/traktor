@@ -162,6 +162,10 @@ Nacc = Nacc * (1.0f - TemporalFilter) + Nacc0 * TemporalFilter;
 Vacc /= float(N);
 Vacc = Vacc * (1.0f - TemporalFilter) + Vacc0 * TemporalFilter;
 
+// Reset invalid cells; they would persist and spread through temporal feedback.
+if (any(isnan(Nacc)) || any(isinf(Nacc)))
+	Nacc = vec3(0.0f);
+
 imageStore($Output, pt, vec4(Nacc, Vacc));
 
 ]]></script>

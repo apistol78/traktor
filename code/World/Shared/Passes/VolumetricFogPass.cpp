@@ -21,7 +21,6 @@
 #include "Render/Shader.h"
 #include "Resource/IResourceManager.h"
 #include "World/Entity/FogComponent.h"
-#include "World/Entity/LightComponent.h"
 #include "World/IEntityRenderer.h"
 #include "World/IrradianceGrid.h"
 #include "World/IWorldRenderer.h"
@@ -229,8 +228,6 @@ render::RGTexture VolumetricFogPass::setup(
 		renderBlock->programParams->setBufferViewParameter(ShaderParameter::TileSBuffer, tileSBuffer->getBufferView());
 		renderBlock->programParams->setBufferViewParameter(ShaderParameter::LightIndexSBuffer, lightIndexSBuffer->getBufferView());
 		renderBlock->programParams->setBufferViewParameter(ShaderParameter::LightSBuffer, lightSBuffer->getBufferView());
-
-		LightComponent::setupSharedParameters(gatheredView.maskedDirectionalLight, view, whiteTexture, renderBlock->programParams);
 
 		if (shadowAtlasTargetSet != nullptr)
 		{

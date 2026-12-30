@@ -8,6 +8,7 @@
  */
 #include "Terrain/Editor/AlignToTerrainOperator.h"
 
+#include "Core/Containers/SmallSet.h"
 #include "Core/Io/IStream.h"
 #include "Core/Log/Log.h"
 #include "Core/Math/Const.h"
@@ -448,7 +449,14 @@ bool AlignToTerrainOperator::transform(
 	if (virtualHeightfield.getSize() <= 0)
 		return true;
 
-	const AlignedVector< std::wstring >& layerFilters = data->getLayers();
+	SmallSet< Guid > layerIds;
+	for (auto layer : data->getLayers())
+	{
+		const Guid layerId = world::PropertyEntityReference::get(layer);
+		if (layerId.isNotNull())
+			layerIds.insert(layerId);
+	}
+
 	const AlignToTerrainOperationData::Orientation orientation = data->getOrientation();
 	const AlignToTerrainOperationData::GroundFit groundFit = data->getGroundFit();
 	const Vector4 up(0.0f, 1.0f, 0.0f, 0.0f);
@@ -478,14 +486,14 @@ bool AlignToTerrainOperator::transform(
 		if (!layer)
 			continue;
 
-		if (std::find(layerFilters.begin(), layerFilters.end(), layer->getName()) == layerFilters.end())
+		if (layerIds.find(layer->getId()) == layerIds.end())
 			continue;
 
 		auto group = layer->getComponent< world::GroupComponentData >();
 		if (!group)
 			continue;
 
-		LayerAlignments& layerAlignments = m_layerAlignments[layer->getName()];
+		LayerAlignments& layerAlignments = m_layerAlignments[layer->getId()];
 		if (layerAlignments.hash != hash.get())
 			layerAlignments.alignments.clear();
 		layerAlignments.hash = hash.get();

@@ -13,6 +13,7 @@
 #include "Core/Math/MathUtils.h"
 #include "Core/Misc/Murmur3.h"
 #include "Core/Misc/String.h"
+#include "Core/Thread/JobManager.h"
 #include "Database/Instance.h"
 #include "Heightfield/Editor/HeightfieldAsset.h"
 #include "Heightfield/Editor/HeightfieldOverview.h"
@@ -130,7 +131,7 @@ void copySamples(const Heightfield* source, int32_t sourceX, int32_t sourceZ, He
 T_IMPLEMENT_RTTI_CLASS(L"traktor.hf.VirtualHeightfield", VirtualHeightfield, Object)
 
 VirtualHeightfield::VirtualHeightfield(const db::Instance* instance, const HeightfieldAsset* asset)
-	: VirtualHeightfield(instance, asset, asset->getTileCount(), TileStorage(instance, c_name, asset->getWorldExtent(), asset->getTileCount()).readTileSize())
+	: VirtualHeightfield(instance, asset, asset->getTileCount(), asset->getTileSize())
 {
 }
 
@@ -202,7 +203,7 @@ const VirtualHeightfield* VirtualHeightfield::getOverview() const
 		if (!m_overview->haveSamples(0, 0))
 		{
 			for (int32_t i = 0; i < m_tileCount * m_tileCount; ++i)
-				filterOverview(i % m_tileCount, i / m_tileCount);
+				filterOverview(i % m_tileCount, i / m_tileCount, { 0, 0, m_tileSize, m_tileSize });
 		}
 	}
 	return m_overview;
@@ -427,12 +428,64 @@ void VirtualHeightfield::clear()
 
 			Tile& tile = loadTile(tileX, tileZ, true);
 			if (!tile.heightfield || (x1 - x0 == m_tileSize && z1 - z0 == m_tileSize))
+			{
 				tile.heightfield = m_storage->createTile(m_tileSize, tileX, tileZ);
+				tile.region = { 0, 0, m_tileSize, m_tileSize };
+			}
 			else
+			{
 				copySamples(empty, 0, 0, tile.heightfield, x0, z0, x1 - x0, z1 - z0);
+				tile.region = { std::min(tile.region.x0, x0), std::min(tile.region.z0, z0), std::max(tile.region.x1, x1), std::max(tile.region.z1, z1) };
+			}
 			tile.modified = true;
 		}
 	}
+}
+
+void VirtualHeightfield::forEachTile(const std::function< void(const Region&) >& fn)
+{
+	if (m_region.x0 >= m_region.x1 || m_region.z0 >= m_region.z1)
+		return;
+
+	const int32_t tileX0 = m_region.x0 / m_tileSize;
+	const int32_t tileZ0 = m_region.z0 / m_tileSize;
+	const int32_t tileX1 = (m_region.x1 - 1) / m_tileSize;
+	const int32_t tileZ1 = (m_region.z1 - 1) / m_tileSize;
+
+	// Tiles, also those next to region, are loaded first since loading isn't thread safe.
+	m_keepTiles = true;
+	for (int32_t tileZ = std::max(tileZ0 - 1, 0); tileZ <= std::min(tileZ1 + 1, m_tileCount - 1); ++tileZ)
+	{
+		for (int32_t tileX = std::max(tileX0 - 1, 0); tileX <= std::min(tileX1 + 1, m_tileCount - 1); ++tileX)
+		{
+			const bool modify = tileX >= tileX0 && tileX <= tileX1 && tileZ >= tileZ0 && tileZ <= tileZ1;
+			Tile& tile = loadTile(tileX, tileZ, modify);
+			if (modify && !tile.heightfield)
+			{
+				tile.heightfield = m_storage->createTile(m_tileSize, tileX, tileZ);
+				tile.region = { 0, 0, m_tileSize, m_tileSize };
+			}
+		}
+	}
+
+	AlignedVector< Job::task_t > tasks;
+	for (int32_t tileZ = tileZ0; tileZ <= tileZ1; ++tileZ)
+	{
+		for (int32_t tileX = tileX0; tileX <= tileX1; ++tileX)
+		{
+			const Region part = {
+				std::max(m_region.x0, tileX * m_tileSize),
+				std::max(m_region.z0, tileZ * m_tileSize),
+				std::min(m_region.x1, (tileX + 1) * m_tileSize),
+				std::min(m_region.z1, (tileZ + 1) * m_tileSize)
+			};
+			tasks.push_back([&fn, part]() {
+				fn(part);
+			});
+		}
+	}
+	JobManager::getInstance().fork(tasks.c_ptr(), tasks.size());
+	m_keepTiles = false;
 }
 
 void VirtualHeightfield::gridToWorld(float gridX, float gridZ, float& outWorldX, float& outWorldZ) const
@@ -471,8 +524,9 @@ bool VirtualHeightfield::save()
 			return false;
 
 		if (overview != this)
-			filterOverview(i % m_tileCount, i / m_tileCount);
+			filterOverview(i % m_tileCount, i / m_tileCount, tile.region);
 		tile.modified = false;
+		tile.region = Tile().region;
 	}
 
 	m_empty = false;
@@ -520,9 +574,22 @@ Heightfield* VirtualHeightfield::modifyTile(int32_t& inoutX, int32_t& inoutZ)
 
 	Tile& tile = loadTile(tileX, tileZ, true);
 	if (!tile.heightfield)
+	{
 		tile.heightfield = m_storage->createTile(m_tileSize, tileX, tileZ);
+		tile.region = { 0, 0, m_tileSize, m_tileSize };
+	}
 
-	tile.modified = true;
+	// Only written when changed, since tiles modified by other threads are adjacent in memory.
+	if (!tile.modified)
+		tile.modified = true;
+	if (inoutX < tile.region.x0)
+		tile.region.x0 = inoutX;
+	if (inoutZ < tile.region.z0)
+		tile.region.z0 = inoutZ;
+	if (inoutX >= tile.region.x1)
+		tile.region.x1 = inoutX + 1;
+	if (inoutZ >= tile.region.z1)
+		tile.region.z1 = inoutZ + 1;
 	return tile.heightfield;
 }
 
@@ -545,7 +612,7 @@ VirtualHeightfield::Tile& VirtualHeightfield::loadTile(int32_t tileX, int32_t ti
 		tile.heightfield = nullptr;
 	}
 
-	for (size_t i = 0; m_loaded.size() >= c_maxTiles && i < m_loaded.size();)
+	for (size_t i = 0; !m_keepTiles && m_loaded.size() >= c_maxTiles && i < m_loaded.size();)
 	{
 		if (m_tiles[m_loaded[i]].modified)
 			++i;
@@ -559,7 +626,7 @@ VirtualHeightfield::Tile& VirtualHeightfield::loadTile(int32_t tileX, int32_t ti
 	return tile;
 }
 
-void VirtualHeightfield::filterOverview(int32_t tileX, int32_t tileZ) const
+void VirtualHeightfield::filterOverview(int32_t tileX, int32_t tileZ, const Region& region) const
 {
 	const Tile& tile = loadTile(tileX, tileZ, true);
 	if (!tile.heightfield)
@@ -568,7 +635,7 @@ void VirtualHeightfield::filterOverview(int32_t tileX, int32_t tileZ) const
 	int32_t x = 0, z = 0;
 	Heightfield* overview = m_overview->modifyTile(x, z);
 	const int32_t step = m_size / overview->getSize();
-	HeightfieldOverview::filter(tile.heightfield, step, overview, tileX * m_tileSize / step, tileZ * m_tileSize / step);
+	HeightfieldOverview::filter(tile.heightfield, region, step, overview, tileX * m_tileSize / step, tileZ * m_tileSize / step);
 }
 
 }

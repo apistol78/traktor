@@ -10,6 +10,7 @@
 
 #include "Core/Containers/AlignedVector.h"
 #include "Core/Containers/SmallMap.h"
+#include "Core/Math/Vector4.h"
 #include "Core/Ref.h"
 #include "World/IEntityRenderer.h"
 
@@ -73,6 +74,8 @@ private:
 		const render::Shader* shader;
 		render::ITexture* albedoTexture;
 		render::ITexture* normalTexture;
+		render::ITexture* depthTexture; //!< Null if quads are flat.
+		Vector4 atlas;
 		uint32_t offset; //!< First index.
 		uint32_t count;  //!< Number of triangles.
 	};

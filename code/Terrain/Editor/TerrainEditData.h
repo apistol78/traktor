@@ -103,6 +103,7 @@ public:
 	bool writeHeightfield();
 
 private:
+	Ref< const db::Instance > m_assetInstance;
 	Ref< const hf::HeightfieldAsset > m_asset;
 	Ref< hf::VirtualHeightfield > m_merged; //!< Output of all layers.
 	Ref< hf::VirtualHeightfield > m_level;	//!< Output of layers up to edit layer, never saved; same as merged if edit layer is top, or without edit layer.

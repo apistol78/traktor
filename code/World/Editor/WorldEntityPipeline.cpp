@@ -58,6 +58,7 @@ bool WorldEntityPipeline::buildDependencies(
 		pipelineDepends->addDependency(billboardComponentData->getShader(), editor::PdfBuild | editor::PdfResource);
 		pipelineDepends->addDependency(billboardComponentData->getAlbedoTexture(), editor::PdfBuild | editor::PdfResource);
 		pipelineDepends->addDependency(billboardComponentData->getNormalTexture(), editor::PdfBuild | editor::PdfResource);
+		pipelineDepends->addDependency(billboardComponentData->getDepthTexture(), editor::PdfBuild | editor::PdfResource);
 	}
 	else if (auto colorCorrectionComponentData = dynamic_type_cast< const ColorCorrectionComponentData* >(sourceAsset))
 		pipelineDepends->addDependency(colorCorrectionComponentData->getColorGrading(), editor::PdfBuild | editor::PdfResource);

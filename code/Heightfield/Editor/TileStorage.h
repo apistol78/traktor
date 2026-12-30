@@ -44,9 +44,6 @@ public:
 	 */
 	explicit TileStorage(const db::Instance* instance, const std::wstring& name, const Vector4& worldExtent, int32_t tileCount, bool uncompressed = false);
 
-	//! Samples along each side of tiles, read from first stored tile; zero if no tile is stored.
-	int32_t readTileSize() const;
-
 	//! Tile without samples, positioned in world.
 	Ref< Heightfield > createTile(int32_t tileSize, int32_t tileX, int32_t tileZ) const;
 

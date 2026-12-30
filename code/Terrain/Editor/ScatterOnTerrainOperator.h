@@ -19,8 +19,6 @@
 #include "Scene/Editor/ISceneOperator.h"
 #include "Terrain/Editor/ScatterOnTerrainOperationData.h"
 
-#include <string>
-
 // import/export mechanism.
 #undef T_DLLCLASS
 #if defined(T_TERRAIN_EDITOR_EXPORT)

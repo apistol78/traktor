@@ -34,6 +34,7 @@ uint32_t FlattenBrush::begin(float x, float y, const State& state)
 	m_fallOff = state.falloff;
 	m_strength = abs(state.strength) * 0.05f;
 	m_alternative = (state.strength < 0.0f);
+	m_heights.clear();
 
 	if (!m_explicit)
 		m_height = m_data->getGridHeightNearest(x, y);
@@ -43,6 +44,7 @@ uint32_t FlattenBrush::begin(float x, float y, const State& state)
 
 void FlattenBrush::apply(float x, float y)
 {
+	const int32_t size = m_data->getSize();
 	for (int32_t iy = -m_radius; iy <= m_radius; ++iy)
 	{
 		for (int32_t ix = -m_radius; ix <= m_radius; ++ix)
@@ -54,18 +56,27 @@ void FlattenBrush::apply(float x, float y)
 			if (abs(a) <= FUZZY_EPSILON)
 				continue;
 
-			const float gx = x + ix;
-			const float gy = y + iy;
-			const float h = m_data->getGridHeightNearest(gx, gy);
+			const int32_t gx = (int32_t)x + ix;
+			const int32_t gy = (int32_t)y + iy;
+			if (gx < 0 || gy < 0 || gx >= size || gy >= size)
+				continue;
 
-			if (!m_alternative || h < m_height)
-				m_data->setGridHeight(gx, gy, lerp(h, m_height, a));
+			// Accumulate unquantized since a step can be smaller than height resolution.
+			const auto it = m_heights.find(gx + gy * size);
+			float h = (it != m_heights.end()) ? it->second : m_data->getGridHeightNearest(gx, gy);
+			if (m_alternative && h >= m_height)
+				continue;
+
+			h = lerp(h, m_height, a);
+			m_heights[gx + gy * size] = h;
+			m_data->setGridHeight(gx, gy, h);
 		}
 	}
 }
 
 void FlattenBrush::end(float x, float y)
 {
+	m_heights.clear();
 }
 
 void FlattenBrush::setHeight(float height)

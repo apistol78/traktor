@@ -9,6 +9,7 @@
 #include "Terrain/Editor/ScatterOnTerrainOperator.h"
 
 #include "Core/Containers/AlignedVector.h"
+#include "Core/Containers/SmallSet.h"
 #include "Core/Log/Log.h"
 #include "Core/Math/Const.h"
 #include "Core/Math/MathUtils.h"
@@ -46,7 +47,6 @@ namespace traktor::terrain
 namespace
 {
 
-const Guid c_layerIdSeed(L"{4F2B8C61-7D3E-4A95-B1C8-2E6F9A0D5B37}");
 const Guid c_entityIdSeed(L"{A93D5E07-1C64-4B8F-9E2A-7F0B3C8D6E14}");
 
 //! Maximum entity nesting depth traversed when measuring bounding boxes.
@@ -274,12 +274,12 @@ bool ScatterOnTerrainOperator::transform(
 		if (grouped[firstLayer])
 			continue;
 
-		const std::wstring& targetLayerName = data->getLayers()[firstLayer].targetLayer;
+		const Guid targetLayerId = world::PropertyEntityReference::get(data->getLayers()[firstLayer].targetLayer);
 		AlignedVector< Scattering > scatterings;
 		for (int32_t layerIndex = firstLayer; layerIndex < (int32_t)data->getLayers().size(); ++layerIndex)
 		{
 			const auto& layer = data->getLayers()[layerIndex];
-			if (layer.targetLayer != targetLayerName)
+			if (world::PropertyEntityReference::get(layer.targetLayer) != targetLayerId)
 				continue;
 
 			grouped[layerIndex] = true;
@@ -308,12 +308,11 @@ bool ScatterOnTerrainOperator::transform(
 		if (scatterings.empty())
 			continue;
 
-		// Find, or create, layer which entities are added to.
-		RefArray< world::EntityData > layers = inoutSceneAsset->getLayers();
+		// Find layer which entities are added to.
 		world::EntityData* targetLayer = nullptr;
-		for (auto it : layers)
+		for (auto it : inoutSceneAsset->getLayers())
 		{
-			if (it && it->getName() == targetLayerName)
+			if (it && targetLayerId.isNotNull() && it->getId() == targetLayerId)
 			{
 				targetLayer = it;
 				break;
@@ -321,13 +320,9 @@ bool ScatterOnTerrainOperator::transform(
 		}
 		if (!targetLayer)
 		{
-			Ref< world::EntityData > layerEntityData = new world::EntityData();
-			const Guid& firstEntityId = data->getLayers()[scatterings.front().layer].entity;
-			layerEntityData->setId(c_layerIdSeed.permutation(firstEntityId));
-			layerEntityData->setName(targetLayerName);
-			layers.push_back(layerEntityData);
-			inoutSceneAsset->setLayers(layers);
-			targetLayer = layerEntityData;
+			for (const auto& scattering : scatterings)
+				log::warning << L"ScatterOnTerrain; target layer of \"" << scattering.entityData->getName() << L"\" is not a layer of scene, nothing scattered." << Endl;
+			continue;
 		}
 
 		world::GroupComponentData* group = targetLayer->getComponent< world::GroupComponentData >();
@@ -534,7 +529,7 @@ bool ScatterOnTerrainOperator::transform(
 		}
 
 		for (const auto& scattering : scatterings)
-			log::info << L"ScatterOnTerrain; scattered " << scattering.count << L" of at most " << data->getLayers()[scattering.layer].count << L" \"" << scattering.entityData->getName() << L"\" into layer \"" << targetLayerName << L"\"." << Endl;
+			log::info << L"ScatterOnTerrain; scattered " << scattering.count << L" of at most " << data->getLayers()[scattering.layer].count << L" \"" << scattering.entityData->getName() << L"\" into layer \"" << targetLayer->getName() << L"\"." << Endl;
 	}
 
 	// Few candidates are picked; keep twice as many so picking a few more doesn't sample again.
@@ -568,13 +563,20 @@ void ScatterOnTerrainOperator::getAvoidAreas(
 	const scene::SceneAsset* sceneAsset,
 	AlignedVector< AvoidArea >& outAvoidAreas) const
 {
-	const AlignedVector< std::wstring >& avoidLayers = data->getAvoidLayers();
+	SmallSet< Guid > avoidLayerIds;
+	for (auto avoidLayer : data->getAvoidLayers())
+	{
+		const Guid avoidLayerId = world::PropertyEntityReference::get(avoidLayer);
+		if (avoidLayerId.isNotNull())
+			avoidLayerIds.insert(avoidLayerId);
+	}
+
 	TransformContextPipelineCommon pipelineCommon(context);
 	boundingBoxCache_t boundingBoxCache;
 
 	for (auto layer : sceneAsset->getLayers())
 	{
-		if (!layer || std::find(avoidLayers.begin(), avoidLayers.end(), layer->getName()) == avoidLayers.end())
+		if (!layer || avoidLayerIds.find(layer->getId()) == avoidLayerIds.end())
 			continue;
 
 		auto group = layer->getComponent< world::GroupComponentData >();

@@ -9,10 +9,7 @@
 #include "Heightfield/Editor/EditLayerData.h"
 
 #include "Core/Misc/String.h"
-#include "Database/Instance.h"
-#include "Heightfield/Editor/HeightfieldAsset.h"
 #include "Heightfield/Editor/LayerMask.h"
-#include "Heightfield/Editor/TileStorage.h"
 #include "Heightfield/Editor/VirtualHeightfield.h"
 
 namespace traktor::hf
@@ -33,11 +30,6 @@ EditLayerData::EditLayerData(const VirtualHeightfield* heightfield, int32_t laye
 	: m_samples(new VirtualHeightfield(heightfield, getName(layerId), empty))
 	, m_mask(new LayerMask(heightfield, layerId, empty))
 {
-}
-
-int32_t EditLayerData::readTileSize(const db::Instance* instance, const HeightfieldAsset* asset, int32_t layerId)
-{
-	return TileStorage(instance, getName(layerId), asset->getWorldExtent(), asset->getTileCount()).readTileSize();
 }
 
 uint16_t EditLayerData::getMask(int32_t gridX, int32_t gridZ) const

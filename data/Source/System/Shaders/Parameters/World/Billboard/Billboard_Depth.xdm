@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <object type="traktor.db.LocalInstanceMeta" version="2">
-	<guid>{B82AD166-6836-4A56-B050-265B561C2BF5}</guid>
+	<guid>{E1B7A6D4-3C52-4E08-9A7F-5D2C81F04B36}</guid>
 	<primaryType>traktor.render.ParameterDeclaration</primaryType>
 	<blobs/>
 </object>

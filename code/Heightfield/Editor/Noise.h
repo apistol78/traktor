@@ -35,6 +35,27 @@ inline uint32_t noiseHash(int32_t x, int32_t y, int32_t z, uint32_t seed)
 	return noiseHash(x, z, seed ^ (uint32_t)y * 0x9e3779b1u);
 }
 
+/*! Table of unit vectors, evenly spaced around circle.
+ * \ingroup Heightfield
+ */
+struct NoiseDirections
+{
+	float x[65536];
+	float z[65536];
+
+	NoiseDirections()
+	{
+		for (int32_t i = 0; i < 65536; ++i)
+		{
+			const float a = i * (6.2831853f / 65536.0f);
+			x[i] = std::cos(a);
+			z[i] = std::sin(a);
+		}
+	}
+};
+
+inline const NoiseDirections c_noiseDirections;
+
 /*! Gradient noise, roughly in [-0.7, 0.7], with one lattice point per unit.
  * \ingroup Heightfield
  */
@@ -54,8 +75,8 @@ inline float gradientNoise(float x, float z, uint32_t seed)
 	const int32_t cz[] = { 0, 0, 1, 1 };
 	for (int32_t i = 0; i < 4; ++i)
 	{
-		const float a = (noiseHash(ix + cx[i], iz + cz[i], seed) & 0xffff) * (6.2831853f / 65536.0f);
-		g[i] = std::cos(a) * (dx - cx[i]) + std::sin(a) * (dz - cz[i]);
+		const uint32_t d = noiseHash(ix + cx[i], iz + cz[i], seed) & 0xffff;
+		g[i] = c_noiseDirections.x[d] * (dx - cx[i]) + c_noiseDirections.z[d] * (dz - cz[i]);
 	}
 
 	const float ab = g[0] + (g[1] - g[0]) * u;
@@ -90,9 +111,9 @@ inline float gradientNoise(float x, float y, float z, uint32_t seed)
 		const int32_t cz = (i >> 2) & 1;
 		const uint32_t h = noiseHash(ix + cx, iy + cy, iz + cz, seed);
 		const float gy = (h & 0xffff) * (2.0f / 65535.0f) - 1.0f;
-		const float a = (h >> 16) * (6.2831853f / 65536.0f);
+		const uint32_t d = h >> 16;
 		const float r = std::sqrt(std::max(1.0f - gy * gy, 0.0f));
-		g[i] = r * std::cos(a) * (dx - cx) + gy * (dy - cy) + r * std::sin(a) * (dz - cz);
+		g[i] = r * c_noiseDirections.x[d] * (dx - cx) + gy * (dy - cy) + r * c_noiseDirections.z[d] * (dz - cz);
 	}
 
 	const float x00 = g[0] + (g[1] - g[0]) * u;

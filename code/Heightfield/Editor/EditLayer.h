@@ -42,7 +42,7 @@ public:
 	//! Stored height, in units, of zero delta; world zero, as on empty tiles.
 	static constexpr uint16_t ZeroDelta = 32768;
 
-	virtual void apply(VirtualHeightfield* inoutHeightfield) const override final;
+	virtual void apply(const db::Instance* assetInstance, const HeightfieldAsset* asset, VirtualHeightfield* inoutHeightfield) const override final;
 
 	virtual void serialize(ISerializer& s) override final;
 

@@ -40,6 +40,7 @@ namespace traktor::hf
  * set path of shape, stroke wide. "traktor:offsetHeight" set path of shape as offset from heights below path, smoothed along path,
  * thus path follow terrain but is flat across. Shapes are drawn in document order and fade out over falloff; heights of a path are
  * averaged along path, over a span growing with distance from path, and between outlines where they meet.
+ * "traktor:falloff" set falloff of shape, in metres, otherwise falloff of layer is used.
  * "traktor:kind" set which layers use shape, shapes are of kind "paint" by default which this layer use.
  */
 class T_DLLCLASS ShapeLayer : public HeightfieldAssetLayer
@@ -60,11 +61,12 @@ public:
 		float endHeight = 0.0f;			 //!< Height, in metres, at end of path.
 		float width = 0.0f;				 //!< Width of path, in view box width normalized to 0-1.
 		bool relative = false;			 //!< Heights of path are offsets from heights below path; only stored by shape layer.
+		float falloff = -1.0f;			 //!< Distance, in metres, outside of shape over which heights fade out; negative use falloff of layer, only stored by shape layer.
 
 		void serialize(ISerializer& s);
 	};
 
-	virtual void apply(VirtualHeightfield* inoutHeightfield) const override final;
+	virtual void apply(const db::Instance* assetInstance, const HeightfieldAsset* asset, VirtualHeightfield* inoutHeightfield) const override final;
 
 	virtual void serialize(ISerializer& s) override final;
 
@@ -86,13 +88,16 @@ public:
 	 */
 	static bool readOutlines(const Path& assetPath, const Path& fileName, const std::function< void(const svg::Shape*, const Shape&) >& visit);
 
-	/*! Height of shapes, premultiplied by coverage, and coverage of shapes, fading out over falloff, at each sample of block starting at blockX, blockZ.
+	/*! Height of shapes, premultiplied by coverage, and coverage of shapes, fading out over falloff of shape or else falloff, at each sample of block starting at blockX, blockZ.
 	 * \param profiles Optional heights below each outline of shapes, at even spacing along outline, which heights of relative paths are offset from.
 	 */
 	static void rasterize(const AlignedVector< Shape >& shapes, float falloff, const VirtualHeightfield* heightfield, int32_t blockX, int32_t blockZ, AlignedVector< float >& outHeights, AlignedVector< float >& outCoverage, const AlignedVector< float >* profiles = nullptr);
 
-	//! Signed distance, in metres, to outlines of shapes within heightfield at each sample of block; positive inside of shapes.
-	static void signedDistance(const AlignedVector< Shape >& shapes, const VirtualHeightfield* heightfield, int32_t blockX, int32_t blockZ, AlignedVector< float >& outDistances);
+	/*! Signed distance, in metres, to outlines of shapes within heightfield at samples of block; positive inside of shapes.
+	 * \param width Samples along x, from start of block, which are evaluated.
+	 * \param height Samples along z, from start of block, which are evaluated.
+	 */
+	static void signedDistance(const AlignedVector< Shape >& shapes, const VirtualHeightfield* heightfield, int32_t blockX, int32_t blockZ, int32_t width, int32_t height, AlignedVector< float >& outDistances);
 
 private:
 	Path m_fileName;		 //!< SVG file, relative to asset path.

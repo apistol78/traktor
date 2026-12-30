@@ -21,13 +21,6 @@
 #	define T_DLLCLASS T_DLLIMPORT
 #endif
 
-namespace traktor::render
-{
-
-class ProgramParameters;
-
-}
-
 namespace traktor::world
 {
 
@@ -103,8 +96,6 @@ public:
 	render::ITexture* getMask() const { return m_mask; }
 
 	const Matrix44& getMaskTransform() const { return m_maskTransform; }
-
-	static void setupSharedParameters(const LightComponent* maskedLight, const Matrix44& view, render::ITexture* whiteTexture, render::ProgramParameters* parameters);
 
 private:
 	Entity* m_owner;

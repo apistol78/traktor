@@ -40,7 +40,8 @@ public:
 	enum class Content
 	{
 		Albedo,  //!< Flat surface color, with coverage in alpha.
-		Normals  //!< Surface normals in the space of each view, encoded as n * 0.5 + 0.5.
+		Normals, //!< Surface normals in the space of each view, encoded as n * 0.5 + 0.5.
+		Depth    //!< Distance along each view from its framed square, encoded as d / size + 0.5.
 	};
 
 	BillboardTextureAsset() = default;

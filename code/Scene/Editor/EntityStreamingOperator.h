@@ -84,6 +84,7 @@ private:
 	{
 		Guid albedoTexture;
 		Guid normalTexture;
+		Guid depthTexture; //!< Null if billboard has no parallax.
 		int32_t angles = 0;
 		int32_t elevations = 0;
 		float elevationFrom = 0.0f;

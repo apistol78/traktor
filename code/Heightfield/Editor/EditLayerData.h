@@ -19,17 +19,9 @@
 #	define T_DLLCLASS T_DLLIMPORT
 #endif
 
-namespace traktor::db
-{
-
-class Instance;
-
-}
-
 namespace traktor::hf
 {
 
-class HeightfieldAsset;
 class LayerMask;
 class VirtualHeightfield;
 
@@ -46,9 +38,6 @@ public:
 	 * \param empty Start without samples, thus nothing is read until saved.
 	 */
 	explicit EditLayerData(const VirtualHeightfield* heightfield, int32_t layerId, bool empty = false);
-
-	//! Size of tiles which samples are stored as; zero if nothing is stored.
-	static int32_t readTileSize(const db::Instance* instance, const HeightfieldAsset* asset, int32_t layerId);
 
 	const VirtualHeightfield* getSamples() const { return m_samples; }
 

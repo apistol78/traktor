@@ -9,7 +9,6 @@
 #include "Heightfield/Editor/RearrangeHeightfield.h"
 
 #include "Core/Containers/AlignedVector.h"
-#include "Core/Log/Log.h"
 #include "Core/Math/MathUtils.h"
 #include "Core/Math/Float.h"
 #include "Core/RefArray.h"
@@ -116,11 +115,6 @@ bool RearrangeHeightfield::rearrange(db::Instance* instance, const HeightfieldAs
 {
 	const VirtualHeightfield source(instance, asset);
 	VirtualHeightfield target(instance, asset, tileCount, tileSize);
-	if (source.getSize() <= 0)
-	{
-		log::error << L"Unable to rearrange heightfield; layers has never been evaluated." << Endl;
-		return false;
-	}
 
 	// All data is copied before any is written, since both are stored under same names.
 	RefArray< EditLayerData > data;
@@ -140,7 +134,10 @@ bool RearrangeHeightfield::rearrange(db::Instance* instance, const HeightfieldAs
 		if (!it->save())
 			return false;
 
-	asset->evaluate(&target);
+	target.clear();
+	for (const HeightfieldAssetLayer* layer : asset->getLayers())
+		layer->apply(instance, asset, &target);
+
 	return target.save();
 }
 

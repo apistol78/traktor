@@ -24,7 +24,6 @@ namespace traktor::hf
 {
 
 class HeightfieldAssetLayer;
-class VirtualHeightfield;
 
 /*! Heightfield asset.
  * \ingroup Heightfield
@@ -54,6 +53,11 @@ public:
 	//! Number of tiles along each side.
 	int32_t getTileCount() const { return m_tileCount; }
 
+	void setTileSize(int32_t tileSize) { m_tileSize = tileSize; }
+
+	//! Number of samples along each side of a tile.
+	int32_t getTileSize() const { return m_tileSize; }
+
 	//! Add layer on top, with an unused identifier.
 	void addLayer(HeightfieldAssetLayer* layer);
 
@@ -63,12 +67,10 @@ public:
 	//! Layers, bottom first.
 	const RefArray< HeightfieldAssetLayer >& getLayers() const { return m_layers; }
 
-	//! Replace region of heightfield with output of layers; only lowest layers if count isn't negative.
-	void evaluate(VirtualHeightfield* outHeightfield, int32_t layerCount = -1) const;
-
 private:
 	Vector4 m_worldExtent = Vector4::zero();
 	int32_t m_tileCount = 1;
+	int32_t m_tileSize = 1024;
 	int32_t m_nextLayerId = 1;
 	RefArray< HeightfieldAssetLayer > m_layers;
 };

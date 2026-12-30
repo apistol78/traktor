@@ -48,12 +48,15 @@ public:
 
 	int32_t getTileSize() const { return m_tileSize; }
 
+	bool getParallax() const { return m_parallax; }
+
 private:
 	int32_t m_angles = 8;
 	int32_t m_elevations = 1;
 	float m_elevationFrom = 0.0f;
 	float m_elevationTo = 0.0f;
 	int32_t m_tileSize = 256;
+	bool m_parallax = false;
 };
 
 }

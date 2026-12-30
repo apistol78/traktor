@@ -21,6 +21,8 @@ T_IMPLEMENT_RTTI_EDIT_CLASS(L"traktor.hf.HeightfieldTextureAsset", 1, Heightfiel
 
 void HeightfieldTextureAsset::serialize(ISerializer& s)
 {
+	T_ASSERT(s.getVersion() >= 1);
+
 	const MemberEnum< OutputType >::Key c_OutputType_Keys[] =
 	{
 		{ L"OtHeights", OtHeights },
@@ -28,17 +30,12 @@ void HeightfieldTextureAsset::serialize(ISerializer& s)
 		{ L"OtCuts", OtCuts },
 		{ 0 }
 	};
-
 	s >> resource::Member< Heightfield >(L"heightfield", m_heightfield);
 	s >> MemberEnum< OutputType >(L"output", m_output, c_OutputType_Keys);
 	s >> Member< float >(L"scale", m_scale);
-
-	if (s.getVersion() >= 1)
-	{
-		s >> Member< int32_t >(L"tileX", m_tileX);
-		s >> Member< int32_t >(L"tileZ", m_tileZ);
-		s >> Member< int32_t >(L"overviewSize", m_overviewSize);
-	}
+	s >> Member< int32_t >(L"tileX", m_tileX);
+	s >> Member< int32_t >(L"tileZ", m_tileZ);
+	s >> Member< int32_t >(L"overviewSize", m_overviewSize);
 }
 
 }

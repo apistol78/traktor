@@ -25,6 +25,7 @@ BillboardComponent::BillboardComponent(
 	const resource::Proxy< render::Shader >& shader,
 	const resource::Proxy< render::ITexture >& albedoTexture,
 	const resource::Proxy< render::ITexture >& normalTexture,
+	const resource::Proxy< render::ITexture >& depthTexture,
 	int32_t angles,
 	int32_t elevations,
 	float elevationFrom,
@@ -35,6 +36,7 @@ BillboardComponent::BillboardComponent(
 	: m_shader(shader)
 	, m_albedoTexture(albedoTexture)
 	, m_normalTexture(normalTexture)
+	, m_depthTexture(depthTexture)
 	, m_instances(instances)
 	, m_size(size)
 	, m_offset(offset)
@@ -55,6 +57,8 @@ BillboardComponent::BillboardComponent(
 
 	angles = max< int32_t >(angles, 1);
 	elevations = max< int32_t >(elevations, 1);
+
+	m_atlas = Vector4((float)angles, (float)elevations, m_size, 0.0f);
 
 	m_views.reserve(angles * elevations);
 
@@ -86,6 +90,7 @@ void BillboardComponent::destroy()
 	m_shader.clear();
 	m_albedoTexture.clear();
 	m_normalTexture.clear();
+	m_depthTexture.clear();
 	m_views.clear();
 }
 

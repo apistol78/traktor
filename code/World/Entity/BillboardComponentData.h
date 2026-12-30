@@ -49,6 +49,7 @@ public:
 		const resource::Id< render::Shader >& shader,
 		const resource::Id< render::ITexture >& albedoTexture,
 		const resource::Id< render::ITexture >& normalTexture,
+		const resource::Id< render::ITexture >& depthTexture,
 		int32_t angles,
 		int32_t elevations,
 		float elevationFrom,
@@ -69,6 +70,8 @@ public:
 
 	const resource::Id< render::ITexture >& getNormalTexture() const { return m_normalTexture; }
 
+	const resource::Id< render::ITexture >& getDepthTexture() const { return m_depthTexture; }
+
 	int32_t getAngles() const { return m_angles; }
 
 	int32_t getElevations() const { return m_elevations; }
@@ -84,7 +87,7 @@ public:
 	const AlignedVector< Transform >& getInstances() const { return m_instances; }
 
 private:
-	/*! Shader used to draw the quad; atlas textures are bound as "Billboard_Albedo" and "Billboard_Normals". */
+	/*! Shader used to draw the quad; atlas textures are bound as "Billboard_Albedo", "Billboard_Normals" and "Billboard_Depth". */
 	resource::Id< render::Shader > m_shader;
 
 	/*! Atlas of surface color, with coverage in alpha. */
@@ -92,6 +95,9 @@ private:
 
 	/*! Atlas of surface normals in the space of each view. */
 	resource::Id< render::ITexture > m_normalTexture;
+
+	/*! Atlas of depth in each view, optional; surface is flat without. */
+	resource::Id< render::ITexture > m_depthTexture;
 
 	/*! Number of yaw angles in the atlas. */
 	int32_t m_angles = 8;

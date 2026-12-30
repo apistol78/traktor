@@ -8,10 +8,9 @@
  */
 #pragma once
 
-#include <string>
-#include "Core/Guid.h"
-#include "Core/Containers/AlignedVector.h"
+#include "Core/RefArray.h"
 #include "Scene/Editor/ISceneOperationData.h"
+#include "World/Entity/PropertyEntityReference.h"
 
 // import/export mechanism.
 #undef T_DLLCLASS
@@ -55,8 +54,8 @@ public:
 		Random				//!< Fully random orientation; lowest point of entity rests on terrain.
 	};
 
-	/*! Name of the layers whose entities are aligned. */
-	const AlignedVector< std::wstring >& getLayers() const { return m_layers; }
+	/*! Scene layers whose entities are aligned. */
+	const RefArray< world::PropertyEntityReference >& getLayers() const { return m_layers; }
 
 	/*! How entity orientation is resolved. */
 	Orientation getOrientation() const { return m_orientation; }
@@ -82,7 +81,7 @@ public:
 	virtual void serialize(ISerializer& s) override final;
 
 private:
-	AlignedVector< std::wstring > m_layers;
+	RefArray< world::PropertyEntityReference > m_layers;
 	Orientation m_orientation = Orientation::None;
 	float m_upness = 1.0f;
 	float m_offset = 0.0f;

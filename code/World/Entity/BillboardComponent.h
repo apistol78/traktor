@@ -56,6 +56,7 @@ public:
 		const resource::Proxy< render::Shader >& shader,
 		const resource::Proxy< render::ITexture >& albedoTexture,
 		const resource::Proxy< render::ITexture >& normalTexture,
+		const resource::Proxy< render::ITexture >& depthTexture,
 		int32_t angles,
 		int32_t elevations,
 		float elevationFrom,
@@ -83,6 +84,11 @@ public:
 
 	const resource::Proxy< render::ITexture >& getNormalTexture() const { return m_normalTexture; }
 
+	const resource::Proxy< render::ITexture >& getDepthTexture() const { return m_depthTexture; }
+
+	/*! Number of atlas tiles in x and y, world size of a tile in z. */
+	const Vector4& getAtlas() const { return m_atlas; }
+
 	/*! World transform of each quad placement. */
 	const AlignedVector< Transform >& getTransforms() const { return m_transforms; }
 
@@ -97,11 +103,13 @@ private:
 	resource::Proxy< render::Shader > m_shader;
 	resource::Proxy< render::ITexture > m_albedoTexture;
 	resource::Proxy< render::ITexture > m_normalTexture;
+	resource::Proxy< render::ITexture > m_depthTexture;
 	AlignedVector< View > m_views;
 	AlignedVector< Transform > m_instances;
 	AlignedVector< Transform > m_transforms;
 	Aabb3 m_boundingBox;
 	Aabb3 m_worldBoundingBox;
+	Vector4 m_atlas;
 	float m_size;
 	Vector4 m_offset;
 };

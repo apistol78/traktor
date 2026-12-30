@@ -2769,6 +2769,48 @@ else
 			</position>
 			<name>V_Weights2</name>
 		</item>
+		<item type="traktor.render.Script" version="8,traktor.render.Node:1">
+			<id>{1AE5ED71-8E1F-4B17-B467-87237FF09FB4}</id>
+			<comment/>
+			<position>
+				<first>-396</first>
+				<second>-1594</second>
+			</position>
+			<name>Bombing</name>
+			<technique/>
+			<domain>Undefined</domain>
+			<localSize>
+				<X>1</X>
+				<Y>1</Y>
+				<Z>1</Z>
+			</localSize>
+			<useRayTracing>false</useRayTracing>
+			<include>
+				<item>{921BBC45-4C75-624A-AA78-9B5FEC80645B}</item>
+			</include>
+			<inputPins>
+				<item>
+					<id>{05A0505A-8011-4842-BEDD-273C240DB387}</id>
+					<name>Input</name>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{FD70C5B4-CE5A-437E-ADA4-9A793567A1CB}</id>
+					<name>Output</name>
+					<type>Vector</type>
+				</item>
+			</outputPins>
+			<script><![CDATA[
+const float S = 0.4f;
+vec2 scaled = $Input.xy * vec2(S, S);
+ivec2 cell = ivec2(floor(scaled.x), floor(scaled.y));
+vec2 offset = scaled - cell;
+vec3 random = Hash33(vec3(cell, 0.0f));
+$Output = vec4(offset.xy - random.xy, 0.0f, 0.0f);
+
+]]></script>
+		</item>
 	</nodes>
 	<edges>
 		<item type="traktor.render.Edge" version="1">
@@ -4943,16 +4985,6 @@ else
 		</item>
 		<item type="traktor.render.Edge" version="1">
 			<source>
-				<node ref="/object/nodes/item[213]"/>
-				<id>{9E839249-E9B9-4736-8BDD-A95A1C892B42}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[140]"/>
-				<id>{11585EBC-914D-4E6D-A10D-D01694FF9840}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
 				<node ref="/object/nodes/item[214]"/>
 				<id>{D33F8931-C90C-4EBA-8A04-A31D3E08FAB7}</id>
 			</source>
@@ -5141,6 +5173,26 @@ else
 				<id>{A7C58665-DE2C-1B4B-90BA-E27FCE2CA687}</id>
 			</destination>
 		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[229]"/>
+				<id>{FD70C5B4-CE5A-437E-ADA4-9A793567A1CB}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[140]"/>
+				<id>{11585EBC-914D-4E6D-A10D-D01694FF9840}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[211]"/>
+				<id>{C05054C6-4438-314E-A172-7E00CF4B1C77}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[229]"/>
+				<id>{05A0505A-8011-4842-BEDD-273C240DB387}</id>
+			</destination>
+		</item>
 	</edges>
 	<groups>
 		<item type="traktor.render.Group">
@@ -5235,8 +5287,8 @@ else
 				<second>-2081</second>
 			</position>
 			<size>
-				<first>1530</first>
-				<second>562</second>
+				<first>1541</first>
+				<second>720</second>
 			</size>
 		</item>
 	</groups>

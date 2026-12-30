@@ -52,8 +52,6 @@ const render::Handle ShaderParameter::LastViewInverse(L"World_LastViewInverse");
 const render::Handle ShaderParameter::LastWorldView(L"World_LastWorldView");
 const render::Handle ShaderParameter::LightIndexSBuffer(L"World_LightIndexSBuffer");
 const render::Handle ShaderParameter::LightMap(L"World_LightMap");
-const render::Handle ShaderParameter::LightMaskMap(L"World_LightMaskMap");
-const render::Handle ShaderParameter::LightMaskTransform(L"World_LightMaskTransform");
 const render::Handle ShaderParameter::LightSBuffer(L"World_LightSBuffer");
 const render::Handle ShaderParameter::LightCount(L"World_LightCount");
 const render::Handle ShaderParameter::MagicCoeffs(L"World_MagicCoeffs");

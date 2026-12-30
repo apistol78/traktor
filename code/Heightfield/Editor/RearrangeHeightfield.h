@@ -41,7 +41,7 @@ public:
 	/*! Rearrange heightfield, and evaluate its output again.
 	 *
 	 * \param instance Instance of heightfield, checked out.
-	 * \param asset Heightfield asset, with number of tiles which heightfield is stored as.
+	 * \param asset Heightfield asset, with number, and size, of tiles which heightfield is stored as.
 	 * \param offsetX First sample of heightfield to keep; samples outside heightfield repeat its edge.
 	 * \param scale Number of samples each new sample is filtered from.
 	 */

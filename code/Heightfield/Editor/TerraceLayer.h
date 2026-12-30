@@ -33,7 +33,7 @@ class T_DLLCLASS TerraceLayer : public HeightfieldAssetLayer
 	T_RTTI_CLASS;
 
 public:
-	virtual void apply(VirtualHeightfield* inoutHeightfield) const override final;
+	virtual void apply(const db::Instance* assetInstance, const HeightfieldAsset* asset, VirtualHeightfield* inoutHeightfield) const override final;
 
 	virtual void serialize(ISerializer& s) override final;
 

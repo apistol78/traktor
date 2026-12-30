@@ -31,10 +31,9 @@ int32_t HeightfieldOverview::calculateSize(int32_t size, float worldSize)
 	return size / step;
 }
 
-void HeightfieldOverview::filter(const Heightfield* part, int32_t step, Heightfield* overview, int32_t x, int32_t z)
+void HeightfieldOverview::filter(const Heightfield* part, const VirtualHeightfield::Region& region, int32_t step, Heightfield* overview, int32_t x, int32_t z)
 {
 	const int32_t partSize = part->getSize();
-	const int32_t size = partSize / step;
 	const uint32_t n = step * step;
 
 	// Part without a channel contribute the channel's default, a single sample read with zero stride.
@@ -48,9 +47,18 @@ void HeightfieldOverview::filter(const Heightfield* part, int32_t step, Heightfi
 	uint8_t* overviewColors = (part->getColors() || overview->getColors()) ? overview->createColors() : nullptr;
 	const bool materials = (part->getSplats() || overview->getSplats());
 
-	for (int32_t oz = 0; oz < size; ++oz)
+	const uint8_t* attributes[Heightfield::MaxAttributes];
+	uint8_t* overviewAttributes[Heightfield::MaxAttributes];
+	for (uint8_t a = 0; a < Heightfield::MaxAttributes; ++a)
 	{
-		for (int32_t ox = 0; ox < size; ++ox)
+		attributes[a] = part->getAttributes(a);
+		overviewAttributes[a] = (attributes[a] || overview->getAttributes(a)) ? overview->createAttributes(a) : nullptr;
+	}
+
+	// Overview samples which are partially covered by region are filtered from all of their samples.
+	for (int32_t oz = region.z0 / step; oz < (region.z1 + step - 1) / step; ++oz)
+	{
+		for (int32_t ox = region.x0 / step; ox < (region.x1 + step - 1) / step; ++ox)
 		{
 			uint32_t height = 0;
 			uint32_t cut = 0;
@@ -65,8 +73,8 @@ void HeightfieldOverview::filter(const Heightfield* part, int32_t step, Heightfi
 					height += part->getHeights()[i];
 					cut += part->getGridCut(sx, sz) ? 1 : 0;
 					for (uint8_t a = 0; a < Heightfield::MaxAttributes; ++a)
-						if (part->getAttributes(a))
-							attribute[a] += part->getAttributes(a)[i];
+						if (attributes[a])
+							attribute[a] += attributes[a][i];
 					for (int32_t c = 0; c < 4; ++c)
 					{
 						color[c] += colors[i * colorStride + c];
@@ -81,8 +89,8 @@ void HeightfieldOverview::filter(const Heightfield* part, int32_t step, Heightfi
 			overview->getHeights()[o] = (height_t)((height + n / 2) / n);
 			overview->setGridCut(x + ox, z + oz, cut * 2 >= n);
 			for (uint8_t a = 0; a < Heightfield::MaxAttributes; ++a)
-				if (part->getAttributes(a) || overview->getAttributes(a))
-					overview->createAttributes(a)[o] = (uint8_t)((attribute[a] + n / 2) / n);
+				if (overviewAttributes[a])
+					overviewAttributes[a][o] = (uint8_t)((attribute[a] + n / 2) / n);
 			for (int32_t c = 0; c < 4 && overviewColors; ++c)
 				overviewColors[o * 4 + c] = (uint8_t)((color[c] + n / 2) / n);
 			if (materials)

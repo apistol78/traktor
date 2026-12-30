@@ -21,23 +21,24 @@ namespace traktor::hf
 
 T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.hf.NoiseLayer", 0, NoiseLayer, HeightfieldAssetLayer)
 
-void NoiseLayer::apply(VirtualHeightfield* inoutHeightfield) const
+void NoiseLayer::apply(const db::Instance* assetInstance, const HeightfieldAsset* asset, VirtualHeightfield* inoutHeightfield) const
 {
 	if (m_scale <= 0.0f)
 		return;
 
-	const VirtualHeightfield::Region& region = inoutHeightfield->getRegion();
-	for (int32_t z = region.z0; z < region.z1; ++z)
-	{
-		for (int32_t x = region.x0; x < region.x1; ++x)
+	inoutHeightfield->forEachTile([&](const VirtualHeightfield::Region& region) {
+		for (int32_t z = region.z0; z < region.z1; ++z)
 		{
-			float worldX, worldZ;
-			inoutHeightfield->gridToWorld(x, z, worldX, worldZ);
-			const float noise = m_offset + m_amplitude * fbmNoise(worldX / m_scale, worldZ / m_scale, m_octaves, (uint32_t)m_seed);
-			const float height = inoutHeightfield->unitToWorld(inoutHeightfield->getGridHeightNearest(x, z));
-			inoutHeightfield->setGridHeight(x, z, inoutHeightfield->worldToUnit(height + noise));
+			for (int32_t x = region.x0; x < region.x1; ++x)
+			{
+				float worldX, worldZ;
+				inoutHeightfield->gridToWorld(x, z, worldX, worldZ);
+				const float noise = m_offset + m_amplitude * fbmNoise(worldX / m_scale, worldZ / m_scale, m_octaves, (uint32_t)m_seed);
+				const float height = inoutHeightfield->unitToWorld(inoutHeightfield->getGridHeightNearest(x, z));
+				inoutHeightfield->setGridHeight(x, z, inoutHeightfield->worldToUnit(height + noise));
+			}
 		}
-	}
+	});
 }
 
 void NoiseLayer::serialize(ISerializer& s)

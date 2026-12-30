@@ -227,18 +227,6 @@ TileStorage::TileStorage(const db::Instance* instance, const std::wstring& name,
 {
 }
 
-int32_t TileStorage::readTileSize() const
-{
-	for (int32_t i = 0; i < m_tileCount * m_tileCount; ++i)
-	{
-		ReadStream heights;
-		int32_t size;
-		if (heights.open(m_instance, m_name + c_streamNames[StHeights] + getTileSuffix(i % m_tileCount, i / m_tileCount), size))
-			return size;
-	}
-	return 0;
-}
-
 Ref< Heightfield > TileStorage::createTile(int32_t tileSize, int32_t tileX, int32_t tileZ) const
 {
 	Ref< Heightfield > tile = new Heightfield(tileSize, getTileExtent(m_worldExtent, m_tileCount), getTileCenter(m_worldExtent, m_tileCount, tileX, tileZ));

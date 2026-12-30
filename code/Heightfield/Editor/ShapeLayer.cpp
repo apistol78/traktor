@@ -241,7 +241,7 @@ void kernelIntegral(float xx, float x0, float x1, float& outWeight, float& outMo
 
 }
 
-T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.hf.ShapeLayer", 2, ShapeLayer, HeightfieldAssetLayer)
+T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.hf.ShapeLayer", 3, ShapeLayer, HeightfieldAssetLayer)
 
 void ShapeLayer::Shape::serialize(ISerializer& s)
 {
@@ -252,65 +252,55 @@ void ShapeLayer::Shape::serialize(ISerializer& s)
 	s >> Member< float >(L"endHeight", endHeight, AttributeUnit(UnitType::Metres));
 	s >> Member< float >(L"width", width, AttributeRange(0.0f));
 
-	if (s.getVersion< ShapeLayer >() >= 2)
+	// Only shapes of shape layer have these, version is zero in other layers.
+	if (s.getVersion< ShapeLayer >() > 0)
+	{
 		s >> Member< bool >(L"relative", relative);
+		s >> Member< float >(L"falloff", falloff, AttributeUnit(UnitType::Metres));
+	}
 }
 
-void ShapeLayer::apply(VirtualHeightfield* inoutHeightfield) const
+void ShapeLayer::apply(const db::Instance* assetInstance, const HeightfieldAsset* asset, VirtualHeightfield* inoutHeightfield) const
 {
-	const VirtualHeightfield::Region& region = inoutHeightfield->getRegion();
-
 	// Profiles are read before any height is modified.
 	AlignedVector< AlignedVector< float > > profiles;
 	readProfiles(inoutHeightfield, profiles);
 
 	// Shapes are blended over heights of layer below by coverage.
-	AlignedVector< float > heights;
-	AlignedVector< float > coverage;
-	for (int32_t bz = region.z0; bz < region.z1; bz += BlockSize)
-	{
-		for (int32_t bx = region.x0; bx < region.x1; bx += BlockSize)
+	inoutHeightfield->forEachTile([&](const VirtualHeightfield::Region& region) {
+		AlignedVector< float > heights;
+		AlignedVector< float > coverage;
+		for (int32_t bz = region.z0; bz < region.z1; bz += BlockSize)
 		{
-			rasterize(m_shapes, m_falloff, inoutHeightfield, bx, bz, heights, coverage, profiles.c_ptr());
-
-			for (int32_t z = bz; z < std::min(bz + BlockSize, region.z1); ++z)
+			for (int32_t bx = region.x0; bx < region.x1; bx += BlockSize)
 			{
-				for (int32_t x = bx; x < std::min(bx + BlockSize, region.x1); ++x)
-				{
-					const size_t i = (x - bx) + (size_t)(z - bz) * BlockSize;
-					if (coverage[i] <= 0.0f)
-						continue;
+				rasterize(m_shapes, m_falloff, inoutHeightfield, bx, bz, heights, coverage, profiles.c_ptr());
 
-					const float height = inoutHeightfield->unitToWorld(inoutHeightfield->getGridHeightNearest(x, z));
-					inoutHeightfield->setGridHeight(x, z, inoutHeightfield->worldToUnit(height * (1.0f - coverage[i]) + heights[i]));
+				for (int32_t z = bz; z < std::min(bz + BlockSize, region.z1); ++z)
+				{
+					for (int32_t x = bx; x < std::min(bx + BlockSize, region.x1); ++x)
+					{
+						const size_t i = (x - bx) + (size_t)(z - bz) * BlockSize;
+						if (coverage[i] <= 0.0f)
+							continue;
+
+						const float height = inoutHeightfield->unitToWorld(inoutHeightfield->getGridHeightNearest(x, z));
+						inoutHeightfield->setGridHeight(x, z, inoutHeightfield->worldToUnit(height * (1.0f - coverage[i]) + heights[i]));
+					}
 				}
 			}
 		}
-	}
+	});
 }
 
 void ShapeLayer::serialize(ISerializer& s)
 {
+	T_ASSERT(s.getVersion< ShapeLayer >() >= 3);
 	HeightfieldAssetLayer::serialize(s);
-
-	// Path through keys is replaced by shapes, thus keys are discarded.
-	if (s.getVersion< ShapeLayer >() < 1)
-	{
-		AlignedVector< Vector4 > keys;
-		float width = 0.0f;
-		s >> MemberAlignedVector< Vector4 >(L"keys", keys);
-		s >> Member< float >(L"width", width);
-	}
-	else
-		s >> Member< Path >(L"fileName", m_fileName);
-
+	s >> Member< Path >(L"fileName", m_fileName);
 	s >> Member< float >(L"falloff", m_falloff, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
-
-	if (s.getVersion< ShapeLayer >() >= 2)
-		s >> Member< float >(L"smoothing", m_smoothing, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
-
-	if (s.getVersion< ShapeLayer >() >= 1)
-		s >> MemberAlignedVector< Shape, MemberComposite< Shape > >(L"shapes", m_shapes, AttributePrivate());
+	s >> Member< float >(L"smoothing", m_smoothing, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
+	s >> MemberAlignedVector< Shape, MemberComposite< Shape > >(L"shapes", m_shapes, AttributePrivate());
 }
 
 bool ShapeLayer::importShapes(const Path& assetPath)
@@ -330,10 +320,14 @@ bool ShapeLayer::readShapes(const Path& assetPath, const Path& fileName, const s
 		const bool path = relative || svgShape->hasAttribute(L"traktor:startHeight") || svgShape->hasAttribute(L"traktor:endHeight");
 		const bool area = svgShape->hasAttribute(L"traktor:height") || (!path && svgShape->hasAttribute(L"traktor:kind"));
 
+		// Only shape layer has falloff of each shape.
+		const float falloff = (kind == L"paint" && svgShape->hasAttribute(L"traktor:falloff")) ? std::max(svgShape->getAttribute(L"traktor:falloff").getFloat(), 0.0f) : -1.0f;
+
 		if (area)
 		{
 			Shape shape = outline;
 			shape.width = 0.0f;
+			shape.falloff = falloff;
 			shape.startHeight = shape.endHeight = svgShape->getAttribute(L"traktor:height").getFloat();
 			shapes.push_back(shape);
 		}
@@ -344,6 +338,7 @@ bool ShapeLayer::readShapes(const Path& assetPath, const Path& fileName, const s
 			Shape shape = outline;
 			shape.path = true;
 			shape.relative = relative;
+			shape.falloff = falloff;
 			if (relative)
 				shape.startHeight = shape.endHeight = svgShape->getAttribute(L"traktor:offsetHeight").getFloat();
 			else
@@ -485,7 +480,8 @@ void ShapeLayer::rasterize(const AlignedVector< Shape >& shapes, float falloff, 
 			continue;
 
 		const float halfWidth = shape.path ? shape.width * worldSize.x * 0.5f : 0.0f;
-		const float radius = halfWidth + falloff;
+		const float shapeFalloff = (shape.falloff >= 0.0f) ? shape.falloff : falloff;
+		const float radius = halfWidth + shapeFalloff;
 		const float radiusSpan = c_spacing + c_blend * radius;
 		const float blendRadius = std::sqrt(radius * radius + radiusSpan * radiusSpan);
 
@@ -686,7 +682,7 @@ void ShapeLayer::rasterize(const AlignedVector< Shape >& shapes, float falloff, 
 				for (int32_t x = px0; x <= px1; ++x)
 				{
 					const size_t j = (x - x0) + (size_t)(z - z0) * width;
-					const float weight = falloffWeight(distances[j] - halfWidth, falloff);
+					const float weight = falloffWeight(distances[j] - halfWidth, shapeFalloff);
 					weightSums[j] += weight;
 					heightSums[j] += heights[j] * weight;
 					weights[j] = weight + weights[j] * (1.0f - weight);
@@ -712,7 +708,7 @@ void ShapeLayer::rasterize(const AlignedVector< Shape >& shapes, float falloff, 
 	}
 }
 
-void ShapeLayer::signedDistance(const AlignedVector< Shape >& shapes, const VirtualHeightfield* heightfield, int32_t blockX, int32_t blockZ, AlignedVector< float >& outDistances)
+void ShapeLayer::signedDistance(const AlignedVector< Shape >& shapes, const VirtualHeightfield* heightfield, int32_t blockX, int32_t blockZ, int32_t width, int32_t height, AlignedVector< float >& outDistances)
 {
 	const Vector4& worldExtent = heightfield->getWorldExtent();
 	const Block block = { heightfield, blockX, blockZ };
@@ -725,7 +721,7 @@ void ShapeLayer::signedDistance(const AlignedVector< Shape >& shapes, const Virt
 	Aabb2 tileBounds;
 	for (int32_t i = 0; i < 4; ++i)
 	{
-		tile->gridToWorld((i & 1) * (size - 1), (i >> 1) * (size - 1), corners[i].x, corners[i].y);
+		tile->gridToWorld((i & 1) * (width - 1), (i >> 1) * (height - 1), corners[i].x, corners[i].y);
 		tileBounds.contain(corners[i]);
 	}
 
@@ -788,7 +784,7 @@ void ShapeLayer::signedDistance(const AlignedVector< Shape >& shapes, const Virt
 		}
 
 		const float halfWidth = shape.path ? shape.width * worldSize.x * 0.5f : 0.0f;
-		for (int32_t z = 0; z < size; ++z)
+		for (int32_t z = 0; z < height; ++z)
 		{
 			float worldX, worldZ;
 			tile->gridToWorld(0, z, worldX, worldZ);
@@ -800,7 +796,7 @@ void ShapeLayer::signedDistance(const AlignedVector< Shape >& shapes, const Virt
 			// Samples between pairs of crossings of outlines along row are inside of area, even-odd.
 			size_t crossing = 0;
 			bool inside = false;
-			for (int32_t x = 0; x < size; ++x)
+			for (int32_t x = 0; x < width; ++x)
 			{
 				tile->gridToWorld(x, z, worldX, worldZ);
 				const Vector2 p(worldX, worldZ);
@@ -850,7 +846,7 @@ void ShapeLayer::readProfiles(const VirtualHeightfield* input, AlignedVector< Al
 		for (size_t o = 0; o < counts.size(); ++o)
 		{
 			// Outlines out of reach of region don't affect it.
-			const float reach = shape.width * worldSize.x * 0.5f + m_falloff;
+			const float reach = shape.width * worldSize.x * 0.5f + ((shape.falloff >= 0.0f) ? shape.falloff : m_falloff);
 			Aabb2 bounds;
 			for (int32_t i = 0; i < counts[o]; ++i)
 				bounds.contain(line[i]);

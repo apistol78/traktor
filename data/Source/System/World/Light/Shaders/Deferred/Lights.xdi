@@ -3969,7 +3969,7 @@ $Output = vec4($Albedo.xyz * $Radiance.xyz * ($Translucency.x * back / PI), 0.0f
 			<inputPins>
 				<item>
 					<id>{E403B6AA-D7BC-4E5D-86E9-03AE8788367C}</id>
-					<name>LightPosition</name>
+					<name>LightIndex</name>
 					<optional>false</optional>
 				</item>
 				<item>
@@ -4000,7 +4000,7 @@ $Output = vec4($Albedo.xyz * $Radiance.xyz * ($Translucency.x * back / PI), 0.0f
 				<first>3651</first>
 				<second>-1556</second>
 			</position>
-			<name>L_Position</name>
+			<name>L_LightIndex</name>
 		</item>
 	</nodes>
 	<edges>

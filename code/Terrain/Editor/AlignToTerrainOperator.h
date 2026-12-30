@@ -17,8 +17,6 @@
 #include "Core/Thread/Semaphore.h"
 #include "Scene/Editor/ISceneOperator.h"
 
-#include <string>
-
 // import/export mechanism.
 #undef T_DLLCLASS
 #if defined(T_TERRAIN_EDITOR_EXPORT)
@@ -139,7 +137,7 @@ private:
 
 	Ref< world::EntityReplicatorCache > m_entityReplicatorCache;
 	Semaphore m_lock;
-	SmallMap< std::wstring, LayerAlignments > m_layerAlignments; //!< From last transform, by name of layer.
+	SmallMap< Guid, LayerAlignments > m_layerAlignments; //!< From last transform, by id of layer.
 
 	/*! Collect geometry, through entity replicators, of an entity in it's own local space.
 	 * External entities are resolved into their cached contact bounding box instead of their models.

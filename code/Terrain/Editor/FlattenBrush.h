@@ -8,6 +8,7 @@
  */
 #pragma once
 
+#include "Core/Containers/SmallMap.h"
 #include "Terrain/Editor/IBrush.h"
 #include "Terrain/Editor/TerrainEditData.h"
 
@@ -47,6 +48,7 @@ private:
 	float m_height;
 	bool m_alternative;
 	bool m_explicit;
+	SmallMap< int32_t, float > m_heights; //!< Unquantized heights of samples touched by stroke.
 };
 
 }

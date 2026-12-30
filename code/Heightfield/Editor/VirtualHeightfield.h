@@ -14,6 +14,8 @@
 #include "Core/Object.h"
 #include "Core/Ref.h"
 
+#include <functional>
+#include <limits>
 #include <string>
 
 // import/export mechanism.
@@ -59,7 +61,7 @@ public:
 		int32_t z1;
 	};
 
-	//! Heightfield of asset, as last saved; empty with zero size if nothing has been saved.
+	//! Heightfield of asset, flat if never evaluated.
 	explicit VirtualHeightfield(const db::Instance* instance, const HeightfieldAsset* asset);
 
 	//! Heightfield of asset saved as given number and size of tiles.
@@ -141,6 +143,11 @@ public:
 	//! Set all samples in region to those of a heightfield without samples.
 	void clear();
 
+	/*! Call function with part of region in each tile, in parallel.
+	 * Function may only modify samples of its part, and read samples up to one sample outside of it.
+	 */
+	void forEachTile(const std::function< void(const Region&) >& fn);
+
 	void gridToWorld(float gridX, float gridZ, float& outWorldX, float& outWorldZ) const;
 
 	void worldToGrid(float worldX, float worldZ, float& outGridX, float& outGridZ) const;
@@ -159,6 +166,7 @@ private:
 		Ref< Heightfield > heightfield; //!< Null if tile is mapped, or has no samples.
 		bool loaded = false;
 		bool modified = false;
+		Region region = { std::numeric_limits< int32_t >::max(), std::numeric_limits< int32_t >::max(), 0, 0 }; //!< Samples modified since overview was filtered.
 	};
 
 	Ref< const db::Instance > m_instance;
@@ -169,6 +177,7 @@ private:
 	int32_t m_size;
 	bool m_empty;		//!< Nothing is read from storage.
 	bool m_overviewed;	//!< An overview is stored with heightfield, and tiles are mapped.
+	bool m_keepTiles = false; //!< No tiles are released when others are loaded.
 	Region m_region;
 	mutable AlignedVector< Tile > m_tiles;
 	mutable AlignedVector< int32_t > m_loaded; //!< Loaded tiles which aren't mapped, first loaded first.
@@ -187,8 +196,8 @@ private:
 	 */
 	Tile& loadTile(int32_t tileX, int32_t tileZ, bool copy) const;
 
-	//! Filter tile into overview.
-	void filterOverview(int32_t tileX, int32_t tileZ) const;
+	//! Filter region of tile, in tile's coordinates, into overview.
+	void filterOverview(int32_t tileX, int32_t tileZ, const Region& region) const;
 };
 
 }

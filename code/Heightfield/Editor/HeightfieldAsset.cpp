@@ -14,12 +14,11 @@
 #include "Core/Serialization/Member.h"
 #include "Core/Serialization/MemberRefArray.h"
 #include "Heightfield/Editor/EditLayer.h"
-#include "Heightfield/Editor/VirtualHeightfield.h"
 
 namespace traktor::hf
 {
 
-T_IMPLEMENT_RTTI_EDIT_CLASS(L"traktor.hf.HeightfieldAsset", 13, HeightfieldAsset, ISerializable)
+T_IMPLEMENT_RTTI_EDIT_CLASS(L"traktor.hf.HeightfieldAsset", 14, HeightfieldAsset, ISerializable)
 
 HeightfieldAsset::HeightfieldAsset()
 {
@@ -34,9 +33,10 @@ HeightfieldAsset::HeightfieldAsset(const Vector4& worldExtent)
 
 void HeightfieldAsset::serialize(ISerializer& s)
 {
-	T_ASSERT(s.getVersion() >= 13);
+	T_ASSERT(s.getVersion() >= 14);
 	s >> Member< Vector4 >(L"worldExtent", m_worldExtent, AttributeDirection());
 	s >> Member< int32_t >(L"tileCount", m_tileCount, AttributePrivate());
+	s >> Member< int32_t >(L"tileSize", m_tileSize, AttributePrivate());
 	s >> Member< int32_t >(L"nextLayerId", m_nextLayerId, AttributePrivate());
 	s >> MemberRefArray< HeightfieldAssetLayer >(L"layers", m_layers, AttributePrivate());
 
@@ -48,13 +48,6 @@ void HeightfieldAsset::addLayer(HeightfieldAssetLayer* layer)
 {
 	layer->m_id = m_nextLayerId++;
 	m_layers.push_back(layer);
-}
-
-void HeightfieldAsset::evaluate(VirtualHeightfield* outHeightfield, int32_t layerCount) const
-{
-	outHeightfield->clear();
-	for (int32_t i = 0; i < ((layerCount >= 0) ? layerCount : (int32_t)m_layers.size()); ++i)
-		m_layers[i]->apply(outHeightfield);
 }
 
 }

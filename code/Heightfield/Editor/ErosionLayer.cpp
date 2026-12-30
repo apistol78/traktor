@@ -60,7 +60,7 @@ float sampleCubicDifference(const Heightfield* a, const Heightfield* b, float gr
 
 T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.hf.ErosionLayer", 1, ErosionLayer, HeightfieldAssetLayer)
 
-void ErosionLayer::apply(VirtualHeightfield* inoutHeightfield) const
+void ErosionLayer::apply(const db::Instance* assetInstance, const HeightfieldAsset* asset, VirtualHeightfield* inoutHeightfield) const
 {
 	const VirtualHeightfield::Region& region = inoutHeightfield->getRegion();
 	const Vector4& worldExtent = inoutHeightfield->getWorldExtent();
@@ -96,34 +96,33 @@ void ErosionLayer::apply(VirtualHeightfield* inoutHeightfield) const
 	ErosionFilter(parameters).apply(eroded);
 
 	// Change of heights by erosion is upsampled onto region.
-	for (int32_t z = region.z0; z < region.z1; ++z)
-	{
-		for (int32_t x = region.x0; x < region.x1; ++x)
+	inoutHeightfield->forEachTile([&](const VirtualHeightfield::Region& part) {
+		for (int32_t z = part.z0; z < part.z1; ++z)
 		{
-			float worldX, worldZ, gridX, gridZ;
-			inoutHeightfield->gridToWorld(x, z, worldX, worldZ);
-			source->worldToGrid(worldX, worldZ, gridX, gridZ);
-			inoutHeightfield->setGridHeight(x, z, inoutHeightfield->getGridHeightNearest(x, z) + sampleCubicDifference(eroded, source, gridX, gridZ));
+			for (int32_t x = part.x0; x < part.x1; ++x)
+			{
+				float worldX, worldZ, gridX, gridZ;
+				inoutHeightfield->gridToWorld(x, z, worldX, worldZ);
+				source->worldToGrid(worldX, worldZ, gridX, gridZ);
+				inoutHeightfield->setGridHeight(x, z, inoutHeightfield->getGridHeightNearest(x, z) + sampleCubicDifference(eroded, source, gridX, gridZ));
+			}
 		}
-	}
+	});
 }
 
 void ErosionLayer::serialize(ISerializer& s)
 {
+	T_ASSERT(s.getVersion< ErosionLayer >() >= 1);
 	HeightfieldAssetLayer::serialize(s);
 	s >> Member< int32_t >(L"iterations", m_parameters.iterations, AttributeRange(0));
 	s >> Member< float >(L"resolution", m_resolution, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
-
-	if (s.getVersion< ErosionLayer >() >= 1)
-	{
-		s >> Member< float >(L"capacity", m_parameters.capacity, AttributeRange(0.0f));
-		s >> Member< float >(L"minSlope", m_parameters.minSlope, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
-		s >> Member< float >(L"evaporation", m_parameters.evaporation, AttributeRange(0.0f, 1.0f));
-		s >> Member< float >(L"erosion", m_parameters.erosion, AttributeRange(0.0f, 1.0f));
-		s >> Member< float >(L"deposition", m_parameters.deposition, AttributeRange(0.0f, 1.0f));
-		s >> Member< float >(L"inertia", m_parameters.inertia, AttributeRange(0.0f, 1.0f));
-		s >> Member< float >(L"gravity", m_parameters.gravity, AttributeRange(0.0f));
-	}
+	s >> Member< float >(L"capacity", m_parameters.capacity, AttributeRange(0.0f));
+	s >> Member< float >(L"minSlope", m_parameters.minSlope, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
+	s >> Member< float >(L"evaporation", m_parameters.evaporation, AttributeRange(0.0f, 1.0f));
+	s >> Member< float >(L"erosion", m_parameters.erosion, AttributeRange(0.0f, 1.0f));
+	s >> Member< float >(L"deposition", m_parameters.deposition, AttributeRange(0.0f, 1.0f));
+	s >> Member< float >(L"inertia", m_parameters.inertia, AttributeRange(0.0f, 1.0f));
+	s >> Member< float >(L"gravity", m_parameters.gravity, AttributeRange(0.0f));
 }
 
 }

@@ -40,6 +40,9 @@ const uint32_t c_maxBillboards = 131072;
 
 const render::Handle s_handleBillboardAlbedo(L"Billboard_Albedo");
 const render::Handle s_handleBillboardNormals(L"Billboard_Normals");
+const render::Handle s_handleBillboardDepth(L"Billboard_Depth");
+const render::Handle s_handleBillboardAtlas(L"Billboard_Atlas");
+const render::Handle s_handleBillboardParallax(L"Billboard_Parallax");
 
 void writeVector(float* out, const Vector4& v)
 {
@@ -95,6 +98,7 @@ void BillboardComponentRenderer::setup(
 		const render::Shader* shader = billboardComponent->getShader();
 		render::ITexture* albedoTexture = billboardComponent->getAlbedoTexture();
 		render::ITexture* normalTexture = billboardComponent->getNormalTexture();
+		render::ITexture* depthTexture = billboardComponent->getDepthTexture();
 		if (shader == nullptr || albedoTexture == nullptr || normalTexture == nullptr)
 			continue;
 
@@ -148,8 +152,10 @@ void BillboardComponentRenderer::setup(
 				viewState.batches.empty() ||
 				viewState.batches.back().shader != shader ||
 				viewState.batches.back().albedoTexture != albedoTexture ||
-				viewState.batches.back().normalTexture != normalTexture)
-				viewState.batches.push_back({ shader, albedoTexture, normalTexture, quadCount * 6, 0 });
+				viewState.batches.back().normalTexture != normalTexture ||
+				viewState.batches.back().depthTexture != depthTexture ||
+				viewState.batches.back().atlas != billboardComponent->getAtlas())
+				viewState.batches.push_back({ shader, albedoTexture, normalTexture, depthTexture, billboardComponent->getAtlas(), quadCount * 6, 0 });
 
 			viewState.batches.back().count += 2;
 			quadCount++;
@@ -175,7 +181,10 @@ void BillboardComponentRenderer::build(
 
 	for (const auto& batch : viewState.batches)
 	{
-		const auto sp = worldRenderPass.getProgram(batch.shader);
+		auto permutation = worldRenderPass.getPermutation(batch.shader);
+		batch.shader->setCombination(s_handleBillboardParallax, batch.depthTexture != nullptr, permutation);
+
+		const auto sp = batch.shader->getProgram(permutation);
 		if (!sp)
 			continue;
 
@@ -202,6 +211,11 @@ void BillboardComponentRenderer::build(
 
 		renderBlock->programParams->setTextureParameter(s_handleBillboardAlbedo, batch.albedoTexture);
 		renderBlock->programParams->setTextureParameter(s_handleBillboardNormals, batch.normalTexture);
+		if (batch.depthTexture)
+		{
+			renderBlock->programParams->setTextureParameter(s_handleBillboardDepth, batch.depthTexture);
+			renderBlock->programParams->setVectorParameter(s_handleBillboardAtlas, batch.atlas);
+		}
 		renderBlock->programParams->endParameters(renderContext);
 
 		renderContext->draw(sp.priority, renderBlock);

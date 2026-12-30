@@ -33,10 +33,7 @@ T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.hf.SplatLayer", 2, SplatLayer, Heightfi
 
 void SplatLayer::Rule::serialize(ISerializer& s)
 {
-	if (s.getVersion< SplatLayer >() >= 1)
-		s >> Member< int32_t >(L"material", material, AttributeRange(0.0f, (float)(Heightfield::MaxMaterials - 1)));
-	else
-		s >> Member< int32_t >(L"channel", material, AttributeRange(0.0f, 3.0f));
+	s >> Member< int32_t >(L"material", material, AttributeRange(0.0f, (float)(Heightfield::MaxMaterials - 1)));
 	s >> Member< float >(L"minHeight", minHeight, AttributeUnit(UnitType::Metres));
 	s >> Member< float >(L"maxHeight", maxHeight, AttributeUnit(UnitType::Metres));
 	s >> Member< float >(L"heightBlend", heightBlend, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
@@ -51,103 +48,101 @@ void SplatLayer::Shape::serialize(ISerializer& s)
 	s >> MemberComposite< ShapeLayer::Shape >(L"shape", shape);
 }
 
-void SplatLayer::apply(VirtualHeightfield* inoutHeightfield) const
+void SplatLayer::apply(const db::Instance* assetInstance, const HeightfieldAsset* asset, VirtualHeightfield* inoutHeightfield) const
 {
 	if (m_rules.empty() && m_shapes.empty())
 		return;
 
-	// Weight, premultiplied by coverage, of each material and coverage of shapes; shapes of other materials cover those before them.
-	AlignedVector< float > shapeWeights[Heightfield::MaxMaterials];
-	AlignedVector< float > shapeCoverage;
-	AlignedVector< ShapeLayer::Shape > shapes;
 	bool used[Heightfield::MaxMaterials] = { false };
 	for (const Shape& shape : m_shapes)
-	{
-		shapes.push_back(shape.shape);
 		used[clamp(shape.material, 0, Heightfield::MaxMaterials - 1)] = true;
-	}
 
 	const float spacingX = inoutHeightfield->getWorldExtent().x() / inoutHeightfield->getSize();
 	const float spacingZ = inoutHeightfield->getWorldExtent().z() / inoutHeightfield->getSize();
-	const VirtualHeightfield::Region& region = inoutHeightfield->getRegion();
-	for (int32_t bz = region.z0; bz < region.z1; bz += ShapeLayer::BlockSize)
-	{
-		for (int32_t bx = region.x0; bx < region.x1; bx += ShapeLayer::BlockSize)
+	inoutHeightfield->forEachTile([&](const VirtualHeightfield::Region& region) {
+		// Weight, premultiplied by coverage, of each material and coverage of shapes; shapes of other materials cover those before them.
+		AlignedVector< float > shapeWeights[Heightfield::MaxMaterials];
+		AlignedVector< float > shapeCoverage;
+		AlignedVector< ShapeLayer::Shape > shapes;
+		for (const Shape& shape : m_shapes)
+			shapes.push_back(shape.shape);
+
+		for (int32_t bz = region.z0; bz < region.z1; bz += ShapeLayer::BlockSize)
 		{
-			for (int32_t material = 0; material < Heightfield::MaxMaterials; ++material)
+			for (int32_t bx = region.x0; bx < region.x1; bx += ShapeLayer::BlockSize)
 			{
-				if (!used[material])
-					continue;
-
-				for (size_t i = 0; i < shapes.size(); ++i)
-					shapes[i].startHeight = shapes[i].endHeight = (clamp(m_shapes[i].material, 0, Heightfield::MaxMaterials - 1) == material) ? 1.0f : 0.0f;
-				ShapeLayer::rasterize(shapes, m_falloff, inoutHeightfield, bx, bz, shapeWeights[material], shapeCoverage);
-			}
-
-			for (int32_t z = bz; z < std::min(bz + ShapeLayer::BlockSize, region.z1); ++z)
-			{
-				for (int32_t x = bx; x < std::min(bx + ShapeLayer::BlockSize, region.x1); ++x)
+				for (int32_t material = 0; material < Heightfield::MaxMaterials; ++material)
 				{
-					const size_t i = (x - bx) + (size_t)(z - bz) * ShapeLayer::BlockSize;
-					const float coverage = !shapeCoverage.empty() ? shapeCoverage[i] : 0.0f;
-					if (m_rules.empty() && coverage <= 0.0f)
+					if (!used[material])
 						continue;
 
-					bool modified = false;
-					float weights[Heightfield::MaxMaterials];
-					inoutHeightfield->getGridMaterials(x, z, weights);
+					for (size_t i = 0; i < shapes.size(); ++i)
+						shapes[i].startHeight = shapes[i].endHeight = (clamp(m_shapes[i].material, 0, Heightfield::MaxMaterials - 1) == material) ? 1.0f : 0.0f;
+					ShapeLayer::rasterize(shapes, m_falloff, inoutHeightfield, bx, bz, shapeWeights[material], shapeCoverage);
+				}
 
-					if (!m_rules.empty())
+				for (int32_t z = bz; z < std::min(bz + ShapeLayer::BlockSize, region.z1); ++z)
+				{
+					for (int32_t x = bx; x < std::min(bx + ShapeLayer::BlockSize, region.x1); ++x)
 					{
-						const float slope = gridSlope(inoutHeightfield, x, z, spacingX, spacingZ);
-						const float height = gridWorldHeight(inoutHeightfield, x, z);
+						const size_t i = (x - bx) + (size_t)(z - bz) * ShapeLayer::BlockSize;
+						const float coverage = !shapeCoverage.empty() ? shapeCoverage[i] : 0.0f;
+						if (m_rules.empty() && coverage <= 0.0f)
+							continue;
 
-						float ruleWeights[Heightfield::MaxMaterials] = { 0.0f };
-						float total = 0.0f;
-						for (const Rule& rule : m_rules)
+						bool modified = false;
+						float weights[Heightfield::MaxMaterials];
+						inoutHeightfield->getGridMaterials(x, z, weights);
+
+						if (!m_rules.empty())
 						{
-							const float w = rangeWeight(height, rule.minHeight, rule.maxHeight, rule.heightBlend) * rangeWeight(slope, rule.minSlope, rule.maxSlope, rule.slopeBlend);
-							ruleWeights[clamp(rule.material, 0, Heightfield::MaxMaterials - 1)] += w;
-							total += w;
+							const float slope = gridSlope(inoutHeightfield, x, z, spacingX, spacingZ);
+							const float height = gridWorldHeight(inoutHeightfield, x, z);
+
+							float ruleWeights[Heightfield::MaxMaterials] = { 0.0f };
+							float total = 0.0f;
+							for (const Rule& rule : m_rules)
+							{
+								const float w = rangeWeight(height, rule.minHeight, rule.maxHeight, rule.heightBlend) * rangeWeight(slope, rule.minSlope, rule.maxSlope, rule.slopeBlend);
+								ruleWeights[clamp(rule.material, 0, Heightfield::MaxMaterials - 1)] += w;
+								total += w;
+							}
+
+							// Partly covered samples are blended with their splat.
+							if (total > 0.0f)
+							{
+								const float blend = std::min(total, 1.0f);
+								for (int32_t j = 0; j < Heightfield::MaxMaterials; ++j)
+									weights[j] = lerp(weights[j], ruleWeights[j] / total, blend);
+								modified = true;
+							}
 						}
 
-						// Partly covered samples are blended with their splat.
-						if (total > 0.0f)
+						// Shapes are painted last, over rules.
+						if (coverage > 0.0f)
 						{
-							const float blend = std::min(total, 1.0f);
 							for (int32_t j = 0; j < Heightfield::MaxMaterials; ++j)
-								weights[j] = lerp(weights[j], ruleWeights[j] / total, blend);
+								weights[j] = weights[j] * (1.0f - coverage) + (!shapeWeights[j].empty() ? shapeWeights[j][i] : 0.0f);
 							modified = true;
 						}
-					}
 
-					// Shapes are painted last, over rules.
-					if (coverage > 0.0f)
-					{
-						for (int32_t j = 0; j < Heightfield::MaxMaterials; ++j)
-							weights[j] = weights[j] * (1.0f - coverage) + (!shapeWeights[j].empty() ? shapeWeights[j][i] : 0.0f);
-						modified = true;
+						if (modified)
+							inoutHeightfield->setGridMaterials(x, z, weights);
 					}
-
-					if (modified)
-						inoutHeightfield->setGridMaterials(x, z, weights);
 				}
 			}
 		}
-	}
+	});
 }
 
 void SplatLayer::serialize(ISerializer& s)
 {
+	T_ASSERT(s.getVersion< SplatLayer >() >= 2);
 	HeightfieldAssetLayer::serialize(s);
 	s >> MemberAlignedVector< Rule, MemberComposite< Rule > >(L"rules", m_rules);
-
-	if (s.getVersion< SplatLayer >() >= 2)
-	{
-		s >> Member< Path >(L"fileName", m_fileName);
-		s >> Member< float >(L"falloff", m_falloff, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
-		s >> MemberAlignedVector< Shape, MemberComposite< Shape > >(L"shapes", m_shapes, AttributePrivate());
-	}
+	s >> Member< Path >(L"fileName", m_fileName);
+	s >> Member< float >(L"falloff", m_falloff, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
+	s >> MemberAlignedVector< Shape, MemberComposite< Shape > >(L"shapes", m_shapes, AttributePrivate());
 }
 
 bool SplatLayer::importShapes(const Path& assetPath)

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<object type="traktor.render.ShaderModule" version="2">
+	<text><![CDATA[
+/*! Sample mask of light at given view space position; 1 if light isn't masked. */
+float LightMask_Sample(const World_Light_Type light, const vec3 viewPosition)
+{
+	if (light.MaskMap < 0)
+		return 1.0f;
+
+	const vec4 position = vec4(viewPosition, 1.0f);
+	const vec2 uv = vec2(dot(light.MaskTransform0, position), dot(light.MaskTransform1, position));
+	return textureLod(sampler2D(__bindlessTextures2D__[light.MaskMap], __samplerLightMask__), uv, 0.0f).x;
+}
+]]></text>
+	<samplers>
+		<item>
+			<first>__samplerLightMask__</first>
+			<second>
+				<minFilter>Linear</minFilter>
+				<mipFilter>Linear</mipFilter>
+				<magFilter>Linear</magFilter>
+				<addressU>Wrap</addressU>
+				<addressV>Wrap</addressV>
+				<addressW>Wrap</addressW>
+				<compare>None</compare>
+				<mipBias>0</mipBias>
+				<ignoreMips>true</ignoreMips>
+				<useAnisotropic>false</useAnisotropic>
+			</second>
+		</item>
+	</samplers>
+	<structDeclarations>
+		<item>{86E147CA-B18B-544E-A278-64ABC36DBA11}</item>
+	</structDeclarations>
+</object>

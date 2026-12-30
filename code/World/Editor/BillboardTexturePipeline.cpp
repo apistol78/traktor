@@ -50,6 +50,9 @@ namespace
 /*! Encoding of a normal pointing straight back at the view, i.e. (0, 0, -1). */
 const Color4f c_clearNormal(0.5f, 0.5f, 0.0f, 0.0f);
 
+/*! Encoding of depth at the framed square; keep empty texels from being displaced. */
+const Color4f c_clearDepth(0.5f, 0.5f, 0.5f, 0.0f);
+
 /*! Smallest distance from camera to framed centre, in normalized model extents. */
 const float c_minCameraDistance = 2.0f;
 
@@ -322,6 +325,33 @@ void resolveSamples(const drawing::Image* albedoSamples, const drawing::Image* n
 	}
 }
 
+/*! Encode depth as signed distance from framed square, over size of the square; coverage in alpha. */
+void encodeDepth(const drawing::Image* albedoTile, const drawing::Image* depthTile, float cameraDistance, drawing::Image* outTile)
+{
+	const int32_t tileSize = outTile->getWidth();
+	const float* depth = static_cast< const float* >(depthTile->getData());
+
+	for (int32_t y = 0; y < tileSize; ++y)
+	{
+		for (int32_t x = 0; x < tileSize; ++x)
+		{
+			const float z = depth[x + y * tileSize];
+			if (z >= 1.0f)
+			{
+				outTile->setPixelUnsafe(x, y, c_clearDepth);
+				continue;
+			}
+
+			Color4f albedo;
+			albedoTile->getPixelUnsafe(x, y, albedo);
+
+			// Framed square is two units wide when rasterized.
+			const float d = std::clamp((z * 2.0f - 1.0f) * cameraDistance * 0.5f + 0.5f, 0.0f, 1.0f);
+			outTile->setPixelUnsafe(x, y, Color4f(d, d, d, albedo.getAlpha()));
+		}
+	}
+}
+
 }
 
 T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.world.BillboardTexturePipeline", 9, BillboardTexturePipeline, editor::DefaultPipeline)
@@ -495,7 +525,9 @@ bool BillboardTexturePipeline::buildOutput(
 
 	// Empty normal texels decode to a normal facing the view; least surprising for filtering along silhouettes.
 	const bool normals = (asset->m_content == BillboardTextureAsset::Content::Normals);
-	const Color4f clearColor = normals ? c_clearNormal : Color4f(0.0f, 0.0f, 0.0f, 0.0f);
+	const bool depth = (asset->m_content == BillboardTextureAsset::Content::Depth);
+	const bool albedo = !normals && !depth;
+	const Color4f clearColor = normals ? c_clearNormal : (depth ? c_clearDepth : Color4f(0.0f, 0.0f, 0.0f, 0.0f));
 
 	Ref< drawing::Image > atlas = new drawing::Image(drawing::PixelFormat::getR8G8B8A8(), tileSize * angles, tileSize * elevations);
 	atlas->clear(clearColor);
@@ -503,6 +535,7 @@ bool BillboardTexturePipeline::buildOutput(
 	Ref< drawing::Image > albedoTile = new drawing::Image(drawing::PixelFormat::getR8G8B8A8(), tileSize, tileSize);
 	Ref< drawing::Image > normalTile = new drawing::Image(drawing::PixelFormat::getR8G8B8A8(), tileSize, tileSize);
 	Ref< drawing::Image > depthTile = new drawing::Image(drawing::PixelFormat::getR32F(), tileSize, tileSize);
+	Ref< drawing::Image > encodedDepthTile = new drawing::Image(drawing::PixelFormat::getR8G8B8A8(), tileSize, tileSize);
 
 	// Rasterized at a multiple of tile resolution and resolved down; anti alias silhouettes and average foliage texels.
 	const int32_t sampleSize = tileSize * c_supersample;
@@ -522,7 +555,7 @@ bool BillboardTexturePipeline::buildOutput(
 	// Views from below imply entity is placed in any orientation, thus sky can be in any direction.
 	const bool upright = (asset->m_elevationFrom >= 0.0f && asset->m_elevationTo >= 0.0f);
 	AlignedVector< OcclusionMap > occlusionMaps;
-	if (!normals && !createOcclusionMaps(mergedModel, center, (float)radius, upright, options, occlusionMaps))
+	if (albedo && !createOcclusionMaps(mergedModel, center, (float)radius, upright, options, occlusionMaps))
 	{
 		log::error << L"Billboard texture pipeline failed; unable to rasterize occlusion of entity \"" << rootEntityData->getName() << L"\"." << Endl;
 		return false;
@@ -555,23 +588,26 @@ bool BillboardTexturePipeline::buildOutput(
 
 			resolveSamples(albedoSamples, normalSamples, depthSamples, albedoTile, normalTile, depthTile);
 
-			if (!normals)
+			if (albedo)
 				applyOcclusion(occlusionMaps, modelView, projection, normalTile, depthTile, albedoTile);
 
-			atlas->copy(normals ? normalTile : albedoTile, ex * tileSize, ey * tileSize, 0, 0, tileSize, tileSize);
+			if (depth)
+				encodeDepth(albedoTile, depthTile, cameraDistance, encodedDepthTile);
+
+			atlas->copy(depth ? encodedDepthTile : (normals ? normalTile : albedoTile), ex * tileSize, ey * tileSize, 0, 0, tileSize, tileSize);
 		}
 	}
 
 	Ref< render::TextureOutput > output = new render::TextureOutput();
-	output->m_textureFormat = render::TfInvalid;
+	output->m_textureFormat = depth ? render::TfR8 : render::TfInvalid;
 	output->m_generateMips = true;
 	output->m_keepZeroAlpha = false;
 	output->m_textureType = render::Tt2D;
 	output->m_hasAlpha = true;
 	output->m_enableCompression = true;
-	output->m_assumeLinearGamma = normals;
+	output->m_assumeLinearGamma = !albedo;
 	output->m_dilateImage = true;
-	output->m_preserveAlphaCoverage = !normals;
+	output->m_preserveAlphaCoverage = albedo;
 	output->m_alphaCoverageReference = c_alphaThreshold;
 
 	return pipelineBuilder->buildAdHocOutput(

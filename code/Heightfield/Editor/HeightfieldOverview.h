@@ -9,6 +9,7 @@
 #pragma once
 
 #include "Core/Config.h"
+#include "Heightfield/Editor/VirtualHeightfield.h"
 
 namespace traktor::hf
 {
@@ -26,8 +27,8 @@ public:
 	//! Size of overview; downsampled by powers of two while samples are within overview sample distance, or until within maximum size.
 	static int32_t calculateSize(int32_t size, float worldSize);
 
-	//! Box filter part of heightfield, by step samples along each side, into overview starting at x, z.
-	static void filter(const Heightfield* part, int32_t step, Heightfield* overview, int32_t x, int32_t z);
+	//! Box filter region of part of heightfield, by step samples along each side, into overview where part starts at x, z.
+	static void filter(const Heightfield* part, const VirtualHeightfield::Region& region, int32_t step, Heightfield* overview, int32_t x, int32_t z);
 };
 
 }

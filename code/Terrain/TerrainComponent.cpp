@@ -197,37 +197,63 @@ void TerrainComponent::setVisualizeMode(VisualizeMode visualizeMode, int32_t vis
 
 bool TerrainComponent::queryRay(const Vector4& worldRayOrigin, const Vector4& worldRayDirection, Scalar& outDistance) const
 {
-	bool found = false;
-	outDistance = Scalar(std::numeric_limits< float >::max());
+	struct TileHit
+	{
+		float enter;
+		float exit;
+		const Tile* tile;
+	};
 
+	// Collect tiles in front of ray, nearest first.
+	AlignedVector< TileHit > hits;
 	for (const auto& tile : m_tiles)
 	{
-		const hf::Heightfield* heightfield = tile.resources.heightfield;
+		Scalar enter, exit;
+		const Aabb3 boundingBox(tile.worldOrigin, tile.worldOrigin + tile.worldExtent);
+		if (boundingBox.intersectRay(worldRayOrigin, worldRayDirection, enter, exit) && exit >= 0.0_simd)
+			hits.push_back({ std::max< float >(enter, 0.0f), exit, &tile });
+	}
+	std::sort(hits.begin(), hits.end(), [](const TileHit& lh, const TileHit& rh) {
+		return lh.enter < rh.enter;
+	});
+
+	const hf::Heightfield* overviewHeightfield = m_overview.resources.heightfield;
+	float overviewDistance = -1.0f;
+	bool found = false;
+
+	outDistance = Scalar(std::numeric_limits< float >::max());
+	for (const auto& hit : hits)
+	{
+		if (hit.enter > (float)outDistance)
+			break;
+
 		Scalar distance;
-		if (tile.loaded && heightfield && heightfield->queryRay(worldRayOrigin, worldRayDirection, distance) && distance < outDistance)
+		if (hit.tile->loaded)
+		{
+			const hf::Heightfield* heightfield = hit.tile->resources.heightfield;
+			if (!heightfield || !heightfield->queryRay(worldRayOrigin, worldRayDirection, distance))
+				continue;
+		}
+		else
+		{
+			// Overview is only valid where tile isn't loaded; intersection is reused until passed.
+			if (overviewHeightfield && overviewDistance < hit.enter)
+			{
+				const Vector4 origin = worldRayOrigin + worldRayDirection * Scalar(hit.enter);
+				if (overviewHeightfield->queryRay(origin, worldRayDirection, distance))
+					overviewDistance = hit.enter + (float)distance;
+				else
+					overviewDistance = std::numeric_limits< float >::max();
+			}
+			if (!overviewHeightfield || overviewDistance > hit.exit)
+				continue;
+			distance = Scalar(overviewDistance);
+		}
+
+		if (distance < outDistance)
 		{
 			outDistance = distance;
 			found = true;
-		}
-	}
-
-	// Overview is only valid where tile isn't loaded.
-	const hf::Heightfield* overviewHeightfield = m_overview.resources.heightfield;
-	Scalar distance;
-	if (overviewHeightfield && overviewHeightfield->queryRay(worldRayOrigin, worldRayDirection, distance) && distance < outDistance)
-	{
-		const Vector4 position = worldRayOrigin + worldRayDirection * distance;
-		for (const auto& tile : m_tiles)
-		{
-			if (
-				!tile.loaded &&
-				position.x() >= tile.boundingBox.mn.x() && position.x() <= tile.boundingBox.mx.x() &&
-				position.z() >= tile.boundingBox.mn.z() && position.z() <= tile.boundingBox.mx.z())
-			{
-				outDistance = distance;
-				found = true;
-				break;
-			}
 		}
 	}
 

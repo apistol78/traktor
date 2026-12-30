@@ -2,6 +2,7 @@
 <object type="traktor.render.ShaderModule" version="2">
 	<text><![CDATA[#using \{4370C471-3C5D-914B-A3AC-866BE15AD328}
 #using \{0E3643A0-A0DA-B649-9FD8-930F4EB6D42A}
+#using \{6F0C2D9B-84E1-4A37-B5C6-1D7E92A3F058}
 
 /*! Calculate incident light radiance at a given position. */
 vec4 HWRT_Light_CalculateIncidentLight(
@@ -21,7 +22,10 @@ vec4 HWRT_Light_CalculateIncidentLight(
 	if (int(light.Type) == 1)	// Directional
 	{
 		lightDirection = (viewInverse * light.Direction).xyz;
-		lightAttenuation = 1.0f;
+
+		// View matrix is rigid; transpose of rotation is its inverse.
+		const vec3 viewPosition = (position - viewInverse[3].xyz) * mat3(viewInverse);
+		lightAttenuation = LightMask_Sample(light, viewPosition);
 	}
 	else if (int(light.Type) == 2)	// Point
 	{

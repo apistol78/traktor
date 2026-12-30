@@ -15,89 +15,36 @@
 			<id>{E403B6AA-D7BC-4E5D-86E9-03AE8788367C}</id>
 			<comment/>
 			<position>
-				<first>306</first>
-				<second>36</second>
+				<first>-782</first>
+				<second>132</second>
 			</position>
-			<name>LightPosition</name>
+			<name>LightIndex</name>
 			<optional>false</optional>
 		</item>
 		<item type="traktor.render.OutputPort" version="traktor.render.Node:1">
 			<id>{CC2D946A-1336-4B78-80F6-1F933E657F50}</id>
 			<comment/>
 			<position>
-				<first>882</first>
-				<second>69</second>
+				<first>-150</first>
+				<second>68</second>
 			</position>
 			<name>Output</name>
 		</item>
-		<item type="traktor.render.Swizzle" version="traktor.render.Node:1">
-			<id>{AB3EF1FD-6BAF-45B3-9B49-BFAB7CFB0E6C}</id>
-			<comment/>
-			<position>
-				<first>-464</first>
-				<second>68</second>
-			</position>
-			<swizzle>xyz1</swizzle>
-		</item>
 		<item type="traktor.render.Parameter" version="traktor.render.Node:1">
-			<id>{81FE850D-EB6C-4B10-A19B-2C05DB6E1D4C}</id>
+			<id>{C4A1D0B7-2F36-4E0B-9A55-6D1E83F7B214}</id>
 			<comment/>
 			<position>
-				<first>-504</first>
-				<second>132</second>
+				<first>-822</first>
+				<second>196</second>
 			</position>
-			<parameterDeclaration>{5498394C-7C00-4827-8768-9564447ED8A0}</parameterDeclaration>
-		</item>
-		<item type="traktor.render.Transform" version="traktor.render.Node:1">
-			<id>{904E7F6B-5698-4CCE-8310-7B84A1521BC5}</id>
-			<comment/>
-			<position>
-				<first>-216</first>
-				<second>75</second>
-			</position>
-		</item>
-		<item type="traktor.render.Swizzle" version="traktor.render.Node:1">
-			<id>{BD655F5C-26EF-4F30-AFB3-46B7DE403A29}</id>
-			<comment/>
-			<position>
-				<first>74</first>
-				<second>132</second>
-			</position>
-			<swizzle>xy</swizzle>
-		</item>
-		<item type="traktor.render.Parameter" version="traktor.render.Node:1">
-			<id>{50D2D745-C80A-45E8-BDB7-39CFC632609A}</id>
-			<comment/>
-			<position>
-				<first>50</first>
-				<second>68</second>
-			</position>
-			<parameterDeclaration>{B82AD166-6836-4A56-B050-265B561C2BF5}</parameterDeclaration>
-		</item>
-		<item type="traktor.render.Sampler" version="6,traktor.render.Node:1">
-			<id>{2EBC05F7-0C92-427E-9A32-D9C63B2DDCD8}</id>
-			<comment/>
-			<position>
-				<first>312</first>
-				<second>100</second>
-			</position>
-			<minFilter>Linear</minFilter>
-			<mipFilter>Linear</mipFilter>
-			<magFilter>Linear</magFilter>
-			<addressU>Wrap</addressU>
-			<addressV>Wrap</addressV>
-			<addressW>Wrap</addressW>
-			<compare>None</compare>
-			<mipBias>0</mipBias>
-			<ignoreMips>true</ignoreMips>
-			<useAnisotropic>false</useAnisotropic>
+			<parameterDeclaration>{3C048EC4-ED6A-0847-B08D-95F74407200F}</parameterDeclaration>
 		</item>
 		<item type="traktor.render.Script" version="8,traktor.render.Node:1">
 			<id>{40EA4DB7-E1FA-49F9-BD8C-8C650BF451E2}</id>
 			<comment/>
 			<position>
-				<first>584</first>
-				<second>52</second>
+				<first>-464</first>
+				<second>68</second>
 			</position>
 			<name>SelectMask</name>
 			<technique/>
@@ -108,15 +55,21 @@
 				<Z>1</Z>
 			</localSize>
 			<useRayTracing>false</useRayTracing>
-			<include/>
+			<include>
+				<item>{6F0C2D9B-84E1-4A37-B5C6-1D7E92A3F058}</item>
+			</include>
 			<inputPins>
 				<item>
-					<id>{2962177B-17FF-4DF4-B19D-E54C11B76534}</id>
-					<name>LightPosition</name>
+					<id>{A5D3C1E8-0F74-4B69-93A2-5E8B7C41D6F0}</id>
+					<name>ViewPosition</name>
 				</item>
 				<item>
-					<id>{033003B9-4CA7-49C8-81CE-AD1D53653F87}</id>
-					<name>Mask</name>
+					<id>{2962177B-17FF-4DF4-B19D-E54C11B76534}</id>
+					<name>LightIndex</name>
+				</item>
+				<item>
+					<id>{D81F6A42-B39E-4C57-A0D6-732E9F15C8B4}</id>
+					<name>LightSBuffer</name>
 				</item>
 			</inputPins>
 			<outputPins>
@@ -128,8 +81,7 @@
 			</outputPins>
 			<script><![CDATA[
 			
-// W of light position is non zero if directional light is masked.
-$Output = ($LightPosition.w > 0.0f) ? $Mask.x : 1.0f;
+$Output = LightMask_Sample($LightSBuffer[int($LightIndex)], $ViewPosition.xyz);
 			
 			]]></script>
 		</item>
@@ -141,68 +93,8 @@ $Output = ($LightPosition.w > 0.0f) ? $Mask.x : 1.0f;
 				<id>{9AE16BB1-EB68-45A0-A878-8D01C210082B}</id>
 			</source>
 			<destination>
-				<node ref="/object/nodes/item[3]"/>
-				<id>{F2E22CA6-DFF3-4B20-A70A-0D7A44EACD8C}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
-				<node ref="/object/nodes/item[3]"/>
-				<id>{ADB4FC1D-3726-4CC5-B4D5-1E2468274325}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[5]"/>
-				<id>{345BDBFA-3326-40BF-B9DE-8ECA78A3EEF4}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
 				<node ref="/object/nodes/item[4]"/>
-				<id>{D101AE9F-E124-4371-8603-15D187427DDA}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[5]"/>
-				<id>{71A0310C-3928-44C3-8D4F-7D9AFF9EAE70}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
-				<node ref="/object/nodes/item[5]"/>
-				<id>{70C35B91-1C36-454C-98EC-7514AACF73C8}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[6]"/>
-				<id>{F2E22CA6-DFF3-4B20-A70A-0D7A44EACD8C}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
-				<node ref="/object/nodes/item[6]"/>
-				<id>{ADB4FC1D-3726-4CC5-B4D5-1E2468274325}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[8]"/>
-				<id>{6D5C5EFE-A35C-4748-B81E-B8EBACE433BC}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
-				<node ref="/object/nodes/item[7]"/>
-				<id>{D101AE9F-E124-4371-8603-15D187427DDA}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[8]"/>
-				<id>{32EB5230-1F0D-40B8-93F6-9C8E5469454E}</id>
-			</destination>
-		</item>
-		<item type="traktor.render.Edge" version="1">
-			<source>
-				<node ref="/object/nodes/item[8]"/>
-				<id>{AF6C971B-D67A-42EE-A12B-97D36927C89F}</id>
-			</source>
-			<destination>
-				<node ref="/object/nodes/item[9]"/>
-				<id>{033003B9-4CA7-49C8-81CE-AD1D53653F87}</id>
+				<id>{A5D3C1E8-0F74-4B69-93A2-5E8B7C41D6F0}</id>
 			</destination>
 		</item>
 		<item type="traktor.render.Edge" version="1">
@@ -211,13 +103,23 @@ $Output = ($LightPosition.w > 0.0f) ? $Mask.x : 1.0f;
 				<id>{9AE16BB1-EB68-45A0-A878-8D01C210082B}</id>
 			</source>
 			<destination>
-				<node ref="/object/nodes/item[9]"/>
+				<node ref="/object/nodes/item[4]"/>
 				<id>{2962177B-17FF-4DF4-B19D-E54C11B76534}</id>
 			</destination>
 		</item>
 		<item type="traktor.render.Edge" version="1">
 			<source>
-				<node ref="/object/nodes/item[9]"/>
+				<node ref="/object/nodes/item[3]"/>
+				<id>{D101AE9F-E124-4371-8603-15D187427DDA}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[4]"/>
+				<id>{D81F6A42-B39E-4C57-A0D6-732E9F15C8B4}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[4]"/>
 				<id>{D00B976D-BACF-4CC7-8A6D-AB74F5F97C65}</id>
 			</source>
 			<destination>

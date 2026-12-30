@@ -23,12 +23,13 @@
 namespace traktor::world
 {
 
-T_IMPLEMENT_RTTI_EDIT_CLASS(L"traktor.world.BillboardComponentData", 1, BillboardComponentData, IEntityComponentData)
+T_IMPLEMENT_RTTI_EDIT_CLASS(L"traktor.world.BillboardComponentData", 2, BillboardComponentData, IEntityComponentData)
 
 BillboardComponentData::BillboardComponentData(
 	const resource::Id< render::Shader >& shader,
 	const resource::Id< render::ITexture >& albedoTexture,
 	const resource::Id< render::ITexture >& normalTexture,
+	const resource::Id< render::ITexture >& depthTexture,
 	int32_t angles,
 	int32_t elevations,
 	float elevationFrom,
@@ -39,6 +40,7 @@ BillboardComponentData::BillboardComponentData(
 	: m_shader(shader)
 	, m_albedoTexture(albedoTexture)
 	, m_normalTexture(normalTexture)
+	, m_depthTexture(depthTexture)
 	, m_angles(angles)
 	, m_elevations(elevations)
 	, m_elevationFrom(elevationFrom)
@@ -63,6 +65,10 @@ void BillboardComponentData::serialize(ISerializer& s)
 	s >> resource::Member< render::Shader >(L"shader", m_shader);
 	s >> resource::Member< render::ITexture >(L"albedoTexture", m_albedoTexture);
 	s >> resource::Member< render::ITexture >(L"normalTexture", m_normalTexture);
+
+	if (s.getVersion< BillboardComponentData >() >= 2)
+		s >> resource::Member< render::ITexture >(L"depthTexture", m_depthTexture);
+
 	s >> Member< int32_t >(L"angles", m_angles, AttributeRange(1));
 	s >> Member< int32_t >(L"elevations", m_elevations, AttributeRange(1));
 	s >> Member< float >(L"elevationFrom", m_elevationFrom, AttributeRange(-HALF_PI, HALF_PI) | AttributeUnit(UnitType::Radians));

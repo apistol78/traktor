@@ -69,56 +69,54 @@ float noise(float x, float z)
 
 T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.hf.TerraceLayer", 1, TerraceLayer, HeightfieldAssetLayer)
 
-void TerraceLayer::apply(VirtualHeightfield* inoutHeightfield) const
+void TerraceLayer::apply(const db::Instance* assetInstance, const HeightfieldAsset* asset, VirtualHeightfield* inoutHeightfield) const
 {
 	if (m_stepHeight <= 0.0f || m_sharpness <= 0.0f)
 		return;
 
 	const float exponent = 1.0f / std::max(1.0f - m_sharpness, 0.01f);
-	const VirtualHeightfield::Region& region = inoutHeightfield->getRegion();
-	for (int32_t z = region.z0; z < region.z1; ++z)
-	{
-		for (int32_t x = region.x0; x < region.x1; ++x)
+	inoutHeightfield->forEachTile([&](const VirtualHeightfield::Region& region) {
+		for (int32_t z = region.z0; z < region.z1; ++z)
 		{
-			// Active within range of heights, faded out over one step outside of range.
-			const float height = inoutHeightfield->unitToWorld(inoutHeightfield->getGridHeightNearest(x, z));
-			const float inside = clamp(1.0f - std::max(m_minHeight - height, height - m_maxHeight) / m_stepHeight, 0.0f, 1.0f);
-			if (inside <= 0.0f)
-				continue;
-
-			// Terrace levels are shifted by noise at sample's position in world.
-			float shift = 0.0f;
-			if (m_noise > 0.0f && m_noiseScale > 0.0f)
+			for (int32_t x = region.x0; x < region.x1; ++x)
 			{
-				float worldX, worldZ;
-				inoutHeightfield->gridToWorld(x, z, worldX, worldZ);
-				shift = m_noise * noise(worldX / m_noiseScale, worldZ / m_noiseScale);
-			}
+				// Active within range of heights, faded out over one step outside of range.
+				const float height = inoutHeightfield->unitToWorld(inoutHeightfield->getGridHeightNearest(x, z));
+				const float inside = clamp(1.0f - std::max(m_minHeight - height, height - m_maxHeight) / m_stepHeight, 0.0f, 1.0f);
+				if (inside <= 0.0f)
+					continue;
 
-			// Height within step, from one terrace level to next, is reshaped.
-			const float step = (height + shift - m_offset) / m_stepHeight;
-			const float level = std::floor(step);
-			const float terraced = m_offset + (level + gain(step - level, exponent)) * m_stepHeight - shift;
-			const float weight = inside * inside * (3.0f - 2.0f * inside);
-			inoutHeightfield->setGridHeight(x, z, inoutHeightfield->worldToUnit(lerp(height, terraced, weight)));
+				// Terrace levels are shifted by noise at sample's position in world.
+				float shift = 0.0f;
+				if (m_noise > 0.0f && m_noiseScale > 0.0f)
+				{
+					float worldX, worldZ;
+					inoutHeightfield->gridToWorld(x, z, worldX, worldZ);
+					shift = m_noise * noise(worldX / m_noiseScale, worldZ / m_noiseScale);
+				}
+
+				// Height within step, from one terrace level to next, is reshaped.
+				const float step = (height + shift - m_offset) / m_stepHeight;
+				const float level = std::floor(step);
+				const float terraced = m_offset + (level + gain(step - level, exponent)) * m_stepHeight - shift;
+				const float weight = inside * inside * (3.0f - 2.0f * inside);
+				inoutHeightfield->setGridHeight(x, z, inoutHeightfield->worldToUnit(lerp(height, terraced, weight)));
+			}
 		}
-	}
+	});
 }
 
 void TerraceLayer::serialize(ISerializer& s)
 {
+	T_ASSERT(s.getVersion< TerraceLayer >() >= 1);
 	HeightfieldAssetLayer::serialize(s);
 	s >> Member< float >(L"stepHeight", m_stepHeight, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
 	s >> Member< float >(L"offset", m_offset, AttributeUnit(UnitType::Metres));
 	s >> Member< float >(L"sharpness", m_sharpness, AttributeRange(0.0f, 1.0f));
-
-	if (s.getVersion< TerraceLayer >() >= 1)
-	{
-		s >> Member< float >(L"noise", m_noise, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
-		s >> Member< float >(L"noiseScale", m_noiseScale, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
-		s >> Member< float >(L"minHeight", m_minHeight, AttributeUnit(UnitType::Metres));
-		s >> Member< float >(L"maxHeight", m_maxHeight, AttributeUnit(UnitType::Metres));
-	}
+	s >> Member< float >(L"noise", m_noise, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
+	s >> Member< float >(L"noiseScale", m_noiseScale, AttributeRange(0.0f) | AttributeUnit(UnitType::Metres));
+	s >> Member< float >(L"minHeight", m_minHeight, AttributeUnit(UnitType::Metres));
+	s >> Member< float >(L"maxHeight", m_maxHeight, AttributeUnit(UnitType::Metres));
 }
 
 }

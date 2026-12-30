@@ -261,7 +261,7 @@ TerrainResource::Tile createTile(const Guid& outputGuid, int32_t tileX, int32_t 
 
 }
 
-T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.terrain.TerrainPipeline", 22, TerrainPipeline, editor::DefaultPipeline)
+T_IMPLEMENT_RTTI_FACTORY_CLASS(L"traktor.terrain.TerrainPipeline", 23, TerrainPipeline, editor::DefaultPipeline)
 
 bool TerrainPipeline::create(const editor::IPipelineSettings* settings, db::Database* database)
 {
@@ -391,6 +391,9 @@ bool TerrainPipeline::buildOutput(
 		// Colour map's alpha is unused; compression would weight colour by its zero alpha and tint it.
 		Ref< render::TextureOutput > output = createImageOutput();
 		output->m_ignoreAlpha = color;
+
+		// Splat channels are independent weights, which block compression can't represent.
+		output->m_enableCompression = color;
 		return pipelineBuilder->buildAdHocOutput(output, outputPath, outputGuid, image);
 	}
 	else if (const TerrainAsset* terrainAsset = dynamic_type_cast< const TerrainAsset* >(sourceAsset))

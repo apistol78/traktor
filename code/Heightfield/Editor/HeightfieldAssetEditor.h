@@ -121,7 +121,6 @@ private:
 	Ref< ui::RangeSlider > m_rangeHeight;
 	Ref< ui::StatusBar > m_statusBar;
 	Ref< editor::PropertiesView > m_propertiesView;
-	int32_t m_tileSize = 0;
 	int32_t m_selectedTileX = 0;
 	int32_t m_selectedTileZ = 0;
 	int32_t m_layer = -1;
@@ -132,9 +131,6 @@ private:
 
 	//! Evaluate all layers and save their output.
 	bool evaluate();
-
-	//! Import raw file covering tiles in range into selected channel of selected layer.
-	bool importRaw(int32_t tileX0, int32_t tileZ0, int32_t tileX1, int32_t tileZ1);
 
 	//! Clear selected channel of selected layer of tiles in range.
 	bool clear(int32_t tileX0, int32_t tileZ0, int32_t tileX1, int32_t tileZ1);

@@ -461,6 +461,213 @@
 			</position>
 			<value>0.5</value>
 		</item>
+		<item type="traktor.render.Parameter" version="traktor.render.Node:1">
+			<id>{A7D15B20-4C8E-4B9A-8F63-7E20C95D3101}</id>
+			<comment/>
+			<position>
+				<first>-1000</first>
+				<second>1100</second>
+			</position>
+			<parameterDeclaration>{E1B7A6D4-3C52-4E08-9A7F-5D2C81F04B36}</parameterDeclaration>
+		</item>
+		<item type="traktor.render.Parameter" version="traktor.render.Node:1">
+			<id>{A7D15B20-4C8E-4B9A-8F63-7E20C95D3102}</id>
+			<comment/>
+			<position>
+				<first>-1000</first>
+				<second>1180</second>
+			</position>
+			<parameterDeclaration>{2F94C0B8-6E1D-47A3-B25C-90D7E3A81F54}</parameterDeclaration>
+		</item>
+		<item type="traktor.render.TextureState" version="1,traktor.render.Node:1">
+			<id>{A7D15B20-4C8E-4B9A-8F63-7E20C95D3103}</id>
+			<comment/>
+			<position>
+				<first>-1000</first>
+				<second>1260</second>
+			</position>
+			<minFilter>Linear</minFilter>
+			<mipFilter>Linear</mipFilter>
+			<magFilter>Linear</magFilter>
+			<addressU>Clamp</addressU>
+			<addressV>Clamp</addressV>
+			<addressW>Clamp</addressW>
+			<compare>None</compare>
+			<mipBias>0</mipBias>
+			<ignoreMips>false</ignoreMips>
+			<useAnisotropic>false</useAnisotropic>
+		</item>
+		<item type="traktor.render.Script" version="8,traktor.render.Node:1">
+			<id>{A7D15B20-4C8E-4B9A-8F63-7E20C95D3104}</id>
+			<comment/>
+			<position>
+				<first>-800</first>
+				<second>1140</second>
+			</position>
+			<name>Parallax</name>
+			<technique/>
+			<domain>Undefined</domain>
+			<localSize>
+				<X>1</X>
+				<Y>1</Y>
+				<Z>1</Z>
+			</localSize>
+			<useRayTracing>false</useRayTracing>
+			<include/>
+			<inputPins>
+				<item>
+					<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E01}</id>
+					<name>Position</name>
+				</item>
+				<item>
+					<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E02}</id>
+					<name>Right</name>
+				</item>
+				<item>
+					<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E03}</id>
+					<name>Up</name>
+				</item>
+				<item>
+					<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E04}</id>
+					<name>Back</name>
+				</item>
+				<item>
+					<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E05}</id>
+					<name>TexCoord</name>
+				</item>
+				<item>
+					<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E06}</id>
+					<name>Projection</name>
+				</item>
+				<item>
+					<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E07}</id>
+					<name>Atlas</name>
+				</item>
+				<item>
+					<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E08}</id>
+					<name>AlbedoMap</name>
+				</item>
+				<item>
+					<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E09}</id>
+					<name>NormalsMap</name>
+				</item>
+				<item>
+					<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E0A}</id>
+					<name>DepthMap</name>
+				</item>
+				<item>
+					<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E0B}</id>
+					<name>MapState</name>
+				</item>
+			</inputPins>
+			<outputPins>
+				<item>
+					<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E11}</id>
+					<name>Albedo</name>
+					<type>Vector</type>
+				</item>
+				<item>
+					<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E12}</id>
+					<name>Normals</name>
+					<type>Vector</type>
+				</item>
+				<item>
+					<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E13}</id>
+					<name>ViewPosition</name>
+					<type>Vector</type>
+				</item>
+			</outputPins>
+			<script><![CDATA[
+#if defined(T_FRAGMENT_SHADER)
+
+const vec3 right = $Right.xyz;
+const vec3 up = $Up.xyz;
+const vec3 forward = -$Back.xyz;
+const vec2 tiles = $Atlas.xy;
+const float size = $Atlas.z;
+
+// View ray scaled to advance one metre along quad forward; parallel rays if orthographic.
+precise const vec3 eye = mix($Position.xyz, vec3(0.0f, 0.0f, 1.0f), $Projection[3][3]);
+precise const vec3 ray = eye / max(dot(eye, forward), length(eye) * 0.5f);
+precise const vec2 tilt = vec2(dot(ray, right), -dot(ray, up));
+precise const vec2 slope = tilt / (tiles * size);
+
+// Keep samples within tile, neighbours are other views.
+const vec2 inset = 0.5f / vec2(textureSize(sampler2D($DepthMap, $MapState), 0));
+precise const vec2 tile = floor($TexCoord.xy * tiles);
+precise const vec2 tileMin = tile / tiles + inset;
+precise const vec2 tileMax = (tile + 1.0f) / tiles - inset;
+const vec2 dx = dFdx($TexCoord.xy);
+const vec2 dy = dFdy($TexCoord.xy);
+
+// March from front to back, interpolate between the last two steps.
+const int steps = clamp(int(length(tilt) * 32.0f), 4, 16);
+precise float z = -0.5f * size;
+precise float lastZ = z;
+precise float lastGap = -1.0f;
+for (int i = 0; i <= steps; ++i)
+{
+	precise const float stepZ = (float(i) / float(steps) - 0.5f) * size;
+	const vec2 uv = clamp($TexCoord.xy + slope * stepZ, tileMin, tileMax);
+	precise const float surfaceZ = (textureGrad(sampler2D($DepthMap, $MapState), uv, dx, dy).x - 0.5f) * size;
+	precise const float gap = stepZ - surfaceZ;
+	if (gap >= 0.0f)
+	{
+		z = mix(lastZ, stepZ, lastGap / (lastGap - gap));
+		break;
+	}
+	z = stepZ;
+	lastZ = stepZ;
+	lastGap = gap;
+}
+
+const vec2 uv = clamp($TexCoord.xy + slope * z, tileMin, tileMax);
+$Albedo = textureGrad(sampler2D($AlbedoMap, $MapState), uv, dx, dy);
+$Normals = textureGrad(sampler2D($NormalsMap, $MapState), uv, dx, dy);
+
+// Precise since passes test depth for equality.
+precise const vec4 position = vec4($Position.xyz + ray * z, 1.0f);
+precise const vec4 clip = $Projection * position;
+gl_FragDepth = clamp(clip.z / clip.w, 0.0f, 1.0f);
+$ViewPosition = position;
+
+#else
+
+// Flat quad facing the view when evaluated per vertex.
+$Albedo = vec4(0.0f);
+$Normals = vec4(0.5f, 0.5f, 0.0f, 0.0f);
+$ViewPosition = $Position;
+
+#endif
+]]></script>
+		</item>
+		<item type="traktor.render.Branch" version="traktor.render.Node:1">
+			<id>{A7D15B20-4C8E-4B9A-8F63-7E20C95D3105}</id>
+			<comment/>
+			<position>
+				<first>-600</first>
+				<second>720</second>
+			</position>
+			<parameterName>Billboard_Parallax</parameterName>
+		</item>
+		<item type="traktor.render.Branch" version="traktor.render.Node:1">
+			<id>{A7D15B20-4C8E-4B9A-8F63-7E20C95D3106}</id>
+			<comment/>
+			<position>
+				<first>-650</first>
+				<second>860</second>
+			</position>
+			<parameterName>Billboard_Parallax</parameterName>
+		</item>
+		<item type="traktor.render.Branch" version="traktor.render.Node:1">
+			<id>{A7D15B20-4C8E-4B9A-8F63-7E20C95D3107}</id>
+			<comment/>
+			<position>
+				<first>500</first>
+				<second>300</second>
+			</position>
+			<parameterName>Billboard_Parallax</parameterName>
+		</item>
 	</nodes>
 	<edges>
 		<item type="traktor.render.Edge" version="1">
@@ -655,8 +862,8 @@
 		</item>
 		<item type="traktor.render.Edge" version="1">
 			<source>
-				<node ref="/object/nodes/item[20]"/>
-				<id>{AF6C971B-D67A-42EE-A12B-97D36927C89F}</id>
+				<node ref="/object/nodes/item[43]"/>
+				<id>{9D9FA2FC-9298-4A6F-88A9-A055F8A91F52}</id>
 			</source>
 			<destination>
 				<node ref="/object/nodes/item[23]"/>
@@ -825,8 +1032,8 @@
 		</item>
 		<item type="traktor.render.Edge" version="1">
 			<source>
-				<node ref="/object/nodes/item[18]"/>
-				<id>{AF6C971B-D67A-42EE-A12B-97D36927C89F}</id>
+				<node ref="/object/nodes/item[42]"/>
+				<id>{9D9FA2FC-9298-4A6F-88A9-A055F8A91F52}</id>
 			</source>
 			<destination>
 				<node ref="/object/nodes/item[33]"/>
@@ -835,8 +1042,8 @@
 		</item>
 		<item type="traktor.render.Edge" version="1">
 			<source>
-				<node ref="/object/nodes/item[18]"/>
-				<id>{AF6C971B-D67A-42EE-A12B-97D36927C89F}</id>
+				<node ref="/object/nodes/item[42]"/>
+				<id>{9D9FA2FC-9298-4A6F-88A9-A055F8A91F52}</id>
 			</source>
 			<destination>
 				<node ref="/object/nodes/item[34]"/>
@@ -875,8 +1082,8 @@
 		</item>
 		<item type="traktor.render.Edge" version="1">
 			<source>
-				<node ref="/object/nodes/item[3]"/>
-				<id>{70C35B91-1C36-454C-98EC-7514AACF73C8}</id>
+				<node ref="/object/nodes/item[44]"/>
+				<id>{9D9FA2FC-9298-4A6F-88A9-A055F8A91F52}</id>
 			</source>
 			<destination>
 				<node ref="/object/nodes/item[35]"/>
@@ -901,6 +1108,176 @@
 			<destination>
 				<node ref="/object/nodes/item[35]"/>
 				<id>{98A97471-F8FE-4946-9379-DD12C5FD39D7}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[3]"/>
+				<id>{70C35B91-1C36-454C-98EC-7514AACF73C8}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[41]"/>
+				<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E01}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[12]"/>
+				<id>{70C35B91-1C36-454C-98EC-7514AACF73C8}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[41]"/>
+				<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E02}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[15]"/>
+				<id>{70C35B91-1C36-454C-98EC-7514AACF73C8}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[41]"/>
+				<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E03}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[9]"/>
+				<id>{70C35B91-1C36-454C-98EC-7514AACF73C8}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[41]"/>
+				<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E04}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[16]"/>
+				<id>{BD91C9E9-9950-4EC8-BAD2-60D2E8699107}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[41]"/>
+				<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E05}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[4]"/>
+				<id>{D101AE9F-E124-4371-8603-15D187427DDA}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[41]"/>
+				<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E06}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[39]"/>
+				<id>{D101AE9F-E124-4371-8603-15D187427DDA}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[41]"/>
+				<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E07}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[17]"/>
+				<id>{D101AE9F-E124-4371-8603-15D187427DDA}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[41]"/>
+				<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E08}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[19]"/>
+				<id>{D101AE9F-E124-4371-8603-15D187427DDA}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[41]"/>
+				<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E09}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[38]"/>
+				<id>{D101AE9F-E124-4371-8603-15D187427DDA}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[41]"/>
+				<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E0A}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[40]"/>
+				<id>{82C966B2-7B19-48B2-8FE0-B85FF4E3C504}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[41]"/>
+				<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E0B}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[41]"/>
+				<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E11}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[42]"/>
+				<id>{A1DDB166-9422-45A3-AE93-6702275DAD1C}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[18]"/>
+				<id>{AF6C971B-D67A-42EE-A12B-97D36927C89F}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[42]"/>
+				<id>{92AA3735-BB4C-4541-81DA-AC500930B2E6}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[41]"/>
+				<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E12}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[43]"/>
+				<id>{A1DDB166-9422-45A3-AE93-6702275DAD1C}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[20]"/>
+				<id>{AF6C971B-D67A-42EE-A12B-97D36927C89F}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[43]"/>
+				<id>{92AA3735-BB4C-4541-81DA-AC500930B2E6}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[41]"/>
+				<id>{6B0E5C11-7D3A-4C0F-9E51-0A4D9B7C1E13}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[44]"/>
+				<id>{A1DDB166-9422-45A3-AE93-6702275DAD1C}</id>
+			</destination>
+		</item>
+		<item type="traktor.render.Edge" version="1">
+			<source>
+				<node ref="/object/nodes/item[3]"/>
+				<id>{70C35B91-1C36-454C-98EC-7514AACF73C8}</id>
+			</source>
+			<destination>
+				<node ref="/object/nodes/item[44]"/>
+				<id>{92AA3735-BB4C-4541-81DA-AC500930B2E6}</id>
 			</destination>
 		</item>
 	</edges>

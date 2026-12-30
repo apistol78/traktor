@@ -240,10 +240,15 @@ Ref< IEntityComponent > WorldEntityFactory::createEntityComponent(const IEntityB
 		if (!m_resourceManager->bind(billboardComponentData->getNormalTexture(), normalTexture))
 			return nullptr;
 
+		resource::Proxy< render::ITexture > depthTexture;
+		if (!billboardComponentData->getDepthTexture().isNull() && !m_resourceManager->bind(billboardComponentData->getDepthTexture(), depthTexture))
+			return nullptr;
+
 		return new BillboardComponent(
 			shader,
 			albedoTexture,
 			normalTexture,
+			depthTexture,
 			billboardComponentData->getAngles(),
 			billboardComponentData->getElevations(),
 			billboardComponentData->getElevationFrom(),

@@ -33,7 +33,9 @@ T_IMPLEMENT_RTTI_CLASS(L"traktor.terrain.TerrainEditData", TerrainEditData, Obje
 
 bool TerrainEditData::create(const db::Instance* heightfieldInstance, const hf::HeightfieldAsset* heightfieldAsset, int32_t editLayerId)
 {
+	m_assetInstance = heightfieldInstance;
 	m_asset = heightfieldAsset;
+
 	m_merged = new hf::VirtualHeightfield(heightfieldInstance, heightfieldAsset);
 	m_level = m_merged;
 	m_edit = nullptr;
@@ -213,7 +215,10 @@ bool TerrainEditData::writeHeightfield()
 			for (int32_t x = region.x0; x < region.x1; ++x)
 				heights.push_back(m_merged->getGridHeightNearest(x, z));
 
-		m_asset->evaluate(m_merged);
+		m_merged->clear();
+		for (const hf::HeightfieldAssetLayer* layer : m_asset->getLayers())
+			layer->apply(m_assetInstance, m_asset, m_merged);
+
 		m_merged->setRegion({ 0, 0, m_size, m_size });
 
 		// Heights fade into previous heights over margin, as some layers depend on heights outside of region.
@@ -250,7 +255,11 @@ const hf::VirtualHeightfield* TerrainEditData::getHeightfield(int32_t gridX, int
 				continue;
 
 			m_level->setRegion({ bx * c_blockSize, bz * c_blockSize, (bx + 1) * c_blockSize, (bz + 1) * c_blockSize });
-			m_asset->evaluate(m_level, m_layer + 1);
+			
+			m_level->clear();
+			for (int32_t i = 0; i < m_layer + 1; ++i)
+				m_asset->getLayers()[i]->apply(m_assetInstance, m_asset, m_level);
+
 			m_evaluated[bx + bz * blocks] = true;
 		}
 	}

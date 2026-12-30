@@ -123,7 +123,6 @@ struct GatherView
 	AlignedVector< const LightComponent* > lights;
 	AlignedVector< const ProbeComponent* > probes;
 	const LightComponent* cascadingDirectionalLight = nullptr;
-	const LightComponent* maskedDirectionalLight = nullptr;
 	const ColorCorrectionComponent* colorCorrection = nullptr;
 	const FogComponent* fog = nullptr;
 	const PostProcessComponent* postProcess = nullptr;

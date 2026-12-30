@@ -17,7 +17,7 @@
 namespace traktor::scene
 {
 
-T_IMPLEMENT_RTTI_EDIT_CLASS(L"traktor.scene.EntityStreamingHLODComponentData", 0, EntityStreamingHLODComponentData, world::IEntityComponentData)
+T_IMPLEMENT_RTTI_EDIT_CLASS(L"traktor.scene.EntityStreamingHLODComponentData", 1, EntityStreamingHLODComponentData, world::IEntityComponentData)
 
 int32_t EntityStreamingHLODComponentData::getOrdinal() const
 {
@@ -35,6 +35,9 @@ void EntityStreamingHLODComponentData::serialize(ISerializer& s)
 	s >> Member< float >(L"elevationFrom", m_elevationFrom, AttributeRange(-HALF_PI, HALF_PI) | AttributeUnit(UnitType::Radians));
 	s >> Member< float >(L"elevationTo", m_elevationTo, AttributeRange(-HALF_PI, HALF_PI) | AttributeUnit(UnitType::Radians));
 	s >> Member< int32_t >(L"tileSize", m_tileSize, AttributeRange(16, 1024));
+
+	if (s.getVersion< EntityStreamingHLODComponentData >() >= 1)
+		s >> Member< bool >(L"parallax", m_parallax);
 }
 
 }

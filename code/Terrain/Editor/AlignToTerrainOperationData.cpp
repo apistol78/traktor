@@ -8,16 +8,18 @@
  */
 #include "Terrain/Editor/AlignToTerrainOperationData.h"
 
+#include "Core/Log/Log.h"
 #include "Core/Serialization/AttributeRange.h"
 #include "Core/Serialization/ISerializer.h"
 #include "Core/Serialization/Member.h"
 #include "Core/Serialization/MemberAlignedVector.h"
 #include "Core/Serialization/MemberEnum.h"
+#include "Core/Serialization/MemberRefArray.h"
 
 namespace traktor::terrain
 {
 
-T_IMPLEMENT_RTTI_EDIT_CLASS(L"traktor.terrain.AlignToTerrainOperationData", 3, AlignToTerrainOperationData, scene::ISceneOperationData)
+T_IMPLEMENT_RTTI_EDIT_CLASS(L"traktor.terrain.AlignToTerrainOperationData", 4, AlignToTerrainOperationData, scene::ISceneOperationData)
 
 void AlignToTerrainOperationData::serialize(ISerializer& s)
 {
@@ -38,7 +40,15 @@ void AlignToTerrainOperationData::serialize(ISerializer& s)
 		{ 0 }
 	};
 
-	s >> MemberAlignedVector< std::wstring >(L"layers", m_layers);
+	if (s.getVersion< AlignToTerrainOperationData >() >= 4)
+		s >> MemberRefArray< world::PropertyEntityReference >(L"layers", m_layers);
+	else
+	{
+		AlignedVector< std::wstring > layerNames;
+		s >> MemberAlignedVector< std::wstring >(L"layers", layerNames);
+		for (const auto& layerName : layerNames)
+			log::warning << L"AlignToTerrain; layer \"" << layerName << L"\" is referred by name, must be set again." << Endl;
+	}
 
 	if (s.getVersion< AlignToTerrainOperationData >() >= 3)
 		s >> MemberEnum< Orientation >(L"orientation", m_orientation, c_Orientation_Keys);

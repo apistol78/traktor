@@ -180,15 +180,9 @@ bool HeightfieldAssetEditor::create(ui::Container* parent)
 	if (!m_instance || !m_asset)
 		return false;
 
-	// Heightfields which never has been evaluated have same size as painted samples.
-	m_tileSize = VirtualHeightfield(m_instance, m_asset).getSize() / m_asset->getTileCount();
-	for (const HeightfieldAssetLayer* layer : m_asset->getLayers())
-		if (m_tileSize <= 0 && is_a< EditLayer >(layer))
-			m_tileSize = EditLayerData::readTileSize(m_instance, m_asset, layer->getId());
-
-	m_heightfield = new VirtualHeightfield(m_instance, m_asset, m_asset->getTileCount(), std::max(m_tileSize, 0));
+	m_heightfield = new VirtualHeightfield(m_instance, m_asset);
 	m_layer = -1;
-	if (m_tileSize <= 0 || !readPreview() || !readTilePreview())
+	if (!readPreview() || !readTilePreview())
 	{
 		log::error << L"Heightfield asset editor failed; unable to read heights." << Endl;
 		return false;
@@ -223,9 +217,6 @@ bool HeightfieldAssetEditor::create(ui::Container* parent)
 	m_toolBar->addItem(new ui::ToolBarSeparator());
 	m_toolBar->addItem(m_toolChannel);
 	m_toolBar->addItem(m_toolNumber);
-	m_toolBar->addItem(new ui::ToolBarSeparator());
-	m_toolBar->addItem(new ui::ToolBarButton(L"Import raw...", ui::Command(L"HeightfieldAssetEditor.ImportRaw")));
-	m_toolBar->addItem(new ui::ToolBarButton(L"Import raw into selected tile...", ui::Command(L"HeightfieldAssetEditor.ImportRawTile")));
 	m_toolBar->addItem(new ui::ToolBarSeparator());
 	m_toolBar->addItem(new ui::ToolBarButton(L"Clear", ui::Command(L"HeightfieldAssetEditor.Clear")));
 	m_toolBar->addItem(new ui::ToolBarButton(L"Clear selected tile", ui::Command(L"HeightfieldAssetEditor.ClearTile")));
@@ -316,8 +307,6 @@ bool HeightfieldAssetEditor::handleCommand(const ui::Command& command)
 	// Only edit layers can be modified, output of other layers are from their settings.
 	const HeightfieldAssetLayer* selectedLayer = (m_layer >= 0) ? m_asset->getLayers()[m_layer].c_ptr() : nullptr;
 	const bool modify =
-		command == L"HeightfieldAssetEditor.ImportRaw" ||
-		command == L"HeightfieldAssetEditor.ImportRawTile" ||
 		command == L"HeightfieldAssetEditor.Clear" ||
 		command == L"HeightfieldAssetEditor.ClearTile" ||
 		command == L"HeightfieldAssetEditor.RemapHeights";
@@ -384,10 +373,6 @@ bool HeightfieldAssetEditor::handleCommand(const ui::Command& command)
 	}
 	else if (command == L"HeightfieldAssetEditor.Number")
 		updatePreviewImage();
-	else if (command == L"HeightfieldAssetEditor.ImportRaw")
-		importRaw(0, 0, count - 1, count - 1);
-	else if (command == L"HeightfieldAssetEditor.ImportRawTile")
-		importRaw(m_selectedTileX, m_selectedTileZ, m_selectedTileX, m_selectedTileZ);
 	else if (command == L"HeightfieldAssetEditor.Clear")
 		clear(0, 0, count - 1, count - 1);
 	else if (command == L"HeightfieldAssetEditor.ClearTile")
@@ -398,7 +383,7 @@ bool HeightfieldAssetEditor::handleCommand(const ui::Command& command)
 		remapHeights();
 	else if (command == L"HeightfieldAssetEditor.Tiles")
 	{
-		const AlignedVector< int32_t > tileCounts = validTileCounts(m_tileSize * count);
+		const AlignedVector< int32_t > tileCounts = validTileCounts(m_asset->getTileSize() * count);
 		const int32_t tileCount = tileCounts[clamp(m_toolTiles->getSelected(), 0, (int32_t)tileCounts.size() - 1)];
 		if (tileCount != m_asset->getTileCount() && !redistributeTiles(tileCount))
 			log::error << L"Unable to change number of heightfield tiles." << Endl;
@@ -438,8 +423,11 @@ int32_t HeightfieldAssetEditor::getChannel() const
 
 bool HeightfieldAssetEditor::evaluate()
 {
-	m_heightfield = new VirtualHeightfield(m_instance, m_asset, m_asset->getTileCount(), m_tileSize);
-	m_asset->evaluate(m_heightfield);
+	m_heightfield = new VirtualHeightfield(m_instance, m_asset);
+
+	m_heightfield->clear();
+	for (const hf::HeightfieldAssetLayer* layer : m_asset->getLayers())
+		layer->apply(m_instance, m_asset, m_heightfield);
 
 	const bool result = m_heightfield->save();
 	if (!result)
@@ -450,178 +438,6 @@ bool HeightfieldAssetEditor::evaluate()
 	readTilePreview();
 	updatePreviewImage();
 	return result;
-}
-
-bool HeightfieldAssetEditor::importRaw(int32_t tileX0, int32_t tileZ0, int32_t tileX1, int32_t tileZ1)
-{
-	ui::FileDialog fileDialog;
-	if (!fileDialog.create(m_container, type_name(this), i18n::Text(L"IMPORT_HEIGHTFIELD_WIZARDTOOL_FILE_TITLE"), L"All files;*.*", L""))
-		return false;
-
-	Path fileName;
-	if (fileDialog.showModal(fileName) != ui::DialogResult::Ok)
-	{
-		fileDialog.destroy();
-		return false;
-	}
-	fileDialog.destroy();
-
-	Ref< IStream > file = FileSystem::getInstance().open(fileName, File::FmRead);
-	if (!file)
-	{
-		log::error << L"Unable to import raw; failed to open \"" << fileName.getPathName() << L"\"." << Endl;
-		return false;
-	}
-	const int64_t fileSize = file->available();
-	file->close();
-
-	const int32_t channel = getChannel();
-	const float worldHeight = m_asset->getWorldExtent().y();
-	if (channel == ChMask && m_layer == 0)
-	{
-		log::error << L"Unable to import raw; base layer has no mask." << Endl;
-		return false;
-	}
-
-	ui::InputDialog::Field fields[] =
-	{
-		ui::InputDialog::Field(L"Component", L"", nullptr, new ui::InputDialog::KeyValueArrayEnumerator(channel == ChHeights ? c_rawBitsHeights : c_rawBits)),
-		ui::InputDialog::Field(L"Byte order", L"", nullptr, new ui::InputDialog::StringArrayEnumerator(c_rawByteOrders)),
-		ui::InputDialog::Field(L"Sign", L"", nullptr, new ui::InputDialog::StringArrayEnumerator(c_rawSigns)),
-		ui::InputDialog::Field(L"Horizontal alignment", L"", nullptr, new ui::InputDialog::StringArrayEnumerator(c_rawHorizontalAlignments)),
-		ui::InputDialog::Field(L"Vertical alignment", L"", nullptr, new ui::InputDialog::StringArrayEnumerator(c_rawVerticalAlignments)),
-		ui::InputDialog::Field(L"Size", L"", nullptr, new ui::InputDialog::StringArrayEnumerator(c_rawSizes)),
-		ui::InputDialog::Field(L"Minimum height (m)", toString(-worldHeight * 0.5f), new ui::NumericEditValidator(true)),
-		ui::InputDialog::Field(L"Maximum height (m)", toString(worldHeight * 0.5f), new ui::NumericEditValidator(true)),
-		ui::InputDialog::Field(L"Ocean elevation (m)", L"0", new ui::NumericEditValidator(true))
-	};
-
-	// Height mapping only applies to heights, thus last three fields are only shown for heights.
-	ui::InputDialog inputDialog;
-	inputDialog.create(
-		m_container,
-		i18n::Text(L"HEIGHTFIELD_ASSET_IMPORT_RAW_TITLE"),
-		i18n::Text(channel == ChHeights ? L"HEIGHTFIELD_ASSET_IMPORT_RAW_HEIGHTS_MESSAGE" : L"HEIGHTFIELD_ASSET_IMPORT_RAW_MESSAGE"),
-		fields,
-		sizeof_array(fields) - ((channel == ChHeights) ? 0 : 3)
-	);
-
-	if (inputDialog.showModal() == ui::DialogResult::Cancel)
-	{
-		inputDialog.destroy();
-		return false;
-	}
-
-	inputDialog.destroy();
-
-	const RawFormat format = { parseString< int32_t >(fields[0].value) / 8, fields[1].selectedIndex == 1, fields[2].selectedIndex == 1 };
-	const bool alignRight = (fields[3].selectedIndex == 1);
-	const bool alignBottom = (fields[4].selectedIndex == 1);
-	const bool resize = (fields[5].selectedIndex == 1);
-
-	const int32_t components = (channel == ChColors) ? 4 : 1;
-	const int32_t sampleBytes = components * format.bytes;
-	const int32_t size = (tileX1 - tileX0 + 1) * m_tileSize;
-	const int32_t rawSize = (int32_t)std::sqrt((double)(fileSize / sampleBytes));
-	if (rawSize <= 0 || (int64_t)rawSize * rawSize * sampleBytes != fileSize)
-	{
-		log::error << L"Unable to import raw; file isn't a square of " << sampleBytes << L" byte samples." << Endl;
-		return false;
-	}
-
-	// Signed zero isn't zero when normalized.
-	const uint8_t zeroBytes[] = { 0, 0, 0, 0 };
-	const float zero = decodeComponent(zeroBytes, format);
-
-	// Lowest and highest raw values are minimum and maximum height; ocean elevation, in same heights, is moved to world zero.
-	const float minHeight = parseString< float >(fields[6].value, -worldHeight * 0.5f);
-	const float maxHeight = parseString< float >(fields[7].value, worldHeight * 0.5f);
-	const float oceanElevation = parseString< float >(fields[8].value, 0.0f);
-	const float heightScale = (maxHeight - minHeight) / worldHeight;
-	const float heightOffset = (minHeight - oceanElevation) / worldHeight + 0.5f;
-	if (channel == ChHeights && (minHeight - oceanElevation < -worldHeight * 0.5f - c_extentEpsilon || maxHeight - oceanElevation > worldHeight * 0.5f + c_extentEpsilon))
-		log::warning << L"Imported heights, " << minHeight - oceanElevation << L" to " << maxHeight - oceanElevation << L" m, exceed world size Y of " << worldHeight << L" m (+/- " << worldHeight * 0.5f << L" m); heights outside are clamped." << Endl;
-
-	Ref< IStream > stream = FileSystem::getInstance().open(fileName, File::FmRead);
-	if (!stream)
-		return false;
-
-	const int32_t layerId = m_asset->getLayers()[m_layer]->getId();
-	Ref< EditLayerData > data = new EditLayerData(m_heightfield, layerId);
-
-	// Rows are kept in slots by parity since bilinear sampling reads two adjacent rows.
-	AlignedVector< uint8_t > bytes;
-	AlignedVector< float > rows[2];
-	int32_t rowIndices[] = { -1, -1 };
-
-	for (int32_t z = 0; z < size; ++z)
-	{
-		float v;
-		if (!rawCoordinate(z, size, rawSize, resize, alignBottom, v))
-			continue;
-
-		const int32_t r0 = (int32_t)v;
-		const float fv = v - r0;
-		const int32_t r1 = (fv > 0.0f) ? r0 + 1 : r0;
-		for (const int32_t r : { r0, r1 })
-		{
-			if (rowIndices[r & 1] == r)
-				continue;
-
-			if (!readRawRow(stream, format, rawSize, components, r, 0, rawSize, bytes, rows[r & 1]))
-			{
-				log::error << L"Unable to import raw; failed to read \"" << fileName.getPathName() << L"\"." << Endl;
-				return false;
-			}
-			rowIndices[r & 1] = r;
-		}
-
-		const float* row0 = rows[r0 & 1].c_ptr();
-		const float* row1 = rows[r1 & 1].c_ptr();
-		const int32_t gridZ = tileZ0 * m_tileSize + z;
-
-		for (int32_t x = 0; x < size; ++x)
-		{
-			float u;
-			if (!rawCoordinate(x, size, rawSize, resize, alignRight, u))
-				continue;
-
-			const float fu = u - (int32_t)u;
-			const int32_t k0 = (int32_t)u * components;
-			const int32_t k1 = (fu > 0.0f) ? k0 + components : k0;
-			const int32_t gridX = tileX0 * m_tileSize + x;
-
-			// Cuts are sampled nearest, everything else bilinear.
-			if (channel == ChCuts)
-			{
-				const float* row = (fv < 0.5f) ? row0 : row1;
-				data->paint(gridX, gridZ)->setGridCut(gridX, gridZ, row[(fu < 0.5f) ? k0 : k1] != zero);
-				continue;
-			}
-
-			float values[4];
-			for (int32_t c = 0; c < components; ++c)
-				values[c] = lerp(lerp(row0[k0 + c], row0[k1 + c], fu), lerp(row1[k0 + c], row1[k1 + c], fu), fv);
-
-			if (channel == ChHeights)
-				data->paint(gridX, gridZ)->setGridHeight(gridX, gridZ, values[0] * heightScale + heightOffset);
-			else if (channel >= ChMaterials && channel < ChAttributes)
-			{
-				float weights[Heightfield::MaxMaterials];
-				data->getSamples()->getGridMaterials(gridX, gridZ, weights);
-				weights[channel - ChMaterials] = values[0];
-				data->paint(gridX, gridZ)->setGridMaterials(gridX, gridZ, weights);
-			}
-			else if (channel >= ChAttributes && channel < ChColors)
-				data->paint(gridX, gridZ)->setGridAttribute(gridX, gridZ, (uint8_t)(channel - ChAttributes), (uint8_t)(clamp(values[0], 0.0f, 1.0f) * 255.0f + 0.5f));
-			else if (channel == ChColors)
-				data->paint(gridX, gridZ)->setGridColor(gridX, gridZ, Color4f(values[0], values[1], values[2], values[3]));
-			else
-				data->setMask(gridX, gridZ, (uint16_t)(clamp(values[0], 0.0f, 1.0f) * 65535.0f + 0.5f));
-		}
-	}
-
-	return data->save() && evaluate();
 }
 
 bool HeightfieldAssetEditor::clear(int32_t tileX0, int32_t tileZ0, int32_t tileX1, int32_t tileZ1)
@@ -635,10 +451,11 @@ bool HeightfieldAssetEditor::clear(int32_t tileX0, int32_t tileZ0, int32_t tileX
 
 	// Only samples which differ are set, thus nothing is painted where nothing is to clear.
 	const int32_t layerId = m_asset->getLayers()[m_layer]->getId();
+	const int32_t tileSize = m_asset->getTileSize();
 	Ref< EditLayerData > data = new EditLayerData(m_heightfield, layerId);
-	for (int32_t z = tileZ0 * m_tileSize; z < (tileZ1 + 1) * m_tileSize; ++z)
+	for (int32_t z = tileZ0 * tileSize; z < (tileZ1 + 1) * tileSize; ++z)
 	{
-		for (int32_t x = tileX0 * m_tileSize; x < (tileX1 + 1) * m_tileSize; ++x)
+		for (int32_t x = tileX0 * tileSize; x < (tileX1 + 1) * tileSize; ++x)
 		{
 			if (channel == ChHeights)
 			{
@@ -739,7 +556,7 @@ bool HeightfieldAssetEditor::changeResolution()
 
 	ui::InputDialog::Field fields[] =
 	{
-		ui::InputDialog::Field(L"Heights per metre", toString(m_tileSize * count / worldWidth), new ui::NumericEditValidator(true, 0.0f))
+		ui::InputDialog::Field(L"Heights per metre", toString(m_asset->getTileSize() * count / worldWidth), new ui::NumericEditValidator(true, 0.0f))
 	};
 
 	ui::InputDialog inputDialog;
@@ -762,7 +579,7 @@ bool HeightfieldAssetEditor::changeResolution()
 	// Resolution is along world size X; world size is kept.
 	const float resolution = parseString< float >(fields[0].value, 0.0f);
 	const int32_t tileSize = std::max((int32_t)std::round(worldWidth * resolution / count), 1);
-	if (resolution <= 0.0f || tileSize == m_tileSize)
+	if (resolution <= 0.0f || tileSize == m_asset->getTileSize())
 		return true;
 
 	if (tileSize > c_maxTileSize)
@@ -782,7 +599,7 @@ bool HeightfieldAssetEditor::changeResolution()
 
 bool HeightfieldAssetEditor::redistributeTiles(int32_t tileCount)
 {
-	const int32_t size = m_tileSize * m_asset->getTileCount();
+	const int32_t size = m_asset->getTileSize() * m_asset->getTileCount();
 	if ((size % tileCount) != 0)
 	{
 		log::error << L"Unable to change number of heightfield tiles; size " << size << L" isn't divisible into " << tileCount << L" tiles." << Endl;
@@ -793,8 +610,8 @@ bool HeightfieldAssetEditor::redistributeTiles(int32_t tileCount)
 	if (!RearrangeHeightfield().rearrange(m_instance, m_asset, tileCount, size / tileCount))
 		return false;
 
-	m_tileSize = size / tileCount;
 	m_asset->setTileCount(tileCount);
+	m_asset->setTileSize(size / tileCount);
 	m_heightfield = new VirtualHeightfield(m_instance, m_asset);
 
 	m_selectedTileX = std::min(m_selectedTileX, tileCount - 1);
@@ -812,10 +629,10 @@ bool HeightfieldAssetEditor::resampleTiles(int32_t tileSize)
 	const int32_t count = m_asset->getTileCount();
 
 	m_document->setModified();
-	if (!RearrangeHeightfield().rearrange(m_instance, m_asset, count, tileSize, 0, 0, (double)m_tileSize / tileSize))
+	if (!RearrangeHeightfield().rearrange(m_instance, m_asset, count, tileSize, 0, 0, (double)m_asset->getTileSize() / tileSize))
 		return false;
 
-	m_tileSize = tileSize;
+	m_asset->setTileSize(tileSize);
 	m_heightfield = new VirtualHeightfield(m_instance, m_asset);
 
 	if (!readPreview() || !readTilePreview())
@@ -904,7 +721,7 @@ void HeightfieldAssetEditor::selectLayer(int32_t layer)
 void HeightfieldAssetEditor::updateFields()
 {
 	const int32_t tileCount = m_asset->getTileCount();
-	const int32_t size = m_tileSize * tileCount;
+	const int32_t size = m_asset->getTileSize() * tileCount;
 	const float worldWidth = m_asset->getWorldExtent().x();
 
 	m_gridLayers->removeAllRows();
@@ -927,7 +744,7 @@ void HeightfieldAssetEditor::updateFields()
 
 	m_toolBar->update();
 
-	m_statusBar->setText(0, i18n::Format(L"HEIGHTFIELD_ASSET_STATUS", size, m_tileSize, m_heightfield->getOverview()->getSize(), size / worldWidth));
+	m_statusBar->setText(0, i18n::Format(L"HEIGHTFIELD_ASSET_STATUS", size, m_asset->getTileSize(), m_heightfield->getOverview()->getSize(), size / worldWidth));
 	m_statusBar->update();
 }
 
@@ -935,7 +752,7 @@ bool HeightfieldAssetEditor::readPreview()
 {
 	// Weight of each material, and density of each attribute, is a single channel.
 	const int32_t count = m_asset->getTileCount();
-	const int32_t size = m_tileSize / calculatePreviewStep(m_tileSize, count) * count;
+	const int32_t size = m_asset->getTileSize() / calculatePreviewStep(m_asset->getTileSize(), count) * count;
 	for (int32_t i = 0; i < ChCount; ++i)
 		m_previewImages[i] = new drawing::Image((i >= ChMaterials && i < ChColors) ? drawing::PixelFormat::getR8() : drawing::PixelFormat::getR8G8B8(), size, size);
 	m_previewHeights.resize((size_t)size * size);
@@ -948,13 +765,13 @@ bool HeightfieldAssetEditor::readPreview()
 bool HeightfieldAssetEditor::readTilePreview()
 {
 	// Weight of each material, and density of each attribute, is a single channel.
-	const int32_t step = calculatePreviewStep(m_tileSize, 1);
-	const int32_t size = m_tileSize / step;
+	const int32_t step = calculatePreviewStep(m_asset->getTileSize(), 1);
+	const int32_t size = m_asset->getTileSize() / step;
 	for (int32_t i = 0; i < ChCount; ++i)
 		m_tilePreviewImages[i] = new drawing::Image((i >= ChMaterials && i < ChColors) ? drawing::PixelFormat::getR8() : drawing::PixelFormat::getR8G8B8(), size, size);
 	m_tilePreviewHeights.resize((size_t)size * size);
 
-	updatePreview(m_heightfield, m_selectedTileX * m_tileSize, m_selectedTileZ * m_tileSize, step, size, m_tilePreviewImages, m_tilePreviewHeights);
+	updatePreview(m_heightfield, m_selectedTileX * m_asset->getTileSize(), m_selectedTileZ * m_asset->getTileSize(), step, size, m_tilePreviewImages, m_tilePreviewHeights);
 	updateHeightImage(m_tilePreviewHeights, m_tilePreviewImages[ChHeights]);
 	return true;
 }
@@ -1100,8 +917,11 @@ void HeightfieldAssetEditor::eventPropertiesChanged(ui::ContentChangeEvent* even
 	const EditLayer* editLayer = (m_layer >= 0) ? dynamic_type_cast< const EditLayer* >(m_asset->getLayers()[m_layer]) : nullptr;
 	if (editLayer && editLayer->isDelta() != m_layerDelta)
 	{
-		VirtualHeightfield below(m_instance, m_asset, m_asset->getTileCount(), m_tileSize);
-		m_asset->evaluate(&below, m_layer);
+		VirtualHeightfield below(m_instance, m_asset);
+		
+		below.clear();
+		for (int i = 0; i < m_layer; ++i)
+			m_asset->getLayers()[i]->apply(m_instance, m_asset, &below);
 
 		EditLayerData data(m_heightfield, editLayer->getId());
 		for (int32_t z = 0; z < below.getSize(); ++z)

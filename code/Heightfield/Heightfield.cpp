@@ -547,71 +547,87 @@ bool Heightfield::queryRay(const Vector4& worldRayOrigin, const Vector4& worldRa
 	if (!boundingBox.intersectRay(worldRayOrigin, worldRayDirection, kIn, kOut))
 		return false;
 
+	struct Cell
+	{
+		float distance;
+		int32_t x;
+		int32_t z;
+	};
+
+	// Collect cells in front of ray which bounding box intersect.
+	AlignedVector< Cell > cells;
+	for (int32_t cz = 0; cz < m_size; cz += c_cellSize)
+	{
+		for (int32_t cx = 0; cx < m_size; cx += c_cellSize)
+		{
+			const Aabb3& bb = m_cellBounds[gridToCell(cx) + gridToCell(cz) * m_cellBoundsPitch];
+			if (bb.intersectRay(worldRayOrigin, worldRayDirection, kIn, kOut) && kOut >= 0.0_simd)
+				cells.push_back({ (float)kIn, cx, cz });
+		}
+	}
+	std::sort(cells.begin(), cells.end(), [](const Cell& lh, const Cell& rh) {
+		return lh.distance < rh.distance;
+	});
+
 	bool foundIntersection = false;
 
 	outDistance = Scalar(std::numeric_limits< float >::max());
 	w.resize(3);
 
-	for (int32_t cz = 0; cz < m_size; cz += c_cellSize)
+	for (const Cell& cell : cells)
 	{
-		for (int32_t cx = 0; cx < m_size; cx += c_cellSize)
+		// Remaining cells are further away than intersection.
+		if (cell.distance > (float)outDistance)
+			break;
+
+		// Construct and trace triangles.
+		const int32_t x1 = std::min(cell.x + c_cellSize, m_size - 1);
+		const int32_t z1 = std::min(cell.z + c_cellSize, m_size - 1);
+		for (int32_t iz = cell.z; iz < z1; iz += c_skip)
 		{
-			// First check cell bounding box before finding more refined intersection.
-			const int32_t icx = gridToCell(cx);
-			const int32_t icz = gridToCell(cz);
-			const Aabb3& bb = m_cellBounds[icx + icz * m_cellBoundsPitch];
-
-			// Check if ray intersect bounding box; skip tracing triangles if not.
-			if (!bb.intersectRay(worldRayOrigin, worldRayDirection, kIn, kOut))
-				continue;
-
-			// Construct and trace triangles.
-			for (int32_t iz = cz; iz <= cz + c_cellSize; iz += c_skip)
+			for (int32_t ix = cell.x; ix < x1; ix += c_skip)
 			{
-				for (int32_t ix = cx; ix <= cx + c_cellSize; ix += c_skip)
+				float x1w, z1w;
+				float x2w, z2w;
+
+				gridToWorld(float(ix), float(iz), x1w, z1w);
+				gridToWorld(float(ix + c_skip), float(iz + c_skip), x2w, z2w);
+
+				const float yw[] = {
+					unitToWorld(getGridHeightNearest(ix, iz)),
+					unitToWorld(getGridHeightNearest(ix + c_skip, iz)),
+					unitToWorld(getGridHeightNearest(ix, iz + c_skip)),
+					unitToWorld(getGridHeightNearest(ix + c_skip, iz + c_skip))
+				};
+
+				const Vector4 vw[] = {
+					Vector4(x1w, yw[0], z1w, 1.0f),
+					Vector4(x2w, yw[1], z1w, 1.0f),
+					Vector4(x1w, yw[2], z2w, 1.0f),
+					Vector4(x2w, yw[3], z2w, 1.0f)
+				};
+
+				w[0] = vw[0];
+				w[1] = vw[1];
+				w[2] = vw[2];
+				if (w.rayIntersection(worldRayOrigin, worldRayDirection, k))
 				{
-					float x1w, z1w;
-					float x2w, z2w;
-
-					gridToWorld(float(ix), float(iz), x1w, z1w);
-					gridToWorld(float(ix + c_skip), float(iz + c_skip), x2w, z2w);
-
-					const float yw[] = {
-						unitToWorld(getGridHeightNearest(ix, iz)),
-						unitToWorld(getGridHeightNearest(ix + c_skip, iz)),
-						unitToWorld(getGridHeightNearest(ix, iz + c_skip)),
-						unitToWorld(getGridHeightNearest(ix + c_skip, iz + c_skip))
-					};
-
-					const Vector4 vw[] = {
-						Vector4(x1w, yw[0], z1w, 1.0f),
-						Vector4(x2w, yw[1], z1w, 1.0f),
-						Vector4(x1w, yw[2], z2w, 1.0f),
-						Vector4(x2w, yw[3], z2w, 1.0f)
-					};
-
-					w[0] = vw[0];
-					w[1] = vw[1];
-					w[2] = vw[2];
-					if (w.rayIntersection(worldRayOrigin, worldRayDirection, k))
+					if (k < outDistance)
 					{
-						if (k < outDistance)
-						{
-							outDistance = k;
-							foundIntersection = true;
-						}
+						outDistance = k;
+						foundIntersection = true;
 					}
+				}
 
-					w[0] = vw[1];
-					w[1] = vw[3];
-					w[2] = vw[2];
-					if (w.rayIntersection(worldRayOrigin, worldRayDirection, k))
+				w[0] = vw[1];
+				w[1] = vw[3];
+				w[2] = vw[2];
+				if (w.rayIntersection(worldRayOrigin, worldRayDirection, k))
+				{
+					if (k < outDistance)
 					{
-						if (k < outDistance)
-						{
-							outDistance = k;
-							foundIntersection = true;
-						}
+						outDistance = k;
+						foundIntersection = true;
 					}
 				}
 			}

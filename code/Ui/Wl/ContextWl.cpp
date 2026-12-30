@@ -508,6 +508,16 @@ void ContextWl::dispatch(WlEvent& e)
 
 void ContextWl::enqueueEvent(const WlEvent& e)
 {
+	// Only keep latest of consecutive motions, else motions pile up when slow to process.
+	if (e.type == WlEvtPointerMotion && !m_eventQueue.empty())
+	{
+		WlEvent& last = m_eventQueue.back();
+		if (last.type == WlEvtPointerMotion && last.surface == e.surface && last.buttons == e.buttons)
+		{
+			last = e;
+			return;
+		}
+	}
 	m_eventQueue.push_back(e);
 }
 

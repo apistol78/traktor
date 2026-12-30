@@ -23,6 +23,13 @@
 #	define T_DLLCLASS T_DLLIMPORT
 #endif
 
+namespace traktor::db
+{
+
+class Instance;
+
+}
+
 namespace traktor::hf
 {
 
@@ -49,7 +56,7 @@ public:
 	 *
 	 * \param inoutHeightfield Output of layers below this layer; replaced, in its region, by output of this layer.
 	 */
-	virtual void apply(VirtualHeightfield* inoutHeightfield) const = 0;
+	virtual void apply(const db::Instance* assetInstance, const HeightfieldAsset* asset, VirtualHeightfield* inoutHeightfield) const = 0;
 
 	virtual void serialize(ISerializer& s) override;
 

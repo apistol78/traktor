@@ -46,6 +46,7 @@ void BillboardTextureAsset::serialize(ISerializer& s)
 	const MemberEnum< Content >::Key kContent[] = {
 		{ L"Albedo", Content::Albedo },
 		{ L"Normals", Content::Normals },
+		{ L"Depth", Content::Depth },
 		{ 0 }
 	};
 
