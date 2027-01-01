@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2027 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -43,7 +43,7 @@
 #			endif
 #		elif defined(__LINUX__)
 #			define T_MATH_USE_SSE2
-#		elif defined(__ANDROID__) && defined(__ARM_NEON)
+#		elif (defined(__ANDROID__) || defined(__RPI__)) && defined(__ARM_NEON)
 #			define T_MATH_USE_NEON
 #		endif
 #	else	// _DEBUG
@@ -55,7 +55,7 @@
 #			endif
 #		elif defined(__LINUX__)
 #			define T_MATH_USE_SSE2
-#		elif defined(__ANDROID__) && defined(__ARM_NEON)
+#		elif (defined(__ANDROID__) || defined(__RPI__)) && defined(__ARM_NEON)
 #			define T_MATH_USE_NEON
 #		endif
 #	endif

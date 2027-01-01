@@ -270,7 +270,7 @@
 			<items>
 				<item type="traktor.sb.File" version="1">
 					<fileName>src/*.cpp</fileName>
-					<excludeFilter/>
+					<excludeFilter>btBulletCollisionAll.cpp;btBulletDynamicsAll.cpp;btLinearMathAll.cpp</excludeFilter>
 					<items/>
 				</item>
 				<item type="traktor.sb.File" version="1">
@@ -554,7 +554,7 @@
 					<targetProfile>TpDebug</targetProfile>
 					<precompiledHeader/>
 					<includePaths>
-						<item>$(TRAKTOR_HOME)/code</item>
+						<item>$(TRAKTOR_HOME)/resources/build/patch/libexpat</item>
 						<item>$(EXPAT_SDK)/lib</item>
 					</includePaths>
 					<definitions>
@@ -582,7 +582,7 @@
 					<targetProfile>TpRelease</targetProfile>
 					<precompiledHeader/>
 					<includePaths>
-						<item>$(TRAKTOR_HOME)/code</item>
+						<item>$(TRAKTOR_HOME)/resources/build/patch/libexpat</item>
 						<item>$(EXPAT_SDK)/lib</item>
 					</includePaths>
 					<definitions>
@@ -610,7 +610,7 @@
 					<targetProfile>TpDebug</targetProfile>
 					<precompiledHeader/>
 					<includePaths>
-						<item>$(TRAKTOR_HOME)/code</item>
+						<item>$(TRAKTOR_HOME)/resources/build/patch/libexpat</item>
 						<item>$(EXPAT_SDK)/lib</item>
 					</includePaths>
 					<definitions>
@@ -643,7 +643,7 @@
 					<targetProfile>TpRelease</targetProfile>
 					<precompiledHeader/>
 					<includePaths>
-						<item>$(TRAKTOR_HOME)/code</item>
+						<item>$(TRAKTOR_HOME)/resources/build/patch/libexpat</item>
 						<item>$(EXPAT_SDK)/lib</item>
 					</includePaths>
 					<definitions>
@@ -688,6 +688,11 @@
 					<items/>
 				</item>
 				<item type="traktor.sb.File" version="1">
+					<fileName>random_dev_urandom.c</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
 					<fileName>*.h</fileName>
 					<excludeFilter/>
 					<items/>
@@ -701,7 +706,7 @@
 			<dependencies/>
 		</item>
 		<item type="traktor.sb.Project" version="1">
-			<enable>false</enable>
+			<enable>true</enable>
 			<name>Extern.freetype</name>
 			<sourcePath>$(FREETYPE_SDK)/src</sourcePath>
 			<configurations>
@@ -711,13 +716,10 @@
 					<targetProfile>TpDebug</targetProfile>
 					<precompiledHeader/>
 					<includePaths>
-						<item>$(FREETYPE_SDK)/build/include</item>
 						<item>$(FREETYPE_SDK)/include</item>
 						<item>$(FREETYPE_SDK)/src</item>
 					</includePaths>
 					<definitions>
-						<item>T_STATIC</item>
-						<item>_DEBUG</item>
 						<item>FT2_BUILD_LIBRARY</item>
 					</definitions>
 					<libraryPaths/>
@@ -738,13 +740,10 @@
 					<targetProfile>TpRelease</targetProfile>
 					<precompiledHeader/>
 					<includePaths>
-						<item>$(FREETYPE_SDK)/build/include</item>
 						<item>$(FREETYPE_SDK)/include</item>
 						<item>$(FREETYPE_SDK)/src</item>
 					</includePaths>
 					<definitions>
-						<item>T_STATIC</item>
-						<item>NDEBUG</item>
 						<item>FT2_BUILD_LIBRARY</item>
 					</definitions>
 					<libraryPaths/>
@@ -765,13 +764,10 @@
 					<targetProfile>TpDebug</targetProfile>
 					<precompiledHeader/>
 					<includePaths>
-						<item>$(FREETYPE_SDK)/build/include</item>
 						<item>$(FREETYPE_SDK)/include</item>
 						<item>$(FREETYPE_SDK)/src</item>
 					</includePaths>
 					<definitions>
-						<item>T_STATIC</item>
-						<item>_DEBUG</item>
 						<item>FT2_BUILD_LIBRARY</item>
 					</definitions>
 					<libraryPaths/>
@@ -797,13 +793,10 @@
 					<targetProfile>TpRelease</targetProfile>
 					<precompiledHeader/>
 					<includePaths>
-						<item>$(FREETYPE_SDK)/build/include</item>
 						<item>$(FREETYPE_SDK)/include</item>
 						<item>$(FREETYPE_SDK)/src</item>
 					</includePaths>
 					<definitions>
-						<item>T_STATIC</item>
-						<item>NDEBUG</item>
 						<item>FT2_BUILD_LIBRARY</item>
 					</definitions>
 					<libraryPaths/>
@@ -840,7 +833,7 @@
 					<items>
 						<item type="traktor.sb.File" version="1">
 							<fileName>base/ft*.c</fileName>
-							<excludeFilter/>
+							<excludeFilter>ftbase.*</excludeFilter>
 							<items/>
 						</item>
 					</items>
@@ -946,6 +939,16 @@
 					</items>
 				</item>
 				<item type="traktor.sb.Filter">
+					<name>psnames</name>
+					<items>
+						<item type="traktor.sb.File" version="1">
+							<fileName>psnames/psnames.c</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+					</items>
+				</item>
+				<item type="traktor.sb.Filter">
 					<name>raster</name>
 					<items>
 						<item type="traktor.sb.File" version="1">
@@ -1030,6 +1033,21 @@
 					<items>
 						<item type="traktor.sb.File" version="1">
 							<fileName>winfonts/winfnt.c</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+					</items>
+				</item>
+				<item type="traktor.sb.Filter">
+					<name>hvf</name>
+					<items>
+						<item type="traktor.sb.File" version="1">
+							<fileName>hvf/*.c</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>hvf/*.h</fileName>
 							<excludeFilter/>
 							<items/>
 						</item>
@@ -1317,9 +1335,9 @@
 					<definitions>
 						<item>T_LIBFLAC_EXPORT</item>
 						<item>_DEBUG</item>
-						<item>HAVE_CONFIG_H</item>
 						<item>FLAC__NO_DLL</item>
 						<item>FLAC__NO_ASM</item>
+						<item>HAVE_CONFIG_H</item>
 					</definitions>
 					<libraryPaths/>
 					<libraries/>
@@ -1346,9 +1364,9 @@
 					<definitions>
 						<item>T_LIBFLAC_EXPORT</item>
 						<item>NDEBUG</item>
-						<item>HAVE_CONFIG_H</item>
 						<item>FLAC__NO_DLL</item>
 						<item>FLAC__NO_ASM</item>
+						<item>HAVE_CONFIG_H</item>
 					</definitions>
 					<libraryPaths/>
 					<libraries/>
@@ -1375,9 +1393,9 @@
 					<definitions>
 						<item>T_STATIC</item>
 						<item>_DEBUG</item>
-						<item>HAVE_CONFIG_H</item>
 						<item>FLAC__NO_DLL</item>
 						<item>FLAC__NO_ASM</item>
+						<item>HAVE_CONFIG_H</item>
 					</definitions>
 					<libraryPaths/>
 					<libraries/>
@@ -1409,9 +1427,9 @@
 					<definitions>
 						<item>T_STATIC</item>
 						<item>NDEBUG</item>
-						<item>HAVE_CONFIG_H</item>
 						<item>FLAC__NO_DLL</item>
 						<item>FLAC__NO_ASM</item>
+						<item>HAVE_CONFIG_H</item>
 					</definitions>
 					<libraryPaths/>
 					<libraries/>
@@ -2117,7 +2135,6 @@
 					<includePaths>
 						<item>$(THEORA_SDK)/lib</item>
 						<item>$(THEORA_SDK)/include</item>
-						<item>$(OGG_SDK)/include</item>
 					</includePaths>
 					<definitions>
 						<item>NDEBUG</item>
@@ -2173,7 +2190,6 @@
 					<includePaths>
 						<item>$(THEORA_SDK)/lib</item>
 						<item>$(THEORA_SDK)/include</item>
-						<item>$(OGG_SDK)/include</item>
 					</includePaths>
 					<definitions>
 						<item>NDEBUG</item>
@@ -2215,473 +2231,464 @@
 					<link>LnkYes</link>
 					<project ref="/object/projects/item[10]"/>
 				</item>
+			</dependencies>
+		</item>
+		<item type="traktor.sb.Project" version="1">
+			<enable>true</enable>
+			<name>Extern.vorbis</name>
+			<sourcePath>$(VORBIS_SDK)/lib</sourcePath>
+			<configurations>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>DebugShared</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpDebug</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(VORBIS_SDK)/lib</item>
+						<item>$(VORBIS_SDK)/include</item>
+					</includePaths>
+					<definitions>
+						<item>__LINUX__</item>
+						<item>_DEBUG</item>
+					</definitions>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>ReleaseShared</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpRelease</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(VORBIS_SDK)/lib</item>
+						<item>$(VORBIS_SDK)/include</item>
+					</includePaths>
+					<definitions>
+						<item>__LINUX__</item>
+						<item>NDEBUG</item>
+					</definitions>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>DebugStatic</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpDebug</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(VORBIS_SDK)/lib</item>
+						<item>$(VORBIS_SDK)/include</item>
+					</includePaths>
+					<definitions>
+						<item>__LINUX__</item>
+						<item>_DEBUG</item>
+					</definitions>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems>
+						<item type="traktor.sb.AggregationItem">
+							<sourceFile>libExtern.vorbis.a</sourceFile>
+							<targetPath>debugstatic</targetPath>
+						</item>
+					</aggregationItems>
+					<consumerLibraryPath>debugstatic</consumerLibraryPath>
+				</item>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>ReleaseStatic</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpRelease</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(VORBIS_SDK)/lib</item>
+						<item>$(VORBIS_SDK)/include</item>
+					</includePaths>
+					<definitions>
+						<item>__LINUX__</item>
+						<item>NDEBUG</item>
+					</definitions>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems>
+						<item type="traktor.sb.AggregationItem">
+							<sourceFile>libExtern.vorbis.a</sourceFile>
+							<targetPath>releasestatic</targetPath>
+						</item>
+					</aggregationItems>
+					<consumerLibraryPath>releasestatic</consumerLibraryPath>
+				</item>
+			</configurations>
+			<items>
+				<item type="traktor.sb.File" version="1">
+					<fileName>vorbisfile.c</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>analysis.c</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>backends.h</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>bitrate.c</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>bitrate.h</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>block.c</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>codebook.c</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>codebook.h</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>codec_internal.h</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>envelope.c</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>envelope.h</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>floor0.c</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>floor1.c</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>highlevel.h</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>info.c</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>lookup.c</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>lookup.h</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>lookup_data.h</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>lpc.c</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>lpc.h</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>lsp.c</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>lsp.h</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>mapping0.c</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>masking.h</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>mdct.c</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>mdct.h</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>misc.h</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>os.h</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>psy.c</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>psy.h</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>registry.c</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>registry.h</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>res0.c</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>scales.h</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>sharedbook.c</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>smallft.c</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>smallft.h</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>synthesis.c</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>window.c</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>window.h</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>vorbisenc.c</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.Filter">
+					<name>modes</name>
+					<items>
+						<item type="traktor.sb.File" version="1">
+							<fileName>modes/setup_X.h</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>modes/floor_all.h</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>modes/psych_8.h</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>modes/psych_11.h</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>modes/psych_16.h</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>modes/psych_44.h</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>modes/residue_8.h</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>modes/residue_16.h</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>modes/residue_44.h</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>modes/residue_44u.h</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>modes/setup_8.h</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>modes/setup_11.h</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>modes/setup_16.h</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>modes/setup_22.h</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>modes/setup_32.h</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>modes/setup_44.h</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>modes/setup_44u.h</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+					</items>
+				</item>
+				<item type="traktor.sb.Filter">
+					<name>books</name>
+					<items>
+						<item type="traktor.sb.Filter">
+							<name>coupled</name>
+							<items>
+								<item type="traktor.sb.File" version="1">
+									<fileName>books/coupled/res_books_stereo.h</fileName>
+									<excludeFilter/>
+									<items/>
+								</item>
+							</items>
+						</item>
+						<item type="traktor.sb.Filter">
+							<name>floor</name>
+							<items>
+								<item type="traktor.sb.File" version="1">
+									<fileName>books/floor/floor_books.h</fileName>
+									<excludeFilter/>
+									<items/>
+								</item>
+							</items>
+						</item>
+						<item type="traktor.sb.Filter">
+							<name>uncoupled</name>
+							<items>
+								<item type="traktor.sb.File" version="1">
+									<fileName>books/uncoupled/res_books_uncoupled.h</fileName>
+									<excludeFilter/>
+									<items/>
+								</item>
+							</items>
+						</item>
+					</items>
+				</item>
+			</items>
+			<dependencies>
 				<item type="traktor.sb.ProjectDependency" version="3">
 					<inheritIncludePaths>true</inheritIncludePaths>
 					<link>LnkYes</link>
-					<project type="traktor.sb.Project" version="1">
-						<enable>true</enable>
-						<name>Extern.vorbis</name>
-						<sourcePath>$(VORBIS_SDK)/lib</sourcePath>
-						<configurations>
-							<item type="traktor.sb.Configuration" version="5">
-								<name>DebugShared</name>
-								<targetFormat>TfStaticLibrary</targetFormat>
-								<targetProfile>TpDebug</targetProfile>
-								<precompiledHeader/>
-								<includePaths>
-									<item>$(VORBIS_SDK)/lib</item>
-									<item>$(VORBIS_SDK)/include</item>
-								</includePaths>
-								<definitions>
-									<item>__LINUX__</item>
-									<item>_DEBUG</item>
-								</definitions>
-								<libraryPaths/>
-								<libraries/>
-								<warningLevel>WlCompilerDefault</warningLevel>
-								<additionalCompilerOptions/>
-								<additionalLinkerOptions/>
-								<debugExecutable/>
-								<debugArguments/>
-								<debugEnvironment/>
-								<debugWorkingDirectory/>
-								<aggregationItems/>
-								<consumerLibraryPath/>
-							</item>
-							<item type="traktor.sb.Configuration" version="5">
-								<name>ReleaseShared</name>
-								<targetFormat>TfStaticLibrary</targetFormat>
-								<targetProfile>TpRelease</targetProfile>
-								<precompiledHeader/>
-								<includePaths>
-									<item>$(TRAKTOR_HOME)/code</item>
-									<item>$(VORBIS_SDK)/lib</item>
-									<item>$(VORBIS_SDK)/include</item>
-									<item>$(OGG_SDK)/include</item>
-								</includePaths>
-								<definitions>
-									<item>__LINUX__</item>
-									<item>NDEBUG</item>
-								</definitions>
-								<libraryPaths/>
-								<libraries/>
-								<warningLevel>WlCompilerDefault</warningLevel>
-								<additionalCompilerOptions/>
-								<additionalLinkerOptions/>
-								<debugExecutable/>
-								<debugArguments/>
-								<debugEnvironment/>
-								<debugWorkingDirectory/>
-								<aggregationItems/>
-								<consumerLibraryPath/>
-							</item>
-							<item type="traktor.sb.Configuration" version="5">
-								<name>DebugStatic</name>
-								<targetFormat>TfStaticLibrary</targetFormat>
-								<targetProfile>TpDebug</targetProfile>
-								<precompiledHeader/>
-								<includePaths>
-									<item>$(VORBIS_SDK)/lib</item>
-									<item>$(VORBIS_SDK)/include</item>
-								</includePaths>
-								<definitions>
-									<item>__LINUX__</item>
-									<item>_DEBUG</item>
-								</definitions>
-								<libraryPaths/>
-								<libraries/>
-								<warningLevel>WlCompilerDefault</warningLevel>
-								<additionalCompilerOptions/>
-								<additionalLinkerOptions/>
-								<debugExecutable/>
-								<debugArguments/>
-								<debugEnvironment/>
-								<debugWorkingDirectory/>
-								<aggregationItems>
-									<item type="traktor.sb.AggregationItem">
-										<sourceFile>libExtern.vorbis.a</sourceFile>
-										<targetPath>debugstatic</targetPath>
-									</item>
-								</aggregationItems>
-								<consumerLibraryPath>debugstatic</consumerLibraryPath>
-							</item>
-							<item type="traktor.sb.Configuration" version="5">
-								<name>ReleaseStatic</name>
-								<targetFormat>TfStaticLibrary</targetFormat>
-								<targetProfile>TpRelease</targetProfile>
-								<precompiledHeader/>
-								<includePaths>
-									<item>$(TRAKTOR_HOME)/code</item>
-									<item>$(VORBIS_SDK)/lib</item>
-									<item>$(VORBIS_SDK)/include</item>
-									<item>$(OGG_SDK)/include</item>
-								</includePaths>
-								<definitions>
-									<item>__LINUX__</item>
-									<item>NDEBUG</item>
-								</definitions>
-								<libraryPaths/>
-								<libraries/>
-								<warningLevel>WlCompilerDefault</warningLevel>
-								<additionalCompilerOptions/>
-								<additionalLinkerOptions/>
-								<debugExecutable/>
-								<debugArguments/>
-								<debugEnvironment/>
-								<debugWorkingDirectory/>
-								<aggregationItems>
-									<item type="traktor.sb.AggregationItem">
-										<sourceFile>libExtern.vorbis.a</sourceFile>
-										<targetPath>releasestatic</targetPath>
-									</item>
-								</aggregationItems>
-								<consumerLibraryPath>releasestatic</consumerLibraryPath>
-							</item>
-						</configurations>
-						<items>
-							<item type="traktor.sb.File" version="1">
-								<fileName>vorbisfile.c</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>analysis.c</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>backends.h</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>bitrate.c</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>bitrate.h</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>block.c</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>codebook.c</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>codebook.h</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>codec_internal.h</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>envelope.c</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>envelope.h</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>floor0.c</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>floor1.c</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>highlevel.h</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>info.c</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>lookup.c</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>lookup.h</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>lookup_data.h</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>lpc.c</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>lpc.h</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>lsp.c</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>lsp.h</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>mapping0.c</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>masking.h</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>mdct.c</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>mdct.h</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>misc.h</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>os.h</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>psy.c</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>psy.h</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>registry.c</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>registry.h</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>res0.c</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>scales.h</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>sharedbook.c</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>smallft.c</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>smallft.h</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>synthesis.c</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>window.c</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>window.h</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.File" version="1">
-								<fileName>vorbisenc.c</fileName>
-								<excludeFilter/>
-								<items/>
-							</item>
-							<item type="traktor.sb.Filter">
-								<name>modes</name>
-								<items>
-									<item type="traktor.sb.File" version="1">
-										<fileName>modes/setup_X.h</fileName>
-										<excludeFilter/>
-										<items/>
-									</item>
-									<item type="traktor.sb.File" version="1">
-										<fileName>modes/floor_all.h</fileName>
-										<excludeFilter/>
-										<items/>
-									</item>
-									<item type="traktor.sb.File" version="1">
-										<fileName>modes/psych_8.h</fileName>
-										<excludeFilter/>
-										<items/>
-									</item>
-									<item type="traktor.sb.File" version="1">
-										<fileName>modes/psych_11.h</fileName>
-										<excludeFilter/>
-										<items/>
-									</item>
-									<item type="traktor.sb.File" version="1">
-										<fileName>modes/psych_16.h</fileName>
-										<excludeFilter/>
-										<items/>
-									</item>
-									<item type="traktor.sb.File" version="1">
-										<fileName>modes/psych_44.h</fileName>
-										<excludeFilter/>
-										<items/>
-									</item>
-									<item type="traktor.sb.File" version="1">
-										<fileName>modes/residue_8.h</fileName>
-										<excludeFilter/>
-										<items/>
-									</item>
-									<item type="traktor.sb.File" version="1">
-										<fileName>modes/residue_16.h</fileName>
-										<excludeFilter/>
-										<items/>
-									</item>
-									<item type="traktor.sb.File" version="1">
-										<fileName>modes/residue_44.h</fileName>
-										<excludeFilter/>
-										<items/>
-									</item>
-									<item type="traktor.sb.File" version="1">
-										<fileName>modes/residue_44u.h</fileName>
-										<excludeFilter/>
-										<items/>
-									</item>
-									<item type="traktor.sb.File" version="1">
-										<fileName>modes/setup_8.h</fileName>
-										<excludeFilter/>
-										<items/>
-									</item>
-									<item type="traktor.sb.File" version="1">
-										<fileName>modes/setup_11.h</fileName>
-										<excludeFilter/>
-										<items/>
-									</item>
-									<item type="traktor.sb.File" version="1">
-										<fileName>modes/setup_16.h</fileName>
-										<excludeFilter/>
-										<items/>
-									</item>
-									<item type="traktor.sb.File" version="1">
-										<fileName>modes/setup_22.h</fileName>
-										<excludeFilter/>
-										<items/>
-									</item>
-									<item type="traktor.sb.File" version="1">
-										<fileName>modes/setup_32.h</fileName>
-										<excludeFilter/>
-										<items/>
-									</item>
-									<item type="traktor.sb.File" version="1">
-										<fileName>modes/setup_44.h</fileName>
-										<excludeFilter/>
-										<items/>
-									</item>
-									<item type="traktor.sb.File" version="1">
-										<fileName>modes/setup_44u.h</fileName>
-										<excludeFilter/>
-										<items/>
-									</item>
-								</items>
-							</item>
-							<item type="traktor.sb.Filter">
-								<name>books</name>
-								<items>
-									<item type="traktor.sb.Filter">
-										<name>coupled</name>
-										<items>
-											<item type="traktor.sb.File" version="1">
-												<fileName>books/coupled/res_books_stereo.h</fileName>
-												<excludeFilter/>
-												<items/>
-											</item>
-										</items>
-									</item>
-									<item type="traktor.sb.Filter">
-										<name>floor</name>
-										<items>
-											<item type="traktor.sb.File" version="1">
-												<fileName>books/floor/floor_books.h</fileName>
-												<excludeFilter/>
-												<items/>
-											</item>
-										</items>
-									</item>
-									<item type="traktor.sb.Filter">
-										<name>uncoupled</name>
-										<items>
-											<item type="traktor.sb.File" version="1">
-												<fileName>books/uncoupled/res_books_uncoupled.h</fileName>
-												<excludeFilter/>
-												<items/>
-											</item>
-										</items>
-									</item>
-								</items>
-							</item>
-						</items>
-						<dependencies>
-							<item type="traktor.sb.ProjectDependency" version="3">
-								<inheritIncludePaths>true</inheritIncludePaths>
-								<link>LnkYes</link>
-								<project ref="/object/projects/item[10]"/>
-							</item>
-						</dependencies>
-					</project>
+					<project ref="/object/projects/item[10]"/>
 				</item>
 			</dependencies>
 		</item>
-		<item ref="/object/projects/item[11]/dependencies/item[1]/project"/>
 		<item type="traktor.sb.Project" version="1">
 			<enable>true</enable>
 			<name>Extern.lpng</name>
@@ -2755,7 +2762,6 @@
 						<item>$(TRAKTOR_HOME)/resources/build/patch/libpng</item>
 					</includePaths>
 					<definitions>
-						<item>T_LPNG128_EXPORT</item>
 						<item>_DEBUG</item>
 					</definitions>
 					<libraryPaths/>
@@ -2780,7 +2786,6 @@
 						<item>$(TRAKTOR_HOME)/resources/build/patch/libpng</item>
 					</includePaths>
 					<definitions>
-						<item>T_LPNG128_EXPORT</item>
 						<item>NDEBUG</item>
 					</definitions>
 					<libraryPaths/>
@@ -2799,7 +2804,7 @@
 			<items>
 				<item type="traktor.sb.File" version="1">
 					<fileName>*.c</fileName>
-					<excludeFilter/>
+					<excludeFilter>example*;pngtest*</excludeFilter>
 					<items/>
 				</item>
 				<item type="traktor.sb.File" version="1">
@@ -2827,7 +2832,6 @@
 								</includePaths>
 								<definitions>
 									<item>_DEBUG</item>
-									<item>Z_SOLO</item>
 								</definitions>
 								<libraryPaths/>
 								<libraries/>
@@ -2856,7 +2860,6 @@
 								</includePaths>
 								<definitions>
 									<item>NDEBUG</item>
-									<item>Z_SOLO</item>
 								</definitions>
 								<libraryPaths/>
 								<libraries/>
@@ -2885,7 +2888,6 @@
 								</includePaths>
 								<definitions>
 									<item>_DEBUG</item>
-									<item>Z_SOLO</item>
 								</definitions>
 								<libraryPaths/>
 								<libraries/>
@@ -2909,7 +2911,6 @@
 								</includePaths>
 								<definitions>
 									<item>NDEBUG</item>
-									<item>Z_SOLO</item>
 								</definitions>
 								<libraryPaths/>
 								<libraries/>
@@ -3065,7 +3066,7 @@
 		</item>
 		<item type="traktor.sb.Project" version="1">
 			<enable>false</enable>
-			<name>Extern.mpg123-1.13.2</name>
+			<name>Extern.mpg123</name>
 			<sourcePath>$(MPG123_SDK)</sourcePath>
 			<configurations>
 				<item type="traktor.sb.Configuration" version="5">
@@ -3075,13 +3076,18 @@
 					<precompiledHeader/>
 					<includePaths>
 						<item>$(MPG123_SDK)/src</item>
+						<item>$(MPG123_SDK)/src/include</item>
+						<item>$(MPG123_SDK)/src/compat</item>
 						<item>$(MPG123_SDK)/src/libmpg123</item>
-						<item>$(MPG123_SDK)/ports/linux</item>
+						<item>$(TRAKTOR_HOME)/resources/build/patch/mpg123</item>
 					</includePaths>
 					<definitions>
 						<item>T_MPG123_EXPORT</item>
 						<item>_DEBUG</item>
-						<item>OPT_I386</item>
+						<item>OPT_MULTI</item>
+						<item>OPT_GENERIC</item>
+						<item>OPT_GENERIC_DITHER</item>
+						<item>REAL_IS_FLOAT</item>
 					</definitions>
 					<libraryPaths/>
 					<libraries/>
@@ -3102,13 +3108,18 @@
 					<precompiledHeader/>
 					<includePaths>
 						<item>$(MPG123_SDK)/src</item>
+						<item>$(MPG123_SDK)/src/include</item>
+						<item>$(MPG123_SDK)/src/compat</item>
 						<item>$(MPG123_SDK)/src/libmpg123</item>
-						<item>$(MPG123_SDK)/ports/linux</item>
+						<item>$(TRAKTOR_HOME)/resources/build/patch/mpg123</item>
 					</includePaths>
 					<definitions>
 						<item>T_MPG123_EXPORT</item>
 						<item>NDEBUG</item>
-						<item>OPT_I386</item>
+						<item>OPT_MULTI</item>
+						<item>OPT_GENERIC</item>
+						<item>OPT_GENERIC_DITHER</item>
+						<item>REAL_IS_FLOAT</item>
 					</definitions>
 					<libraryPaths/>
 					<libraries/>
@@ -3129,13 +3140,17 @@
 					<precompiledHeader/>
 					<includePaths>
 						<item>$(MPG123_SDK)/src</item>
+						<item>$(MPG123_SDK)/src/include</item>
+						<item>$(MPG123_SDK)/src/compat</item>
 						<item>$(MPG123_SDK)/src/libmpg123</item>
-						<item>$(MPG123_SDK)/ports/linux</item>
+						<item>$(TRAKTOR_HOME)/resources/build/patch/mpg123</item>
 					</includePaths>
 					<definitions>
-						<item>T_STATIC</item>
 						<item>_DEBUG</item>
-						<item>OPT_I386</item>
+						<item>OPT_MULTI</item>
+						<item>OPT_GENERIC</item>
+						<item>OPT_GENERIC_DITHER</item>
+						<item>REAL_IS_FLOAT</item>
 					</definitions>
 					<libraryPaths/>
 					<libraries/>
@@ -3148,7 +3163,7 @@
 					<debugWorkingDirectory/>
 					<aggregationItems>
 						<item type="traktor.sb.AggregationItem">
-							<sourceFile>libExtern.mpg123-1.13.2.a</sourceFile>
+							<sourceFile>libExtern.mpg123.a</sourceFile>
 							<targetPath>debugstatic</targetPath>
 						</item>
 					</aggregationItems>
@@ -3161,13 +3176,17 @@
 					<precompiledHeader/>
 					<includePaths>
 						<item>$(MPG123_SDK)/src</item>
+						<item>$(MPG123_SDK)/src/include</item>
+						<item>$(MPG123_SDK)/src/compat</item>
 						<item>$(MPG123_SDK)/src/libmpg123</item>
-						<item>$(MPG123_SDK)/ports/linux</item>
+						<item>$(TRAKTOR_HOME)/resources/build/patch/mpg123</item>
 					</includePaths>
 					<definitions>
-						<item>T_STATIC</item>
 						<item>NDEBUG</item>
-						<item>OPT_I386</item>
+						<item>OPT_MULTI</item>
+						<item>OPT_GENERIC</item>
+						<item>OPT_GENERIC_DITHER</item>
+						<item>REAL_IS_FLOAT</item>
 					</definitions>
 					<libraryPaths/>
 					<libraries/>
@@ -3180,7 +3199,7 @@
 					<debugWorkingDirectory/>
 					<aggregationItems>
 						<item type="traktor.sb.AggregationItem">
-							<sourceFile>libExtern.mpg123-1.13.2.a</sourceFile>
+							<sourceFile>libExtern.mpg123.a</sourceFile>
 							<targetPath>releasestatic</targetPath>
 						</item>
 					</aggregationItems>
@@ -3192,277 +3211,12 @@
 					<name>libmpg123</name>
 					<items>
 						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/compat.c</fileName>
-							<excludeFilter/>
+							<fileName>src/libmpg123/*.c</fileName>
+							<excludeFilter>*altivec*;*_arm*;*_i486*</excludeFilter>
 							<items/>
 						</item>
 						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/dct64.c</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/equalizer.c</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/feature.c</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/format.c</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/frame.c</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/icy.c</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/icy2utf8.c</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/id3.c</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/index.c</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/layer1.c</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/layer2.c</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/layer3.c</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/libmpg123.c</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/ntom.c</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/optimize.c</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/parse.c</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/readers.c</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/stringbuf.c</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/synth.c</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/tabinit.c</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/testcpu.c</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/compat.h</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/debug.h</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/decode.h</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/frame.h</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/getbits.h</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/getcpuflags.h</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/huffman.h</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/icy.h</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/icy2utf8.h</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/id3.h</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/index.h</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/intsym.h</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/l12_integer_tables.h</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/l2tables.h</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/l3_integer_tables.h</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/mangle.h</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/mpg123lib_intern.h</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/optimize.h</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/parse.h</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/reader.h</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/sample.h</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/synth.h</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/synths.h</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/true.h</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/synth_8bit.c</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/synth_8bit.h</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/synth_real.c</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/synth_s32.c</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/dct64_i386.c</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>src/libmpg123/mpg123.h.in</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-					</items>
-				</item>
-				<item type="traktor.sb.Filter">
-					<name>ports</name>
-					<items>
-						<item type="traktor.sb.File" version="1">
-							<fileName>ports/linux/*.c</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>ports/linux/*.h</fileName>
+							<fileName>src/libmpg123/*.h</fileName>
 							<excludeFilter/>
 							<items/>
 						</item>
@@ -3987,7 +3741,9 @@
 					<targetFormat>TfStaticLibrary</targetFormat>
 					<targetProfile>TpDebug</targetProfile>
 					<precompiledHeader/>
-					<includePaths/>
+					<includePaths>
+						<item>$(STB_SDK)</item>
+					</includePaths>
 					<definitions>
 						<item>_DEBUG</item>
 					</definitions>
@@ -4008,7 +3764,9 @@
 					<targetFormat>TfStaticLibrary</targetFormat>
 					<targetProfile>TpRelease</targetProfile>
 					<precompiledHeader/>
-					<includePaths/>
+					<includePaths>
+						<item>$(STB_SDK)</item>
+					</includePaths>
 					<definitions>
 						<item>NDEBUG</item>
 					</definitions>
@@ -4029,7 +3787,9 @@
 					<targetFormat>TfStaticLibrary</targetFormat>
 					<targetProfile>TpDebug</targetProfile>
 					<precompiledHeader/>
-					<includePaths/>
+					<includePaths>
+						<item>$(STB_SDK)</item>
+					</includePaths>
 					<definitions>
 						<item>_DEBUG</item>
 					</definitions>
@@ -4055,7 +3815,9 @@
 					<targetFormat>TfStaticLibrary</targetFormat>
 					<targetProfile>TpRelease</targetProfile>
 					<precompiledHeader/>
-					<includePaths/>
+					<includePaths>
+						<item>$(STB_SDK)</item>
+					</includePaths>
 					<definitions>
 						<item>NDEBUG</item>
 					</definitions>
@@ -4099,6 +3861,7 @@
 					<precompiledHeader/>
 					<includePaths>
 						<item>$(GLSLANG)</item>
+						<item>$(GLSLANG)/build/include</item>
 					</includePaths>
 					<definitions>
 						<item>_DEBUG</item>
@@ -4122,6 +3885,7 @@
 					<precompiledHeader/>
 					<includePaths>
 						<item>$(GLSLANG)</item>
+						<item>$(GLSLANG)/build/include</item>
 					</includePaths>
 					<definitions>
 						<item>NDEBUG</item>
@@ -4145,6 +3909,7 @@
 					<precompiledHeader/>
 					<includePaths>
 						<item>$(GLSLANG)</item>
+						<item>$(GLSLANG)/build/include</item>
 					</includePaths>
 					<definitions>
 						<item>_DEBUG</item>
@@ -4173,6 +3938,7 @@
 					<precompiledHeader/>
 					<includePaths>
 						<item>$(GLSLANG)</item>
+						<item>$(GLSLANG)/build/include</item>
 					</includePaths>
 					<definitions>
 						<item>NDEBUG</item>
@@ -4301,7 +4067,7 @@
 					<precompiledHeader/>
 					<includePaths>
 						<item>$(TRAKTOR_HOME)/3rdp/openexr-2.2.0/IlmImf</item>
-						<item>$(TRAKTOR_HOME)/3rdp/openexr-2.2.0/config.rpi</item>
+						<item>$(TRAKTOR_HOME)/3rdp/openexr-2.2.0/config</item>
 					</includePaths>
 					<definitions>
 						<item>_DEBUG</item>
@@ -4325,7 +4091,7 @@
 					<precompiledHeader/>
 					<includePaths>
 						<item>$(TRAKTOR_HOME)/3rdp/openexr-2.2.0/IlmImf</item>
-						<item>$(TRAKTOR_HOME)/3rdp/openexr-2.2.0/config.rpi</item>
+						<item>$(TRAKTOR_HOME)/3rdp/openexr-2.2.0/config</item>
 					</includePaths>
 					<definitions>
 						<item>NDEBUG</item>
@@ -4349,13 +4115,13 @@
 					<precompiledHeader/>
 					<includePaths>
 						<item>$(TRAKTOR_HOME)/3rdp/openexr-2.2.0/IlmImf</item>
-						<item>$(TRAKTOR_HOME)/3rdp/openexr-2.2.0/config.rpi</item>
+						<item>$(TRAKTOR_HOME)/3rdp/openexr-2.2.0/config</item>
 						<item>$(TRAKTOR_HOME)/3rdp/ilmbase-2.2.0/Half</item>
 						<item>$(TRAKTOR_HOME)/3rdp/ilmbase-2.2.0/Imath</item>
 						<item>$(TRAKTOR_HOME)/3rdp/ilmbase-2.2.0/Iex</item>
 						<item>$(TRAKTOR_HOME)/3rdp/ilmbase-2.2.0/config</item>
-						<item>$(ZLIB_SDK)</item>
 						<item>$(TRAKTOR_HOME)/3rdp/ilmbase-2.2.0/IlmThread</item>
+						<item>$(ZLIB_SDK)</item>
 					</includePaths>
 					<definitions>
 						<item>_DEBUG</item>
@@ -4384,7 +4150,7 @@
 					<precompiledHeader/>
 					<includePaths>
 						<item>$(TRAKTOR_HOME)/3rdp/openexr-2.2.0/IlmImf</item>
-						<item>$(TRAKTOR_HOME)/3rdp/openexr-2.2.0/config.rpi</item>
+						<item>$(TRAKTOR_HOME)/3rdp/openexr-2.2.0/config</item>
 					</includePaths>
 					<definitions>
 						<item>NDEBUG</item>
@@ -4663,6 +4429,397 @@
 			</dependencies>
 		</item>
 		<item ref="/object/projects/item[23]/dependencies/item[1]/project"/>
+		<item type="traktor.sb.Project" version="1">
+			<enable>false</enable>
+			<name>Extern.embree</name>
+			<sourcePath>$(EMBREE_SDK)</sourcePath>
+			<configurations>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>DebugShared</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpDebug</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(EMBREE_SDK)/include</item>
+					</includePaths>
+					<definitions>
+						<item>_DEBUG</item>
+					</definitions>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>ReleaseShared</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpRelease</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(EMBREE_SDK)/include</item>
+					</includePaths>
+					<definitions>
+						<item>NDEBUG</item>
+					</definitions>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>DebugStatic</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpDebug</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(EMBREE_SDK)/include</item>
+					</includePaths>
+					<definitions>
+						<item>_DEBUG</item>
+					</definitions>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath>debugstatic</consumerLibraryPath>
+				</item>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>ReleaseStatic</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpRelease</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(EMBREE_SDK)/include</item>
+					</includePaths>
+					<definitions>
+						<item>NDEBUG</item>
+					</definitions>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath>releasestatic</consumerLibraryPath>
+				</item>
+			</configurations>
+			<items/>
+			<dependencies/>
+		</item>
+		<item type="traktor.sb.Project" version="1">
+			<enable>true</enable>
+			<name>Extern.VulkanMemoryAllocator</name>
+			<sourcePath>$(VMA_SDK)</sourcePath>
+			<configurations>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>DebugShared</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpDebug</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(VMA_SDK)/include</item>
+					</includePaths>
+					<definitions>
+						<item>_DEBUG</item>
+					</definitions>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>ReleaseShared</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpRelease</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(VMA_SDK)/include</item>
+					</includePaths>
+					<definitions>
+						<item>NDEBUG</item>
+					</definitions>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>DebugStatic</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpDebug</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(VMA_SDK)/include</item>
+					</includePaths>
+					<definitions>
+						<item>_DEBUG</item>
+					</definitions>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>ReleaseStatic</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpRelease</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(VMA_SDK)/include</item>
+					</includePaths>
+					<definitions>
+						<item>NDEBUG</item>
+					</definitions>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+			</configurations>
+			<items/>
+			<dependencies/>
+		</item>
+		<item type="traktor.sb.Project" version="1">
+			<enable>false</enable>
+			<name>Extern.spirvtools</name>
+			<sourcePath>$(SPIRVTOOLS_SDK)</sourcePath>
+			<configurations>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>DebugShared</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpDebug</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(SPIRVTOOLS_SDK)/include</item>
+						<item>$(SPIRVTOOLS_SDK)</item>
+						<item>$(SPIRVTOOLS_SDK)/external/spirv-headers/include</item>
+						<item>$(SPIRVTOOLS_SDK)/build</item>
+					</includePaths>
+					<definitions>
+						<item>_DEBUG</item>
+					</definitions>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>ReleaseShared</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpRelease</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(SPIRVTOOLS_SDK)/include</item>
+						<item>$(SPIRVTOOLS_SDK)</item>
+						<item>$(SPIRVTOOLS_SDK)/external/spirv-headers/include</item>
+						<item>$(SPIRVTOOLS_SDK)/build</item>
+					</includePaths>
+					<definitions>
+						<item>NDEBUG</item>
+					</definitions>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>DebugStatic</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpDebug</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(SPIRVTOOLS_SDK)/include</item>
+						<item>$(SPIRVTOOLS_SDK)</item>
+						<item>$(SPIRVTOOLS_SDK)/external/spirv-headers/include</item>
+						<item>$(SPIRVTOOLS_SDK)/build</item>
+					</includePaths>
+					<definitions>
+						<item>_DEBUG</item>
+					</definitions>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>ReleaseStatic</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpRelease</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(SPIRVTOOLS_SDK)/include</item>
+						<item>$(SPIRVTOOLS_SDK)</item>
+						<item>$(SPIRVTOOLS_SDK)/external/spirv-headers/include</item>
+						<item>$(SPIRVTOOLS_SDK)/build</item>
+					</includePaths>
+					<definitions>
+						<item>NDEBUG</item>
+					</definitions>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+			</configurations>
+			<items>
+				<item type="traktor.sb.Filter">
+					<name>include</name>
+					<items>
+						<item type="traktor.sb.Filter">
+							<name>spirv-tools</name>
+							<items>
+								<item type="traktor.sb.File" version="1">
+									<fileName>include/spirv-tools/*.*</fileName>
+									<excludeFilter/>
+									<items/>
+								</item>
+							</items>
+						</item>
+					</items>
+				</item>
+				<item type="traktor.sb.Filter">
+					<name>source</name>
+					<items>
+						<item type="traktor.sb.Filter">
+							<name>link</name>
+							<items>
+								<item type="traktor.sb.File" version="1">
+									<fileName>source/link/*.*</fileName>
+									<excludeFilter/>
+									<items/>
+								</item>
+							</items>
+						</item>
+						<item type="traktor.sb.Filter">
+							<name>opt</name>
+							<items>
+								<item type="traktor.sb.File" version="1">
+									<fileName>source/opt/*.*</fileName>
+									<excludeFilter/>
+									<items/>
+								</item>
+							</items>
+						</item>
+						<item type="traktor.sb.Filter">
+							<name>reduce</name>
+							<items>
+								<item type="traktor.sb.File" version="1">
+									<fileName>source/reduce/*.*</fileName>
+									<excludeFilter/>
+									<items/>
+								</item>
+							</items>
+						</item>
+						<item type="traktor.sb.Filter">
+							<name>util</name>
+							<items>
+								<item type="traktor.sb.File" version="1">
+									<fileName>source/util/*.*</fileName>
+									<excludeFilter/>
+									<items/>
+								</item>
+							</items>
+						</item>
+						<item type="traktor.sb.Filter">
+							<name>val</name>
+							<items>
+								<item type="traktor.sb.File" version="1">
+									<fileName>source/val/*.*</fileName>
+									<excludeFilter/>
+									<items/>
+								</item>
+							</items>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>source/*.*</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+					</items>
+				</item>
+			</items>
+			<dependencies/>
+		</item>
 		<item type="traktor.sb.Project" version="1">
 			<enable>true</enable>
 			<name>Extern.xatlas</name>
@@ -5147,296 +5304,6 @@
 			<dependencies/>
 		</item>
 		<item type="traktor.sb.Project" version="1">
-			<enable>false</enable>
-			<name>Extern.VulkanMemoryAllocator</name>
-			<sourcePath>$(VMA_SDK)</sourcePath>
-			<configurations>
-				<item type="traktor.sb.Configuration" version="5">
-					<name>DebugShared</name>
-					<targetFormat>TfSharedLibrary</targetFormat>
-					<targetProfile>TpDebug</targetProfile>
-					<precompiledHeader/>
-					<includePaths>
-						<item>$(VMA_SDK)/include</item>
-					</includePaths>
-					<definitions>
-						<item>_DEBUG</item>
-					</definitions>
-					<libraryPaths/>
-					<libraries/>
-					<warningLevel>WlCompilerDefault</warningLevel>
-					<additionalCompilerOptions/>
-					<additionalLinkerOptions/>
-					<debugExecutable/>
-					<debugArguments/>
-					<debugEnvironment/>
-					<debugWorkingDirectory/>
-					<aggregationItems/>
-					<consumerLibraryPath/>
-				</item>
-				<item type="traktor.sb.Configuration" version="5">
-					<name>ReleaseShared</name>
-					<targetFormat>TfSharedLibrary</targetFormat>
-					<targetProfile>TpRelease</targetProfile>
-					<precompiledHeader/>
-					<includePaths>
-						<item>$(VMA_SDK)/include</item>
-					</includePaths>
-					<definitions>
-						<item>NDEBUG</item>
-					</definitions>
-					<libraryPaths/>
-					<libraries/>
-					<warningLevel>WlCompilerDefault</warningLevel>
-					<additionalCompilerOptions/>
-					<additionalLinkerOptions/>
-					<debugExecutable/>
-					<debugArguments/>
-					<debugEnvironment/>
-					<debugWorkingDirectory/>
-					<aggregationItems/>
-					<consumerLibraryPath/>
-				</item>
-				<item type="traktor.sb.Configuration" version="5">
-					<name>DebugStatic</name>
-					<targetFormat>TfStaticLibrary</targetFormat>
-					<targetProfile>TpDebug</targetProfile>
-					<precompiledHeader/>
-					<includePaths>
-						<item>$(VMA_SDK)/include</item>
-					</includePaths>
-					<definitions>
-						<item>_DEBUG</item>
-					</definitions>
-					<libraryPaths/>
-					<libraries/>
-					<warningLevel>WlCompilerDefault</warningLevel>
-					<additionalCompilerOptions/>
-					<additionalLinkerOptions/>
-					<debugExecutable/>
-					<debugArguments/>
-					<debugEnvironment/>
-					<debugWorkingDirectory/>
-					<aggregationItems/>
-					<consumerLibraryPath/>
-				</item>
-				<item type="traktor.sb.Configuration" version="5">
-					<name>ReleaseStatic</name>
-					<targetFormat>TfStaticLibrary</targetFormat>
-					<targetProfile>TpRelease</targetProfile>
-					<precompiledHeader/>
-					<includePaths>
-						<item>$(VMA_SDK)/include</item>
-					</includePaths>
-					<definitions>
-						<item>NDEBUG</item>
-					</definitions>
-					<libraryPaths/>
-					<libraries/>
-					<warningLevel>WlCompilerDefault</warningLevel>
-					<additionalCompilerOptions/>
-					<additionalLinkerOptions/>
-					<debugExecutable/>
-					<debugArguments/>
-					<debugEnvironment/>
-					<debugWorkingDirectory/>
-					<aggregationItems/>
-					<consumerLibraryPath/>
-				</item>
-			</configurations>
-			<items/>
-			<dependencies/>
-		</item>
-		<item type="traktor.sb.Project" version="1">
-			<enable>false</enable>
-			<name>Extern.spirvtools</name>
-			<sourcePath>$(SPIRVTOOLS_SDK)</sourcePath>
-			<configurations>
-				<item type="traktor.sb.Configuration" version="5">
-					<name>DebugShared</name>
-					<targetFormat>TfStaticLibrary</targetFormat>
-					<targetProfile>TpDebug</targetProfile>
-					<precompiledHeader/>
-					<includePaths>
-						<item>$(SPIRVTOOLS_SDK)/include</item>
-						<item>$(SPIRVTOOLS_SDK)</item>
-						<item>$(SPIRVTOOLS_SDK)/external/spirv-headers/include</item>
-						<item>$(SPIRVTOOLS_SDK)/build</item>
-					</includePaths>
-					<definitions>
-						<item>_DEBUG</item>
-					</definitions>
-					<libraryPaths/>
-					<libraries/>
-					<warningLevel>WlCompilerDefault</warningLevel>
-					<additionalCompilerOptions/>
-					<additionalLinkerOptions/>
-					<debugExecutable/>
-					<debugArguments/>
-					<debugEnvironment/>
-					<debugWorkingDirectory/>
-					<aggregationItems/>
-					<consumerLibraryPath/>
-				</item>
-				<item type="traktor.sb.Configuration" version="5">
-					<name>ReleaseShared</name>
-					<targetFormat>TfStaticLibrary</targetFormat>
-					<targetProfile>TpRelease</targetProfile>
-					<precompiledHeader/>
-					<includePaths>
-						<item>$(SPIRVTOOLS_SDK)/include</item>
-						<item>$(SPIRVTOOLS_SDK)</item>
-						<item>$(SPIRVTOOLS_SDK)/external/spirv-headers/include</item>
-						<item>$(SPIRVTOOLS_SDK)/build</item>
-					</includePaths>
-					<definitions>
-						<item>NDEBUG</item>
-					</definitions>
-					<libraryPaths/>
-					<libraries/>
-					<warningLevel>WlCompilerDefault</warningLevel>
-					<additionalCompilerOptions/>
-					<additionalLinkerOptions/>
-					<debugExecutable/>
-					<debugArguments/>
-					<debugEnvironment/>
-					<debugWorkingDirectory/>
-					<aggregationItems/>
-					<consumerLibraryPath/>
-				</item>
-				<item type="traktor.sb.Configuration" version="5">
-					<name>DebugStatic</name>
-					<targetFormat>TfStaticLibrary</targetFormat>
-					<targetProfile>TpDebug</targetProfile>
-					<precompiledHeader/>
-					<includePaths>
-						<item>$(SPIRVTOOLS_SDK)/include</item>
-						<item>$(SPIRVTOOLS_SDK)</item>
-						<item>$(SPIRVTOOLS_SDK)/external/spirv-headers/include</item>
-						<item>$(SPIRVTOOLS_SDK)/build</item>
-					</includePaths>
-					<definitions>
-						<item>_DEBUG</item>
-					</definitions>
-					<libraryPaths/>
-					<libraries/>
-					<warningLevel>WlCompilerDefault</warningLevel>
-					<additionalCompilerOptions/>
-					<additionalLinkerOptions/>
-					<debugExecutable/>
-					<debugArguments/>
-					<debugEnvironment/>
-					<debugWorkingDirectory/>
-					<aggregationItems/>
-					<consumerLibraryPath/>
-				</item>
-				<item type="traktor.sb.Configuration" version="5">
-					<name>ReleaseStatic</name>
-					<targetFormat>TfStaticLibrary</targetFormat>
-					<targetProfile>TpRelease</targetProfile>
-					<precompiledHeader/>
-					<includePaths>
-						<item>$(SPIRVTOOLS_SDK)/include</item>
-						<item>$(SPIRVTOOLS_SDK)</item>
-						<item>$(SPIRVTOOLS_SDK)/external/spirv-headers/include</item>
-						<item>$(SPIRVTOOLS_SDK)/build</item>
-					</includePaths>
-					<definitions>
-						<item>NDEBUG</item>
-					</definitions>
-					<libraryPaths/>
-					<libraries/>
-					<warningLevel>WlCompilerDefault</warningLevel>
-					<additionalCompilerOptions/>
-					<additionalLinkerOptions/>
-					<debugExecutable/>
-					<debugArguments/>
-					<debugEnvironment/>
-					<debugWorkingDirectory/>
-					<aggregationItems/>
-					<consumerLibraryPath/>
-				</item>
-			</configurations>
-			<items>
-				<item type="traktor.sb.Filter">
-					<name>include</name>
-					<items>
-						<item type="traktor.sb.Filter">
-							<name>spirv-tools</name>
-							<items>
-								<item type="traktor.sb.File" version="1">
-									<fileName>include/spirv-tools/*.*</fileName>
-									<excludeFilter/>
-									<items/>
-								</item>
-							</items>
-						</item>
-					</items>
-				</item>
-				<item type="traktor.sb.Filter">
-					<name>source</name>
-					<items>
-						<item type="traktor.sb.Filter">
-							<name>link</name>
-							<items>
-								<item type="traktor.sb.File" version="1">
-									<fileName>source/link/*.*</fileName>
-									<excludeFilter/>
-									<items/>
-								</item>
-							</items>
-						</item>
-						<item type="traktor.sb.Filter">
-							<name>opt</name>
-							<items>
-								<item type="traktor.sb.File" version="1">
-									<fileName>source/opt/*.*</fileName>
-									<excludeFilter/>
-									<items/>
-								</item>
-							</items>
-						</item>
-						<item type="traktor.sb.Filter">
-							<name>reduce</name>
-							<items>
-								<item type="traktor.sb.File" version="1">
-									<fileName>source/reduce/*.*</fileName>
-									<excludeFilter/>
-									<items/>
-								</item>
-							</items>
-						</item>
-						<item type="traktor.sb.Filter">
-							<name>util</name>
-							<items>
-								<item type="traktor.sb.File" version="1">
-									<fileName>source/util/*.*</fileName>
-									<excludeFilter/>
-									<items/>
-								</item>
-							</items>
-						</item>
-						<item type="traktor.sb.Filter">
-							<name>val</name>
-							<items>
-								<item type="traktor.sb.File" version="1">
-									<fileName>source/val/*.*</fileName>
-									<excludeFilter/>
-									<items/>
-								</item>
-							</items>
-						</item>
-						<item type="traktor.sb.File" version="1">
-							<fileName>source/*.*</fileName>
-							<excludeFilter/>
-							<items/>
-						</item>
-					</items>
-				</item>
-			</items>
-			<dependencies/>
-		</item>
-		<item type="traktor.sb.Project" version="1">
 			<enable>true</enable>
 			<name>Extern.tinyexr</name>
 			<sourcePath>$(TINYEXR_SDK)</sourcePath>
@@ -5601,6 +5468,714 @@
 							</items>
 						</item>
 					</items>
+				</item>
+			</items>
+			<dependencies/>
+		</item>
+		<item type="traktor.sb.Project" version="1">
+			<enable>true</enable>
+			<name>Extern.mimalloc</name>
+			<sourcePath>$(MIMALLOC_SDK)/src</sourcePath>
+			<configurations>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>DebugShared</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpDebug</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(MIMALLOC_SDK)/include</item>
+					</includePaths>
+					<definitions/>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>ReleaseShared</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpRelease</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(MIMALLOC_SDK)/include</item>
+					</includePaths>
+					<definitions/>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>DebugStatic</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpDebug</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(MIMALLOC_SDK)/include</item>
+					</includePaths>
+					<definitions/>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>ReleaseStatic</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpRelease</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(MIMALLOC_SDK)/include</item>
+					</includePaths>
+					<definitions/>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+			</configurations>
+			<items>
+				<item type="traktor.sb.File" version="1">
+					<fileName>static.c</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+			</items>
+			<dependencies/>
+		</item>
+		<item type="traktor.sb.Project" version="1">
+			<enable>true</enable>
+			<name>Extern.ufbx</name>
+			<sourcePath>$(UFBX_SDK)</sourcePath>
+			<configurations>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>DebugShared</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpDebug</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(UFBX_SDK)</item>
+					</includePaths>
+					<definitions/>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>ReleaseShared</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpRelease</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(UFBX_SDK)</item>
+					</includePaths>
+					<definitions/>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>DebugStatic</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpDebug</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(UFBX_SDK)</item>
+					</includePaths>
+					<definitions/>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>ReleaseStatic</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpRelease</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(UFBX_SDK)</item>
+					</includePaths>
+					<definitions/>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+			</configurations>
+			<items>
+				<item type="traktor.sb.File" version="1">
+					<fileName>*.c</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>*.h</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+			</items>
+			<dependencies/>
+		</item>
+		<item type="traktor.sb.Project" version="1">
+			<enable>true</enable>
+			<name>Extern.jolt</name>
+			<sourcePath>$(JOLT_SDK)/Jolt</sourcePath>
+			<configurations>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>DebugShared</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpDebug</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(JOLT_SDK)</item>
+					</includePaths>
+					<definitions/>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>ReleaseShared</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpRelease</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(JOLT_SDK)</item>
+					</includePaths>
+					<definitions/>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>DebugStatic</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpDebug</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(JOLT_SDK)</item>
+					</includePaths>
+					<definitions/>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>ReleaseStatic</name>
+					<targetFormat>TfStaticLibrary</targetFormat>
+					<targetProfile>TpRelease</targetProfile>
+					<precompiledHeader/>
+					<includePaths>
+						<item>$(JOLT_SDK)</item>
+					</includePaths>
+					<definitions/>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+			</configurations>
+			<items>
+				<item type="traktor.sb.File" version="1">
+					<fileName>*.cpp</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.File" version="1">
+					<fileName>*.h</fileName>
+					<excludeFilter/>
+					<items/>
+				</item>
+				<item type="traktor.sb.Filter">
+					<name>Core</name>
+					<items>
+						<item type="traktor.sb.File" version="1">
+							<fileName>Core/*.cpp</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>Core/*.h</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>Core/*.inl</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+					</items>
+				</item>
+				<item type="traktor.sb.Filter">
+					<name>Geometry</name>
+					<items>
+						<item type="traktor.sb.File" version="1">
+							<fileName>Geometry/*.cpp</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>Geometry/*.h</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+					</items>
+				</item>
+				<item type="traktor.sb.Filter">
+					<name>Math</name>
+					<items>
+						<item type="traktor.sb.File" version="1">
+							<fileName>Math/*.cpp</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>Math/*.h</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>Math/*.inl</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+					</items>
+				</item>
+				<item type="traktor.sb.Filter">
+					<name>Physics</name>
+					<items>
+						<item type="traktor.sb.Filter">
+							<name>Body</name>
+							<items>
+								<item type="traktor.sb.File" version="1">
+									<fileName>Physics/Body/*.cpp</fileName>
+									<excludeFilter/>
+									<items/>
+								</item>
+								<item type="traktor.sb.File" version="1">
+									<fileName>Physics/Body/*.h</fileName>
+									<excludeFilter/>
+									<items/>
+								</item>
+							</items>
+						</item>
+						<item type="traktor.sb.Filter">
+							<name>Character</name>
+							<items>
+								<item type="traktor.sb.File" version="1">
+									<fileName>Physics/Character/*.cpp</fileName>
+									<excludeFilter/>
+									<items/>
+								</item>
+								<item type="traktor.sb.File" version="1">
+									<fileName>Physics/Character/*.h</fileName>
+									<excludeFilter/>
+									<items/>
+								</item>
+							</items>
+						</item>
+						<item type="traktor.sb.Filter">
+							<name>Collision</name>
+							<items>
+								<item type="traktor.sb.File" version="1">
+									<fileName>Physics/Collision/*.cpp</fileName>
+									<excludeFilter/>
+									<items/>
+								</item>
+								<item type="traktor.sb.File" version="1">
+									<fileName>Physics/Collision/*.h</fileName>
+									<excludeFilter/>
+									<items/>
+								</item>
+								<item type="traktor.sb.Filter">
+									<name>BroadPhase</name>
+									<items>
+										<item type="traktor.sb.File" version="1">
+											<fileName>Physics/Collision/BroadPhase/*.cpp</fileName>
+											<excludeFilter/>
+											<items/>
+										</item>
+										<item type="traktor.sb.File" version="1">
+											<fileName>Physics/Collision/BroadPhase/*.h</fileName>
+											<excludeFilter/>
+											<items/>
+										</item>
+									</items>
+								</item>
+								<item type="traktor.sb.Filter">
+									<name>Shape</name>
+									<items>
+										<item type="traktor.sb.File" version="1">
+											<fileName>Physics/Collision/Shape/*.cpp</fileName>
+											<excludeFilter/>
+											<items/>
+										</item>
+										<item type="traktor.sb.File" version="1">
+											<fileName>Physics/Collision/Shape/*.h</fileName>
+											<excludeFilter/>
+											<items/>
+										</item>
+									</items>
+								</item>
+							</items>
+						</item>
+						<item type="traktor.sb.Filter">
+							<name>Ragdoll</name>
+							<items>
+								<item type="traktor.sb.File" version="1">
+									<fileName>Physics/Ragdoll/*.cpp</fileName>
+									<excludeFilter/>
+									<items/>
+								</item>
+								<item type="traktor.sb.File" version="1">
+									<fileName>Physics/Ragdoll/*.h</fileName>
+									<excludeFilter/>
+									<items/>
+								</item>
+							</items>
+						</item>
+						<item type="traktor.sb.Filter">
+							<name>SoftBody</name>
+							<items>
+								<item type="traktor.sb.File" version="1">
+									<fileName>Physics/SoftBody/*.cpp</fileName>
+									<excludeFilter/>
+									<items/>
+								</item>
+								<item type="traktor.sb.File" version="1">
+									<fileName>Physics/SoftBody/*.h</fileName>
+									<excludeFilter/>
+									<items/>
+								</item>
+							</items>
+						</item>
+						<item type="traktor.sb.Filter">
+							<name>Vehicle</name>
+							<items>
+								<item type="traktor.sb.File" version="1">
+									<fileName>Physics/Vehicle/*.cpp</fileName>
+									<excludeFilter/>
+									<items/>
+								</item>
+								<item type="traktor.sb.File" version="1">
+									<fileName>Physics/Vehicle/*.h</fileName>
+									<excludeFilter/>
+									<items/>
+								</item>
+							</items>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>Physics/*.cpp</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>Physics/*.h</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.Filter">
+							<name>Constraints</name>
+							<items>
+								<item type="traktor.sb.Filter">
+									<name>ConstraintPart</name>
+									<items>
+										<item type="traktor.sb.File" version="1">
+											<fileName>Physics/Constraints/ConstraintPart/*.cpp</fileName>
+											<excludeFilter/>
+											<items/>
+										</item>
+										<item type="traktor.sb.File" version="1">
+											<fileName>Physics/Constraints/ConstraintPart/*.h</fileName>
+											<excludeFilter/>
+											<items/>
+										</item>
+									</items>
+								</item>
+								<item type="traktor.sb.File" version="1">
+									<fileName>Physics/Constraints/*.cpp</fileName>
+									<excludeFilter/>
+									<items/>
+								</item>
+								<item type="traktor.sb.File" version="1">
+									<fileName>Physics/Constraints/*.h</fileName>
+									<excludeFilter/>
+									<items/>
+								</item>
+							</items>
+						</item>
+						<item type="traktor.sb.Filter">
+							<name>Hair</name>
+							<items>
+								<item type="traktor.sb.File" version="1">
+									<fileName>Physics/Hair/*.*</fileName>
+									<excludeFilter/>
+									<items/>
+								</item>
+							</items>
+						</item>
+					</items>
+				</item>
+				<item type="traktor.sb.Filter">
+					<name>ObjectStream</name>
+					<items>
+						<item type="traktor.sb.File" version="1">
+							<fileName>ObjectStream/*.cpp</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>ObjectStream/*.h</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+					</items>
+				</item>
+				<item type="traktor.sb.Filter">
+					<name>TriangleSplitter</name>
+					<items>
+						<item type="traktor.sb.File" version="1">
+							<fileName>TriangleSplitter/*.cpp</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>TriangleSplitter/*.h</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+					</items>
+				</item>
+				<item type="traktor.sb.Filter">
+					<name>Skeleton</name>
+					<items>
+						<item type="traktor.sb.File" version="1">
+							<fileName>Skeleton/*.cpp</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>Skeleton/*.h</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+					</items>
+				</item>
+				<item type="traktor.sb.Filter">
+					<name>AABBTree</name>
+					<items>
+						<item type="traktor.sb.Filter">
+							<name>NodeCodec</name>
+							<items>
+								<item type="traktor.sb.File" version="1">
+									<fileName>AABBTree/NodeCodec/*.h</fileName>
+									<excludeFilter/>
+									<items/>
+								</item>
+							</items>
+						</item>
+						<item type="traktor.sb.Filter">
+							<name>TriangleCodec</name>
+							<items>
+								<item type="traktor.sb.File" version="1">
+									<fileName>AABBTree/TriangleCodec/*.h</fileName>
+									<excludeFilter/>
+									<items/>
+								</item>
+							</items>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>AABBTree/*.cpp</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+						<item type="traktor.sb.File" version="1">
+							<fileName>AABBTree/*.h</fileName>
+							<excludeFilter/>
+							<items/>
+						</item>
+					</items>
+				</item>
+			</items>
+			<dependencies/>
+		</item>
+		<item type="traktor.sb.Project" version="1">
+			<enable>true</enable>
+			<name>Extern.lemon</name>
+			<sourcePath>$(LEMON_SDK)</sourcePath>
+			<configurations>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>DebugShared</name>
+					<targetFormat>TfExecutableConsole</targetFormat>
+					<targetProfile>TpDebug</targetProfile>
+					<precompiledHeader/>
+					<includePaths/>
+					<definitions/>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>ReleaseShared</name>
+					<targetFormat>TfExecutableConsole</targetFormat>
+					<targetProfile>TpRelease</targetProfile>
+					<precompiledHeader/>
+					<includePaths/>
+					<definitions/>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>DebugStatic</name>
+					<targetFormat>TfExecutableConsole</targetFormat>
+					<targetProfile>TpDebug</targetProfile>
+					<precompiledHeader/>
+					<includePaths/>
+					<definitions/>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+				<item type="traktor.sb.Configuration" version="5">
+					<name>ReleaseStatic</name>
+					<targetFormat>TfExecutableConsole</targetFormat>
+					<targetProfile>TpRelease</targetProfile>
+					<precompiledHeader/>
+					<includePaths/>
+					<definitions/>
+					<libraryPaths/>
+					<libraries/>
+					<warningLevel>WlCompilerDefault</warningLevel>
+					<additionalCompilerOptions/>
+					<additionalLinkerOptions/>
+					<debugExecutable/>
+					<debugArguments/>
+					<debugEnvironment/>
+					<debugWorkingDirectory/>
+					<aggregationItems/>
+					<consumerLibraryPath/>
+				</item>
+			</configurations>
+			<items>
+				<item type="traktor.sb.File" version="1">
+					<fileName>lemon.c</fileName>
+					<excludeFilter/>
+					<items/>
 				</item>
 			</items>
 			<dependencies/>
@@ -5841,13 +6416,38 @@
 			<overwrite>true</overwrite>
 		</item>
 		<item>
+			<name>MIMALLOC_SDK</name>
+			<value>$(TRAKTOR_HOME)/3rdp/mimalloc</value>
+			<overwrite>true</overwrite>
+		</item>
+		<item>
+			<name>UFBX_SDK</name>
+			<value>$(TRAKTOR_HOME)/3rdp/ufbx</value>
+			<overwrite>true</overwrite>
+		</item>
+		<item>
+			<name>JOLT_SDK</name>
+			<value>$(TRAKTOR_HOME)/3rdp/JoltPhysics</value>
+			<overwrite>true</overwrite>
+		</item>
+		<item>
+			<name>LEMON_SDK</name>
+			<value>$(TRAKTOR_HOME)/3rdp/lemon</value>
+			<overwrite>true</overwrite>
+		</item>
+		<item>
 			<name>VMA_SDK</name>
 			<value>$(TRAKTOR_HOME)/3rdp/VulkanMemoryAllocator</value>
 			<overwrite>true</overwrite>
 		</item>
 		<item>
+			<name>EMBREE_SDK</name>
+			<value>$(TRAKTOR_HOME)/3rdp/embree-linux</value>
+			<overwrite>true</overwrite>
+		</item>
+		<item>
 			<name>VULKAN_BASE_SDK</name>
-			<value>$(TRAKTOR_HOME)/3rdp/vulkan-linux/latest/x86_64</value>
+			<value>/usr</value>
 			<overwrite>true</overwrite>
 		</item>
 		<item>

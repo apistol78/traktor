@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2027 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -212,7 +212,7 @@ public:
 	 */
 	bool getAssociatedExecutable(const std::wstring& extension, std::wstring& outPath) const;
 
-#if defined(_WIN32) || defined(__LINUX__)
+#if defined(_WIN32) || defined(__LINUX__) || defined(__RPI__)
 	/*! Wait until any file has been changed in a directory.
 	 * 
 	 * \param path Path to directory.

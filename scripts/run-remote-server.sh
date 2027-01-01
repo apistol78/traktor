@@ -5,7 +5,7 @@
 
 # Determine platform from some simple heuristic.
 if [[ `uname -s` == Linux* ]]; then
-	if [[ `uname -m` == arm* ]]; then
+	if [[ `uname -m` == arm* || `uname -m` == aarch64 ]]; then
 		export TRAKTOR_PLATFORM=rpi
 	else
 		export TRAKTOR_PLATFORM=linux

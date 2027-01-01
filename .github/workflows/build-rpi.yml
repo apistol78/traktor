@@ -1,0 +1,22 @@
+name: Build Raspberry Pi
+
+on:
+  push:
+    branches: [ "master" ]
+  pull_request:
+    branches: [ "master" ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: Install 3rdp dependencies
+      run: ./bin/linux/releasestatic/Traktor.Run.App ./scripts/misc/update-3rdp.run
+    - name: Generate build files
+      run: ./scripts/build-projects-make-rpi.sh
+    - name: Build ReleaseShared
+      run: ./scripts/autobuild/autobuild-docker-rpi.sh ReleaseShared

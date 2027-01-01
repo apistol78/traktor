@@ -1,4 +1,4 @@
 #!/bin/bash
 
-# Raspberry Pi sysroot
-export RPI_SYSROOT=$TRAKTOR_HOME/3rdp-restricted/raspberry-sysroot
+# Resolve target libraries from the arm64 multiarch packages.
+export PKG_CONFIG_LIBDIR=/usr/lib/aarch64-linux-gnu/pkgconfig:/usr/share/pkgconfig

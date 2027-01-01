@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022 Anders Pistol.
+ * Copyright (c) 2022-2027 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -15,10 +15,12 @@
 #include "Drawing/PixelFormat.h"
 #include "Render/Editor/Texture/Bc6hCompressor.h"
 
-#if defined(_WIN32) || defined(__LINUX__)
+#if defined(_WIN32) || defined(__LINUX__) || defined(__RPI__)
 #	define BC6H_ENC_IMPLEMENTATION
 #endif
-#define BC6H_SSE_INTRINSICS
+#if !defined(__RPI__)
+#	define BC6H_SSE_INTRINSICS
+#endif
 // The encoder uses F16C intrinsics (_mm_cvtph_ps) which are not part of our
 // baseline -march; GCC rejects them unless the enclosing functions opt in.
 #if defined(BC6H_ENC_IMPLEMENTATION) && defined(__GNUC__) && !defined(__clang__)

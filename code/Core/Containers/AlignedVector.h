@@ -1,6 +1,6 @@
 /*
  * TRAKTOR
- * Copyright (c) 2022-2024 Anders Pistol.
+ * Copyright (c) 2022-2027 Anders Pistol.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -88,7 +88,7 @@ public:
 			return const_iterator(m_ptr + offset);
 		}
 
-#if !defined(__RPI__)
+#if !defined(__RPI__) || defined(__aarch64__)
 		const_iterator operator + (size_t offset) const
 		{
 			return const_iterator(m_ptr + offset);
@@ -105,7 +105,7 @@ public:
 			return const_iterator(m_ptr - offset);
 		}
 
-#if !defined(__RPI__)
+#if !defined(__RPI__) || defined(__aarch64__)
 		const_iterator operator - (size_t offset) const
 		{
 			return const_iterator(m_ptr - offset);
@@ -230,7 +230,7 @@ public:
 			return iterator(_O::m_ptr + offset);
 		}		
 
-#if !defined(__RPI__)
+#if !defined(__RPI__) || defined(__aarch64__)
 		iterator operator + (size_t offset) const
 		{
 			return iterator(_O::m_ptr + offset);
@@ -247,7 +247,7 @@ public:
 			return iterator(_O::m_ptr - offset);
 		}
 
-#if !defined(__RPI__)
+#if !defined(__RPI__) || defined(__aarch64__)
 		iterator operator - (size_t offset) const
 		{
 			return iterator(_O::m_ptr - offset);
