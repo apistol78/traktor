@@ -92,6 +92,8 @@ void Debugger::breakDebugger()
 {
 #if defined(_WIN32)
 	__debugbreak();
+#elif defined(__LINUX__) || defined(__RPI__)
+	raise(SIGTRAP);
 #else
 	// Fall back on assert macro
 	assert (0);

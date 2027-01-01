@@ -38,12 +38,13 @@ namespace traktor::world
 
 class EntityData;
 class GroupComponentData;
-class EntityReplicatorCache;
 
 }
 
 namespace traktor::scene
 {
+
+class EntityStreamingBillboardBuilder;
 
 /*! Move static entities of scene into an entity streaming world component.
  * \ingroup Scene
@@ -79,21 +80,7 @@ public:
 	) const override final;
 
 private:
-	/*! Atlas textures and framing of a billboard; shared by every entity of same source. */
-	struct Billboard
-	{
-		Guid albedoTexture;
-		Guid normalTexture;
-		Guid depthTexture; //!< Null if billboard has no parallax.
-		int32_t angles = 0;
-		int32_t elevations = 0;
-		float elevationFrom = 0.0f;
-		float elevationTo = 0.0f;
-		float size = 0.0f;
-		Vector4 offset = Vector4::origo();
-	};
-
-	Ref< world::EntityReplicatorCache > m_entityReplicatorCache;
+	Ref< EntityStreamingBillboardBuilder > m_billboardBuilder;
 	bool m_targetEditor = false;
 
 	/*! Move static entities out of group and its descendants, along with their bounding boxes. */
@@ -104,23 +91,6 @@ private:
 		SmallMap< uint32_t, Aabb3 >& inoutModelBoundingBoxes,
 		RefArray< world::EntityData >& outEntityData,
 		AlignedVector< Aabb3 >& outBoundingBoxes
-	) const;
-
-	/*! World space bounding box of entity and its children, from models of entity replicators. */
-	Aabb3 calculateBoundingBox(
-		editor::IPipelineCommon* pipelineCommon,
-		const world::EntityData* entityData,
-		bool visualOnly,
-		SmallMap< uint32_t, Aabb3 >& inoutModelBoundingBoxes
-	) const;
-
-	/*! Build billboard of entity unless already built from same source; false if entity has no billboard component. */
-	bool createBillboard(
-		editor::IPipelineBuilder* pipelineBuilder,
-		const world::EntityData* entityData,
-		SmallMap< uint32_t, Aabb3 >& inoutModelBoundingBoxes,
-		SmallMap< uint32_t, Billboard >& inoutBillboards,
-		uint32_t& outHash
 	) const;
 };
 

@@ -21,16 +21,23 @@
 namespace traktor::scene
 {
 
+class EntityStreamingBillboardBuilder;
+
 /*! Pipeline of entity streaming HLOD components.
  * \ingroup Scene
  *
- * HLOD components are editor-only thus always removed from built entities.
+ * HLOD components are editor-only thus always removed from built entities;
+ * when target is editor the billboard is built as well, for preview of streaming.
  */
 class T_DLLCLASS EntityStreamingHLODComponentPipeline : public world::EntityPipeline
 {
 	T_RTTI_CLASS;
 
 public:
+	virtual bool create(const editor::IPipelineSettings* settings, db::Database* database) override final;
+
+	virtual void destroy() override final;
+
 	virtual TypeInfoSet getAssetTypes() const override final;
 
 	virtual bool buildDependencies(
@@ -47,6 +54,9 @@ public:
 		const ISerializable* sourceAsset,
 		const Object* buildParams
 	) const override final;
+
+private:
+	Ref< EntityStreamingBillboardBuilder > m_billboardBuilder;
 };
 
 }

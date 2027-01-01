@@ -25,6 +25,7 @@
 #include "Resource/IResourceManager.h"
 #include "Scene/Editor/Camera.h"
 #include "Scene/Editor/EntityAdapter.h"
+#include "Scene/Editor/EntityStreamingBillboardBuilder.h"
 #include "Scene/Editor/EntityStreamingOperationData.h"
 #include "Scene/Editor/Events/PostBuildEvent.h"
 #include "Scene/Editor/Events/PostFrameEvent.h"
@@ -39,8 +40,10 @@
 #include "Ui/ToolBar/ToolBarButton.h"
 #include "World/Editor/Traverser.h"
 #include "World/Entity.h"
+#include "World/Entity/BillboardComponentData.h"
 #include "World/Entity/EntityStreamingComponent.h"
 #include "World/Entity/EntityStreamingComponentData.h"
+#include "World/Entity/ExternalEntityData.h"
 #include "World/Entity/GroupComponentData.h"
 #include "World/EntityBuilder.h"
 #include "World/EntityData.h"
@@ -104,6 +107,8 @@ bool sameDerived(const world::EntityStreamingComponentData* lh, const world::Ent
 		return false;
 
 	if (lh->getLoadDistance() != rh->getLoadDistance() || lh->getUnloadDistance() != rh->getUnloadDistance())
+		return false;
+	if (lh->getHlodLoadDistance() != rh->getHlodLoadDistance() || lh->getHlodUnloadDistance() != rh->getHlodUnloadDistance())
 		return false;
 
 	const auto& lhCells = lh->getCells();
@@ -322,10 +327,50 @@ Ref< world::EntityStreamingComponentData > SceneOperatorPreviewExtension::create
 		cells.back().entityData.push_back(cellEntityData);
 	}
 
-	// Preview has no stand-ins, thus entities are shown out to distance of stand-ins.
+	// Each billboard stand in for one entity, with same id, thus both are updated alike when operators run.
+	db::Database* outputDatabase = m_context->getEditor()->getOutputDatabase();
+	SmallMap< Guid, Ref< world::BillboardComponentData > > billboards;
+	for (auto& cell : cells)
+	{
+		AlignedVector< std::pair< Guid, const world::EntityData* > > cellBillboards;
+		for (auto cellEntityData : cell.entityData)
+		{
+			const world::ExternalEntityData* externalEntityData = dynamic_type_cast< const world::ExternalEntityData* >(cellEntityData);
+			if (!externalEntityData)
+				continue;
+
+			const Guid& externalId = externalEntityData->getEntityData();
+			auto it = billboards.find(externalId);
+			if (it == billboards.end())
+			{
+				billboards[externalId] = outputDatabase->getObjectReadOnly< world::BillboardComponentData >(EntityStreamingBillboardBuilder::previewId(externalId));
+				it = billboards.find(externalId);
+			}
+			if (it->second)
+				cellBillboards.push_back({ externalId, cellEntityData });
+		}
+
+		// Billboards sharing atlas are kept together so they are drawn in same batch.
+		std::stable_sort(cellBillboards.begin(), cellBillboards.end(), [](const auto& lh, const auto& rh) {
+			return lh.first < rh.first;
+		});
+		for (const auto& cellBillboard : cellBillboards)
+		{
+			Ref< world::EntityData > billboardEntityData = new world::EntityData();
+			billboardEntityData->setId(cellBillboard.second->getId());
+			billboardEntityData->setName(cellBillboard.second->getName());
+			billboardEntityData->setState(cellBillboard.second->getState(), world::EntityState::All);
+			billboardEntityData->setComponent(billboards[cellBillboard.first]);
+			billboardEntityData->setTransform(cellBillboard.second->getTransform());
+			cell.hlodEntityData.push_back(billboardEntityData);
+		}
+	}
+
 	Ref< world::EntityStreamingComponentData > data = new world::EntityStreamingComponentData();
-	data->setLoadDistance(std::max(operationData->getLoadDistance(), operationData->getHlodLoadDistance()));
-	data->setUnloadDistance(std::max(operationData->getUnloadDistance(), operationData->getHlodUnloadDistance()));
+	data->setLoadDistance(operationData->getLoadDistance());
+	data->setUnloadDistance(std::max(operationData->getUnloadDistance(), operationData->getLoadDistance()));
+	data->setHlodLoadDistance(operationData->getHlodLoadDistance());
+	data->setHlodUnloadDistance(std::max(operationData->getHlodUnloadDistance(), operationData->getHlodLoadDistance()));
 	data->setCells(cells);
 	return data;
 }
@@ -391,6 +436,29 @@ void SceneOperatorPreviewExtension::updateStreamed()
 		}
 	}
 
+	std::sort(changed.begin(), changed.end(), [](const auto& lh, const auto& rh) {
+		return lh.first < rh.first;
+	});
+	const auto findChanged = [&](const Guid& id) -> const world::EntityData* {
+		const auto it = std::lower_bound(changed.begin(), changed.end(), id, [](const auto& lh, const Guid& rh) {
+			return lh.first < rh;
+		});
+		return (it != changed.end() && it->first == id) ? it->second : nullptr;
+	};
+
+	// Billboards stand in for entities with same id.
+	for (const auto& cell : streamedCells)
+	{
+		for (auto billboard : cell.hlodEntityData)
+		{
+			if (const world::EntityData* entityData = findChanged(billboard->getId()))
+			{
+				billboard->setTransform(entityData->getTransform());
+				billboard->setState(entityData->getState(), world::EntityState::All);
+			}
+		}
+	}
+
 	m_derived = m_streamed;
 
 	Scene* scene = m_context->getScene();
@@ -401,19 +469,13 @@ void SceneOperatorPreviewExtension::updateStreamed()
 	// Entities already streamed are updated in place, also those removed from a rebuilt world; entities streamed later are created from their data.
 	m_streaming->setWorld(world);
 	m_streaming->restore();
-	std::sort(changed.begin(), changed.end(), [](const auto& lh, const auto& rh) {
-		return lh.first < rh.first;
-	});
 	for (auto entity : world->getEntities())
 	{
-		const auto it = std::lower_bound(changed.begin(), changed.end(), entity->getId(), [](const auto& lh, const Guid& rh) {
-			return lh.first < rh;
-		});
-		if (it == changed.end() || it->first != entity->getId())
-			continue;
-
-		entity->setTransform(it->second->getTransform());
-		entity->setState(it->second->getState(), world::EntityState::Visible, true);
+		if (const world::EntityData* entityData = findChanged(entity->getId()))
+		{
+			entity->setTransform(entityData->getTransform());
+			entity->setState(entityData->getState(), world::EntityState::Visible, true);
+		}
 	}
 	m_context->enqueueRedraw(nullptr);
 }

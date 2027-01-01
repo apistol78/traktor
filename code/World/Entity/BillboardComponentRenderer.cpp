@@ -20,6 +20,9 @@
 #include "World/WorldBuildContext.h"
 #include "World/WorldRenderView.h"
 
+#include <algorithm>
+#include <tuple>
+
 namespace traktor::world
 {
 namespace
@@ -90,20 +93,34 @@ void BillboardComponentRenderer::setup(
 	const Matrix44& view = worldRenderView.getView();
 	const Frustum& cullFrustum = worldRenderView.getCullFrustum();
 
-	uint32_t quadCount = 0;
+	AlignedVector< const BillboardComponent* > visible;
 	for (Object* renderable : renderables)
 	{
 		const BillboardComponent* billboardComponent = static_cast< const BillboardComponent* >(renderable);
 
-		const render::Shader* shader = billboardComponent->getShader();
-		render::ITexture* albedoTexture = billboardComponent->getAlbedoTexture();
-		render::ITexture* normalTexture = billboardComponent->getNormalTexture();
-		render::ITexture* depthTexture = billboardComponent->getDepthTexture();
-		if (shader == nullptr || albedoTexture == nullptr || normalTexture == nullptr)
+		if (billboardComponent->getShader() == nullptr || billboardComponent->getAlbedoTexture() == nullptr || billboardComponent->getNormalTexture() == nullptr)
 			continue;
 
 		if (cullFrustum.inside(billboardComponent->getWorldBoundingBox().transform(view)) == Frustum::Result::Outside)
 			continue;
+
+		visible.push_back(billboardComponent);
+	}
+
+	// Group by shader and atlas so each group is drawn with a single batch.
+	std::sort(visible.begin(), visible.end(), [](const BillboardComponent* lh, const BillboardComponent* rh) {
+		using key_t = std::tuple< const render::Shader*, const render::ITexture*, const render::ITexture*, const render::ITexture* >;
+		return key_t(lh->getShader(), lh->getAlbedoTexture(), lh->getNormalTexture(), lh->getDepthTexture()) <
+			key_t(rh->getShader(), rh->getAlbedoTexture(), rh->getNormalTexture(), rh->getDepthTexture());
+	});
+
+	uint32_t quadCount = 0;
+	for (const BillboardComponent* billboardComponent : visible)
+	{
+		const render::Shader* shader = billboardComponent->getShader();
+		render::ITexture* albedoTexture = billboardComponent->getAlbedoTexture();
+		render::ITexture* normalTexture = billboardComponent->getNormalTexture();
+		render::ITexture* depthTexture = billboardComponent->getDepthTexture();
 
 		const Scalar half(billboardComponent->getSize() * 0.5f);
 
